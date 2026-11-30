@@ -1340,11 +1340,14 @@ func _assignment_form(context: Dictionary) -> void:
 
 
 func _assign(record: OptionButton, crew: OptionButton, error: Label) -> void:
-	if session.assign_crew(record.get_selected_metadata(), crew.get_selected_metadata()):
+	var case_id := str(record.get_selected_metadata())
+	var crew_id := str(crew.get_selected_metadata())
+	if session.assign_crew(case_id, crew_id):
 		_close_dialog()
 		_play_cue("report_confirmed")
 	else:
-		error.text = "Назначение недоступно. Проверьте статус заявки и бригады."
+		var refusal := session.crew_assignment_refusal(case_id, crew_id)
+		error.text = refusal if not refusal.is_empty() else "Назначение недоступно. Проверьте статус заявки и бригады."
 		error.show()
 
 

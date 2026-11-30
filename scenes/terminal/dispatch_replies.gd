@@ -138,8 +138,28 @@ func _reply_to_case(id: String, line: String) -> void:
 	_queue_chat("case/" + id, speaker, role, _resident_reply(record, line))
 
 
-func _acknowledge_crew_details(crew_id: String, case_id: String) -> void:
-	_queue_chat("crew/" + crew_id, tr(crew_id), "Crew", "Приняли. Учтём на месте.", {}, case_id)
+func _acknowledge_crew_details(crew_id: String, case_id: String, reveals_specialty: bool) -> void:
+	var thread := "crew/" + crew_id
+	var action := session.active_crew_dispatch(crew_id, case_id)
+	if action.is_empty():
+		return
+	var specialist := night.specialist_for_case(case_id) if reveals_specialty and night != null else ""
+	var text := "Приняли. Учтём на месте."
+	var route := {"crew_case": case_id}
+	if specialist == crew_id:
+		text = "Приняли. Это по нашей части. Учтём детали на месте."
+	elif not specialist.is_empty():
+		var departure := "Разворачиваемся." if action.state == "en_route" else "Возвращаемся на базу."
+		text = "По уточнению вижу, что это не по нашей части. Нужна бригада «%s». %s" % [tr(specialist), departure]
+		route.wrong_crew = true
+		action.crew_review_pending = true
+	if not specialist.is_empty():
+		for pending: Dictionary in _chat_queues.get(thread, []):
+			if pending.merge_key == case_id:
+				pending.text = text
+				pending.route = route
+				return
+	_queue_chat(thread, tr(crew_id), "Crew", text, route, case_id)
 
 
 func _queue_chat(thread: String, speaker: String, role: String, text: String,
@@ -182,7 +202,12 @@ func _deliver_chat(thread: String, reply: Dictionary) -> void:
 	elif thread.begins_with("case/"):
 		session.add_case_message(thread.trim_prefix("case/"), reply.role, reply.text)
 	elif thread.begins_with("crew/"):
-		session.add_crew_message(thread.trim_prefix("crew/"), reply.role, reply.text)
+		var crew_id := thread.trim_prefix("crew/")
+		if route.has("crew_case") and session.active_crew_dispatch(crew_id, route.crew_case).is_empty():
+			return
+		session.add_crew_message(crew_id, reply.role, reply.text)
+		if route.get("wrong_crew", false) and night != null:
+			night.reject_crew_update(crew_id, route.crew_case, reply.text)
 	else:
 		session.add_police_message(reply.role, reply.text)
 

@@ -73,20 +73,20 @@ const BRIEFING := [
 ]
 const CAT_QUESTIONS := {
 	"looks": ["Как выглядит кошка?", "Чёрная, на груди белое пятнышко. Зовут Плюша. На голос отзывается, если тихо позвать.",
-		"Передать приметы кошки", "Кошка чёрная с белым пятном на груди. Тихо позовите её по кличке Плюша."],
+		"Передать приметы кошки", "Кошка чёрная с белым пятном на груди. Тихо позовите её по кличке Плюша.", true],
 	"stay": ["Останьтесь у лестницы до приезда бригады.", "Хорошо, я подожду на первом этаже. Возьму её переноску и не буду лезть под лестницу.",
 		"Передать, где ждёт Лена", "Лена ждёт у лестницы на первом этаже. У неё переноска."],
 }
 const RESIDENT_QUESTIONS := {
 	"n1-light": [
 		["Где именно темно?", "На площадке второго этажа. В квартирах свет есть.",
-			"Передать, где пропал свет", "Света нет на площадке второго этажа. В квартирах электропитание есть."],
+			"Передать, где пропал свет", "Света нет на площадке второго этажа. В квартирах электропитание есть.", true],
 		["Можете встретить электриков?", "Да, подожду бригаду у входа с фонариком.",
 			"Передать, где ждёт Гарольд", "Гарольд ждёт у входа с фонариком."],
 	],
 	"n1-water": [
 		["У соседей тоже нет воды?", "У соседки на площадке тоже. Горячая у обеих идёт как обычно.",
-			"Передать, где нет воды", "Холодной воды нет в двух квартирах на площадке. Горячая идёт как обычно."],
+			"Передать, где нет воды", "Холодной воды нет в двух квартирах на площадке. Горячая идёт как обычно.", true],
 		["Можете встретить сантехников?", "Могу. Спущусь к двери и покажу, где моя квартира.",
 			"Передать, где ждёт Марта", "Марта встретит вас у двери и покажет, где её квартира."],
 	],
@@ -245,6 +245,7 @@ func restore(data: Dictionary) -> void:
 
 
 func begin() -> void:
+	session.crew_assignment_review = _crew_assignment_refusal
 	clock.stop()
 	clock.wait_time = MINUTE_SECONDS
 	session.clock_changed.connect(_tick)
@@ -477,9 +478,17 @@ func crew_updates(crew_id: String, case_id: String) -> Array[Array]:
 	var record := session.case_by_id(case_id)
 	if action.is_empty() or record.get("status") == "Closed" or session.is_ended():
 		return updates
-	var entries: Array = CAT_QUESTIONS.values() if action.source_id == CAT else resident_questions(action.source_id)
+	for entry in _known_crew_details(record):
+		if not action.details.has(entry[0]):
+			updates.append(entry)
+	return updates
+
+
+func _known_crew_details(record: Dictionary) -> Array[Array]:
+	var updates: Array[Array] = []
+	var entries: Array = CAT_QUESTIONS.values() if record.source_id == CAT else resident_questions(record.source_id)
 	for entry: Array in entries:
-		if entry.size() < 4 or action.details.has(entry[0]):
+		if entry.size() < 4:
 			continue
 		for history in [record.messages, record.call_transcript]:
 			if history.any(func(message: Dictionary) -> bool:
@@ -490,11 +499,36 @@ func crew_updates(crew_id: String, case_id: String) -> Array[Array]:
 	return updates
 
 
+func _crew_assignment_refusal(case_id: String, crew_id: String) -> String:
+	var specialist := specialist_for_case(case_id)
+	if specialist.is_empty() or specialist == crew_id:
+		return ""
+	for entry in _known_crew_details(session.case_by_id(case_id)):
+		if entry.size() > 4 and entry[4]:
+			return "По уточнению это не по нашей части. Мы остаёмся на базе. Назначьте бригаду «%s»." % tr(specialist)
+	return ""
+
+
 func forward_crew_update(crew_id: String, case_id: String, question: String) -> void:
 	for entry in crew_updates(crew_id, case_id):
 		if entry[0] == question:
-			session.forward_crew_detail(crew_id, case_id, question, entry[3])
+			session.forward_crew_detail(crew_id, case_id, question, entry[3], entry.size() > 4 and entry[4])
 			return
+
+
+func specialist_for_case(case_id: String) -> String:
+	var source_id: String = session.case_by_id(case_id).get("source_id", "")
+	for event: Dictionary in incidents():
+		if event.id == source_id:
+			return event.get("crew", "")
+	return ""
+
+
+func reject_crew_update(crew_id: String, case_id: String, explanation: String) -> void:
+	var action := session.active_crew_dispatch(crew_id, case_id)
+	if not action.is_empty() and action.get("crew_review_pending", false):
+		action.erase("crew_review_pending")
+		_fail_crew_dispatch(action, explanation)
 
 
 func _dispatch_arrived(action: Dictionary) -> void:

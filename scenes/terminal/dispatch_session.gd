@@ -8,7 +8,7 @@ signal notice(app: String, target: String, title: String, detail: String)
 signal call_changed
 signal call_declined(call_data: Dictionary)
 signal player_message(channel: String, target: String, text: String)
-signal crew_detail_forwarded(crew_id: String, case_id: String)
+signal crew_detail_forwarded(crew_id: String, case_id: String, reveals_specialty: bool)
 signal phone_line_received
 signal police_reply_requested(report_id: String, status: String, text: String)
 signal dispatch_resolved(action: Dictionary)
@@ -31,6 +31,7 @@ var police_reports: Array[Dictionary] = []
 var directory := DispatchDirectory.new()
 var incoming: Dictionary[String, Dictionary] = {}
 var dispatch_actions: Array[Dictionary] = []
+var crew_assignment_review: Callable
 var call: Dictionary = {}
 var _next_call := 1
 var _call_serial := 0
@@ -164,6 +165,7 @@ func settle_case(id: String, resolution: String) -> void:
 			for action in dispatch_actions:
 				if action.case_id == id and action.service == "crew" and action.state in ["en_route", "on_site"]:
 					action.state = "cancelled"
+					action.erase("crew_review_pending")
 			return_crew(record.crew)
 		_mark_case_closed(record)
 		changed.emit()
@@ -222,12 +224,24 @@ func can_assign_case(record: Dictionary) -> bool:
 		and not directory.address(record.address_id).is_empty()
 
 
+func crew_assignment_refusal(case_id: String, crew_id: String) -> String:
+	if crew_assignment_review.is_valid() and can_assign_case(case_by_id(case_id)) \
+			and crew_by_id(crew_id).get("status") == "Available":
+		return crew_assignment_review.call(case_id, crew_id)
+	return ""
+
+
 func assign_crew(case_id: String, crew_id: String) -> bool:
 	var record := case_by_id(case_id)
 	var crew := crew_by_id(crew_id)
 	if not can_assign_case(record):
 		return false
 	if crew.is_empty() or crew.status != "Available":
+		return false
+	var refusal := crew_assignment_refusal(case_id, crew_id)
+	if not refusal.is_empty():
+		add_crew_message(crew_id, "Crew", refusal, case_id)
+		add_case_message(case_id, "Crew", refusal)
 		return false
 	crew.case_id = case_id
 	crew.status = "En Route"
@@ -254,17 +268,19 @@ func return_crew(id: String, recovery_minutes: int = 0) -> void:
 	changed.emit()
 
 
-func add_crew_message(id: String, role: String, text: String, detail_case_id: String = "") -> bool:
+func add_crew_message(id: String, role: String, text: String, detail_case_id: String = "",
+		reveals_specialty: bool = false) -> bool:
 	var crew := crew_by_id(id)
 	if is_ended() or crew.is_empty() or text.strip_edges().is_empty():
 		return false
 	_add_message(crew.messages, role, text)
-	_record("Messages", crew.case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
+	var case_id: String = crew.case_id if detail_case_id.is_empty() else detail_case_id
+	_record("Messages", case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
 		notice.emit("Crews", id, tr(id), text)
 	elif not detail_case_id.is_empty():
-		crew_detail_forwarded.emit(id, detail_case_id)
+		crew_detail_forwarded.emit(id, detail_case_id, reveals_specialty)
 	else:
 		player_message.emit("crew", id, text.strip_edges())
 	return true
@@ -278,14 +294,15 @@ func active_crew_dispatch(crew_id: String, case_id: String) -> Dictionary:
 	return {}
 
 
-func forward_crew_detail(crew_id: String, case_id: String, question: String, text: String) -> void:
+func forward_crew_detail(crew_id: String, case_id: String, question: String, text: String,
+		reveals_specialty: bool = false) -> void:
 	if not _editable(case_by_id(case_id)):
 		return
 	var action := active_crew_dispatch(crew_id, case_id)
 	if action.is_empty() or action.details.has(question):
 		return
 	action.details[question] = true
-	add_crew_message(crew_id, "Dispatcher", "Уточнение по заявке %s. %s" % [case_id, text], case_id)
+	add_crew_message(crew_id, "Dispatcher", "Уточнение по заявке %s. %s" % [case_id, text], case_id, reveals_specialty)
 
 
 func send_police_report(address_id: String, reason: String, priority: String, case_id: String = "") -> bool:
@@ -357,6 +374,8 @@ func _add_dispatch(service: String, responder: String, record: Dictionary, addre
 
 func _resolve_travel() -> void:
 	for action in dispatch_actions:
+		if action.get("crew_review_pending", false):
+			continue
 		if action.state == "en_route" and minute >= action.arrival_minute:
 			_arrive_at_address(action)
 		if action.state == "on_site" and minute >= action.arrived_minute + CREW_WORK_MINUTES:
