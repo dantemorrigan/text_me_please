@@ -33,3 +33,8 @@ window/stretch/aspect="keep"
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 environment/defaults/default_clear_color=Color(0.006, 0.008, 0.008, 1)
+
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/terminal.ru.po")
+locale/fallback="en"

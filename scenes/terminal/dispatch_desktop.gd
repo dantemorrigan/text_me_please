@@ -131,7 +131,7 @@ func _activate_app(app_name: String) -> void:
 	window.visible = not active_app.is_empty()
 	launcher.visible = not window.visible
 	if window.visible:
-		window_title.text = active_app
+		window_title.text = tr(active_app)
 		window_icon.texture = TerminalUI.icon(APP_ICONS[active_app])
 		_refresh_page()
 	_refresh_taskbar(true)
@@ -156,9 +156,9 @@ func _build_wallpaper() -> void:
 
 
 func _build_launcher() -> void:
-	var heading := TerminalUI.label(base, "FALLSBORO", 24, true)
+	var heading := TerminalUI.label(base, tr("FALLSBORO"), 24, true)
 	TerminalUI.place(heading, 34, 23, 310, 33)
-	var caption := TerminalUI.label(base, "Municipal Emergency Services", 15)
+	var caption := TerminalUI.label(base, tr("Municipal Emergency Services"), 15)
 	caption.modulate = TerminalUI.SOFT
 	TerminalUI.place(caption, 35, 59, 400, 25)
 	launcher = TerminalUI.column(base, 15)
@@ -166,7 +166,7 @@ func _build_launcher() -> void:
 	for app: String in APP_ICONS:
 		if app == "End of Shift":
 			continue
-		var shortcut := _button(launcher, app, open_app.bind(app), "", APP_ICONS[app], 49, 24)
+		var shortcut := _button(launcher, tr(app), open_app.bind(app), "", APP_ICONS[app], 49, 24)
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
 
@@ -188,20 +188,20 @@ func _build_window() -> void:
 	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34, 24)
 	minimize.custom_minimum_size.x = 36
 	minimize.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	minimize.tooltip_text = "Minimize"
+	minimize.tooltip_text = tr("Minimize")
 	var close := _button(title_content, "", close_app, "CloseButton", "close", 34, 24)
 	close.custom_minimum_size.x = 36
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close.tooltip_text = "Close window"
+	close.tooltip_text = tr("Close window")
 	page = MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.clip_contents = true
 	layout.add_child(page)
 	var footer := TerminalUI.row(TerminalUI.panel(layout, "status_bar", 5, 3))
-	var service := TerminalUI.label(footer, "Fallsboro Emergency Services", 13)
+	var service := TerminalUI.label(footer, tr("Fallsboro Emergency Services"), 13)
 	service.add_theme_font_override("font", TerminalUI.MONO)
 	service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line_status = TerminalUI.label(footer, "LINE 1 READY", 13)
+	line_status = TerminalUI.label(footer, tr("LINE 1 READY"), 13)
 	line_status.add_theme_font_override("font", TerminalUI.MONO)
 
 
@@ -217,13 +217,13 @@ func _build_taskbar() -> void:
 	var bar := TerminalUI.panel(base, "taskbar", 8, 0)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TerminalUI.place(bar, DESKTOP_MARGIN, top, size.x - 2 * DESKTOP_MARGIN, TASKBAR_HEIGHT)
-	main_button = _button(base, "Main", _toggle_main, "", "", 33)
+	main_button = _button(base, tr("Main"), _toggle_main, "", "", 33)
 	TerminalUI.place(main_button, DESKTOP_MARGIN + 8, button_y, 70, 33)
 	task_buttons = TerminalUI.row(base, 4)
 	var task_left := main_button.position.x + main_button.size.x + 7.0
 	TerminalUI.place(task_buttons, task_left, button_y, call_left - task_left - 4.0, 33)
 	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", 33)
-	call_button.tooltip_text = "Open call"
+	call_button.tooltip_text = tr("Open call")
 	TerminalUI.place(call_button, call_left, button_y, 29, 33)
 	call_button.hide()
 	var well := TerminalUI.panel(base, "clock_well", 6, 3)
@@ -238,14 +238,14 @@ func _build_system_menu() -> void:
 	var items := TerminalUI.column(main_popup, 3)
 	for app: String in APP_ICONS:
 		if app != "End of Shift":
-			var launch := _button(items, app, open_app.bind(app), "", APP_ICONS[app])
+			var launch := _button(items, tr(app), open_app.bind(app), "", APP_ICONS[app])
 			launch.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	handoff_button = _button(items, "End of Shift", open_app.bind("End of Shift"), "", "check")
+	handoff_button = _button(items, tr("End of Shift"), open_app.bind("End of Shift"), "", "check")
 	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button.hide()
-	var title := _button(items, "Return to Title…", _open_dialog.bind("title", {}))
+	var title := _button(items, tr("Return to Title…"), _open_dialog.bind("title", {}))
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var off := _button(items, "Shut Down…", _open_dialog.bind("shutdown", {}), "", "power")
+	var off := _button(items, tr("Shut Down…"), _open_dialog.bind("shutdown", {}), "", "power")
 	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_position_system_menu(false)
 	main_popup.hide()
@@ -255,12 +255,20 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 	TerminalUI.clear(task_buttons)
 	var focus: Control = main_button
 	var available_width := task_buttons.size.x - 4.0 * maxi(0, opened.size() - 1)
-	var button_width := minf(105, available_width / maxi(1, opened.size()))
+	var preferred_widths: Array[float] = []
+	var total_width := 0.0
 	for app in opened:
-		var task := _button(task_buttons, app, open_app.bind(app), "TaskButton")
-		task.custom_minimum_size.x = button_width
+		var label_width := TerminalUI.SANS.get_string_size(tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var width := maxf(72, ceilf(label_width) + 20.0)
+		preferred_widths.append(width)
+		total_width += width
+	var width_scale := minf(1.0, available_width / maxf(1.0, total_width))
+	for index in range(opened.size()):
+		var app := opened[index]
+		var task := _button(task_buttons, tr(app), open_app.bind(app), "TaskButton")
+		task.custom_minimum_size.x = floorf(preferred_widths[index] * width_scale)
 		task.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		task.tooltip_text = app
+		task.tooltip_text = tr(app)
 		if app == active_app:
 			task.add_theme_stylebox_override("normal", TerminalUI.box("task_button_selected", 8, 5))
 			focus = task
@@ -286,11 +294,11 @@ func _update_clock() -> void:
 
 func _update_line_status() -> void:
 	if not session.call.is_empty():
-		line_status.text = "LINE IN USE"
+		line_status.text = tr("LINE IN USE")
 	elif session.is_ended():
-		line_status.text = "SHIFT ENDED"
+		line_status.text = tr("SHIFT ENDED")
 	else:
-		line_status.text = "LINE 1 READY"
+		line_status.text = tr("LINE 1 READY")
 
 
 func _toggle_main() -> void:
@@ -328,19 +336,19 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 		"verify": "Verify Address", "assign": "Send Crew", "report": "Police Report",
 		"close_case": "Close Case", "call": "Telephone",
 	}
-	TerminalUI.label(heading, captions[kind], 17, true)
+	TerminalUI.label(heading, tr(captions[kind]), 17, true)
 	modal_body = TerminalUI.column(layout, 6)
 	modal_buttons = TerminalUI.row(layout, 8)
 	modal_buttons.alignment = BoxContainer.ALIGNMENT_END
 	match kind:
 		"shutdown":
-			TerminalUI.label(modal_body, "Shut down this computer?", 19, true)
-			TerminalUI.muted(modal_body, "The current shift will end.")
-			_button(modal_buttons, "Shut Down", _shutdown, "", "power")
+			TerminalUI.label(modal_body, tr("Shut down this computer?"), 19, true)
+			TerminalUI.muted(modal_body, tr("The current shift will end."))
+			_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power")
 			_cancel_button().grab_focus()
 		"title":
-			TerminalUI.muted(modal_body, "Return to the title screen and end this shift?")
-			_button(modal_buttons, "Return to Title", _return_title)
+			TerminalUI.muted(modal_body, tr("Return to the title screen and end this shift?"))
+			_button(modal_buttons, tr("Return to Title"), _return_title)
 			_cancel_button().grab_focus()
 		"new_case", "edit_case":
 			_case_form(context.get("id", ""))
@@ -361,13 +369,13 @@ func _case_form(id: String) -> void:
 		["name", "Caller name"], ["phone", "Contact number"], ["address", "Reported address"],
 		["unit", "Unit / entrance"], ["issue", "Reported issue (required)"],
 	]:
-		var field := _modal_field(entry[1], 140)
+		var field := _modal_field(tr(entry[1]), 140)
 		field.text = record.get(entry[0], "")
 		fields[entry[0]] = field
 	fields.address.editable = str(record.get("crew", "")).is_empty()
 	if not fields.address.editable:
-		TerminalUI.muted(modal_body, "Recall the assigned crew before changing the address.", 13)
-	var save := _button(modal_buttons, "Create Case" if id.is_empty() else "Save Case", _save_case.bind(fields, id))
+		TerminalUI.muted(modal_body, tr("Recall the assigned crew before changing the address."), 13)
+	var save := _button(modal_buttons, tr("Create Case") if id.is_empty() else tr("Save Case"), _save_case.bind(fields, id))
 	save.disabled = fields.issue.text.strip_edges().is_empty()
 	fields.issue.text_changed.connect(func(text: String) -> void: save.disabled = text.strip_edges().is_empty())
 	_cancel_button()
@@ -390,29 +398,31 @@ func _save_case(fields: Dictionary, id: String) -> void:
 
 func _assignment_form(context: Dictionary) -> void:
 	var record_picker := OptionButton.new()
+	record_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	var crew_picker := OptionButton.new()
-	TerminalUI.label(modal_body, "Confirmed case", 13, true)
+	crew_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	TerminalUI.label(modal_body, tr("Confirmed case"), 13, true)
 	modal_body.add_child(record_picker)
-	TerminalUI.label(modal_body, "Available crew", 13, true)
+	TerminalUI.label(modal_body, tr("Available crew"), 13, true)
 	modal_body.add_child(crew_picker)
 	for record in session.cases:
 		if record.verified and record.status != "Closed" and record.crew.is_empty():
 			if not context.has("id") or context.id == record.id:
-				record_picker.add_item("%s · %s" % [record.id, record.address])
+				record_picker.add_item(tr("%s · %s") % [record.id, record.address])
 				record_picker.set_item_metadata(record_picker.item_count - 1, record.id)
 	for crew in session.crews:
 		if crew.status == "Available" and (not context.has("crew") or context.crew == crew.id):
-			crew_picker.add_item("%s · %s" % [crew.id, crew.role])
+			crew_picker.add_item(tr("%s · %s") % [tr(crew.id), tr(crew.role)])
 			crew_picker.set_item_metadata(crew_picker.item_count - 1, crew.id)
 	record_picker.fit_to_longest_item = false
 	crew_picker.fit_to_longest_item = false
 	if record_picker.item_count == 0:
-		record_picker.add_item("No confirmed unassigned cases")
+		record_picker.add_item(tr("No confirmed unassigned cases"))
 		record_picker.disabled = true
 	if crew_picker.item_count == 0:
-		crew_picker.add_item("No crews available")
+		crew_picker.add_item(tr("No crews available"))
 		crew_picker.disabled = true
-	var send := _button(modal_buttons, "Assign", _assign.bind(record_picker, crew_picker))
+	var send := _button(modal_buttons, tr("Assign"), _assign.bind(record_picker, crew_picker))
 	send.disabled = record_picker.disabled or crew_picker.disabled or session.is_ended()
 	_cancel_button().grab_focus()
 
@@ -426,15 +436,17 @@ func _assign(record: OptionButton, crew: OptionButton) -> void:
 func _report_form(context: Dictionary) -> void:
 	var case_id: String = context.get("id", "")
 	var record := session.case_by_id(case_id)
-	var address := _modal_field("Incident address", 140)
+	var address := _modal_field(tr("Incident address"), 140)
 	address.text = record.get("address", "")
-	var reason := _modal_field("Reason for referral", 250)
-	TerminalUI.label(modal_body, "Priority", 13, true)
+	var reason := _modal_field(tr("Reason for referral"), 250)
+	TerminalUI.label(modal_body, tr("Priority"), 13, true)
 	var priority := OptionButton.new()
-	priority.add_item("Routine")
-	priority.add_item("Urgent")
+	priority.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	for level in ["Routine", "Urgent"]:
+		priority.add_item(tr(level))
+		priority.set_item_metadata(priority.item_count - 1, level)
 	modal_body.add_child(priority)
-	var send := _button(modal_buttons, "Send Report", _send_report.bind(address, reason, priority, case_id))
+	var send := _button(modal_buttons, tr("Send Report"), _send_report.bind(address, reason, priority, case_id))
 	var update := func(_text: String) -> void:
 		send.disabled = session.is_ended() or address.text.strip_edges().is_empty() or reason.text.strip_edges().is_empty()
 	address.text_changed.connect(update)
@@ -445,7 +457,7 @@ func _report_form(context: Dictionary) -> void:
 
 
 func _send_report(address: LineEdit, reason: LineEdit, priority: OptionButton, case_id: String) -> void:
-	if session.send_police_report(address.text, reason.text, priority.get_item_text(priority.selected), case_id):
+	if session.send_police_report(address.text, reason.text, priority.get_item_metadata(priority.selected), case_id):
 		_close_dialog(false)
 		open_app("Police Line")
 		_play_cue("report_confirmed")
@@ -455,11 +467,11 @@ func _case_confirmation(kind: String, context: Dictionary) -> void:
 	var record := session.case_by_id(context.get("id", ""))
 	if kind == "verify":
 		TerminalUI.wrapped(modal_body, str(record.get("address", "")), 16, true)
-		TerminalUI.muted(modal_body, "Confirm this is the incident address.")
-		_button(modal_buttons, "Verify Address", _apply_case_confirmation.bind(kind, record.id))
+		TerminalUI.muted(modal_body, tr("Confirm this is the incident address."))
+		_button(modal_buttons, tr("Verify Address"), _apply_case_confirmation.bind(kind, record.id))
 	else:
-		TerminalUI.muted(modal_body, "Close %s and keep its messages in the shift log?" % record.id)
-		_button(modal_buttons, "Close Case", _apply_case_confirmation.bind(kind, record.id))
+		TerminalUI.muted(modal_body, tr("Close %s and keep its messages in the shift log?") % record.id)
+		_button(modal_buttons, tr("Close Case"), _apply_case_confirmation.bind(kind, record.id))
 	_cancel_button().grab_focus()
 
 
@@ -473,25 +485,25 @@ func _apply_case_confirmation(kind: String, case_id: String) -> void:
 
 func _phone_dialog() -> void:
 	var state := session.call
-	TerminalUI.label(modal_body, "%s call · %s" % [state.direction, state.party], 17, true)
-	TerminalUI.muted(modal_body, state.status)
+	TerminalUI.wrapped(modal_body, tr("%s call · %s") % [tr(state.direction), session.call_party_label()], 17, true)
+	TerminalUI.muted(modal_body, tr(state.status))
 	var list := TerminalUI.scrolling(modal_body)
 	list.get_parent().custom_minimum_size.y = 115
 	for message: Dictionary in state.messages:
-		TerminalUI.wrapped(list, "%s · %s: %s" % [message.time, message.role, message.text])
+		TerminalUI.wrapped(list, tr("%s · %s: %s") % [message.time, tr(message.role), message.text])
 	if state.status == "Connected":
-		var reply := TerminalUI.field(modal_body, "Speak…")
-		var send := _button(modal_buttons, "Send", _speak.bind(reply))
+		var reply := TerminalUI.field(modal_body, tr("Speak…"))
+		var send := _button(modal_buttons, tr("Send"), _speak.bind(reply))
 		send.disabled = true
 		reply.text_changed.connect(func(text: String) -> void: send.disabled = text.strip_edges().is_empty())
 		reply.text_submitted.connect(func(_text: String) -> void: _speak(reply))
 		reply.grab_focus()
 	if state.status == "Ringing" and state.direction == "Incoming":
-		_button(modal_buttons, "Answer", session.connect_call)
-		_button(modal_buttons, "Decline", session.end_call)
+		_button(modal_buttons, tr("Answer"), session.connect_call)
+		_button(modal_buttons, tr("Decline"), session.end_call)
 	else:
-		_button(modal_buttons, "End Call", session.end_call)
-	var hide_call := _button(modal_buttons, "Hide", _close_dialog)
+		_button(modal_buttons, tr("End Call"), session.end_call)
+	var hide_call := _button(modal_buttons, tr("Hide"), _close_dialog)
 	if state.status == "Ringing":
 		hide_call.grab_focus()
 
@@ -531,7 +543,7 @@ func _modal_field(caption: String, limit: int) -> LineEdit:
 
 
 func _cancel_button() -> Button:
-	return _button(modal_buttons, "Cancel", _close_dialog)
+	return _button(modal_buttons, tr("Cancel"), _close_dialog)
 
 
 func _close_dialog(restore_focus: bool = true) -> void:

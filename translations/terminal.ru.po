@@ -1,0 +1,476 @@
+# Fallsboro terminal interface
+msgid ""
+msgstr ""
+"Project-Id-Version: Text Me Please\n"
+"Language: ru\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "%s\n%s · %s"
+msgstr "%s\n%s · %s"
+
+msgid "%s / %s"
+msgstr "%s / %s"
+
+msgid "%s assigned"
+msgstr "Назначена бригада: %s"
+
+msgid "%s call / %s (%s)"
+msgstr "%s звонок / %s (%s)"
+
+msgid "%s call · %s"
+msgstr "%s звонок · %s"
+
+msgid "%s message"
+msgstr "Сообщение · %s"
+
+msgid "%s | %s\n%s"
+msgstr "%s | %s\n%s"
+
+msgid "%s · %s"
+msgstr "%s · %s"
+
+msgid "%s · %s\n%s"
+msgstr "%s · %s\n%s"
+
+msgid "%s · %s: %s"
+msgstr "%s · %s: %s"
+
+msgid "%s: %s"
+msgstr "%s: %s"
+
+msgid "06:00 AM"
+msgstr "06:00 AM"
+
+msgid "Acknowledged"
+msgstr "Принято"
+
+msgid "Activity"
+msgstr "События"
+
+msgid "Address History"
+msgstr "История адреса"
+
+msgid "Address unconfirmed"
+msgstr "Адрес не подтверждён"
+
+msgid "Address verified"
+msgstr "Адрес подтверждён"
+
+msgid "All"
+msgstr "Все"
+
+msgid "Answer"
+msgstr "Ответить"
+
+msgid "Applicant Record"
+msgstr "Карточка заявителя"
+
+msgid "Assign"
+msgstr "Назначить"
+
+msgid "Assigned crew"
+msgstr "Назначенная бригада"
+
+msgid "Available"
+msgstr "Свободен"
+
+msgid "Available crew"
+msgstr "Свободная бригада"
+
+msgid "CONNECTING TO TERMINAL..."
+msgstr "ПОДКЛЮЧЕНИЕ К ТЕРМИНАЛУ..."
+
+msgid "Call Desk"
+msgstr "Позвонить дежурному"
+
+msgid "Call in progress"
+msgstr "Идёт разговор"
+
+msgid "Caller name"
+msgstr "Имя заявителя"
+
+msgid "Calls"
+msgstr "Звонки"
+
+msgid "Cancel"
+msgstr "Отмена"
+
+msgid "Case ID / Received"
+msgstr "Номер и время заявки"
+
+msgid "Case Queue"
+msgstr "Очередь заявок"
+
+msgid "Case closed"
+msgstr "Заявка закрыта"
+
+msgid "Case opened"
+msgstr "Заявка открыта"
+
+msgid "Case status"
+msgstr "Статус заявки"
+
+msgid "Case updated"
+msgstr "Заявка обновлена"
+
+msgid "Clear"
+msgstr "Очистить"
+
+msgid "Close %s and keep its messages in the shift log?"
+msgstr "Закрыть заявку %s и оставить переписку в журнале?"
+
+msgid "Close Case"
+msgstr "Закрыть заявку"
+
+msgid "Close window"
+msgstr "Закрыть окно"
+
+msgid "Closed"
+msgstr "Закрыта"
+
+msgid "Confirm the address first."
+msgstr "Сначала уточните адрес."
+
+msgid "Confirm this is the incident address."
+msgstr "Подтвердите адрес вызова."
+
+msgid "Confirmed by dispatcher"
+msgstr "Проверено диспетчером"
+
+msgid "Confirmed case"
+msgstr "Подтверждённая заявка"
+
+msgid "Connected"
+msgstr "На связи"
+
+msgid "Contact Police"
+msgstr "Сообщить полиции"
+
+msgid "Contact number"
+msgstr "Номер телефона"
+
+msgid "Conversation"
+msgstr "Переписка"
+
+msgid "Create Case"
+msgstr "Создать заявку"
+
+msgid "Crew"
+msgstr "Бригада"
+
+msgid "Crew record"
+msgstr "Карточка бригады"
+
+msgid "Crews"
+msgstr "Бригады"
+
+msgid "Current assignment"
+msgstr "Текущее назначение"
+
+msgid "Decline"
+msgstr "Отклонить"
+
+msgid "Directory"
+msgstr "Справочник"
+
+msgid "Directory is empty."
+msgstr "Справочник пуст."
+
+msgid "Dispatch"
+msgstr "Диспетчерская"
+
+msgid "Dispatcher"
+msgstr "Диспетчер"
+
+msgid "Dispatches"
+msgstr "Выезды"
+
+msgid "Edit"
+msgstr "Правка"
+
+msgid "Edit Case"
+msgstr "Редактирование заявки"
+
+msgid "Electric 01"
+msgstr "Электрик 01"
+
+msgid "Electrician"
+msgstr "Электрик"
+
+msgid "En Route"
+msgstr "В пути"
+
+msgid "End Call"
+msgstr "Завершить звонок"
+
+msgid "End of Shift"
+msgstr "Конец смены"
+
+msgid "Entry Details"
+msgstr "Подробности записи"
+
+msgid "FALLSBORO"
+msgstr "ФОЛЛСБОРО"
+
+msgid "Fallsboro Emergency Services"
+msgstr "Аварийная служба Фоллсборо"
+
+msgid "Hide"
+msgstr "Скрыть"
+
+msgid "Incident address"
+msgstr "Адрес вызова"
+
+msgid "Incoming"
+msgstr "Входящий"
+
+msgid "LINE 1 READY"
+msgstr "ЛИНИЯ 1 СВОБОДНА"
+
+msgid "LINE IN USE"
+msgstr "ЛИНИЯ ЗАНЯТА"
+
+msgid "Latest report"
+msgstr "Последний вызов"
+
+msgid "Line ready"
+msgstr "Линия свободна"
+
+msgid "Main"
+msgstr "Меню"
+
+msgid "Message crew"
+msgstr "Сообщение бригаде"
+
+msgid "Message the desk"
+msgstr "Сообщение дежурному"
+
+msgid "Messages"
+msgstr "Сообщения"
+
+msgid "Minimize"
+msgstr "Свернуть"
+
+msgid "Municipal Emergency Services"
+msgstr "Городская аварийная служба"
+
+msgid "New Case"
+msgstr "Новая заявка"
+
+msgid "New messages below"
+msgstr "Новое сообщение ниже"
+
+msgid "No active assignment"
+msgstr "Нет текущего назначения"
+
+msgid "No active record"
+msgstr "Нет активной заявки"
+
+msgid "No cases at this address."
+msgstr "По этому адресу нет заявок."
+
+msgid "No confirmed unassigned cases"
+msgstr "Нет подтверждённых заявок без бригады"
+
+msgid "No crew messages"
+msgstr "Нет сообщений от бригады"
+
+msgid "No crew selected"
+msgstr "Выберите бригаду"
+
+msgid "No crews available"
+msgstr "Свободных бригад пока нет"
+
+msgid "No entries."
+msgstr "Нет записей."
+
+msgid "No matching addresses."
+msgstr "Адреса не найдены."
+
+msgid "No messages"
+msgstr "Нет сообщений"
+
+msgid "No open cases."
+msgstr "Нет открытых заявок."
+
+msgid "No requests"
+msgstr "Очередь пуста"
+
+msgid "On Site"
+msgstr "На месте"
+
+msgid "On-duty crews"
+msgstr "Дежурные бригады"
+
+msgid "Open"
+msgstr "Открыта"
+
+msgid "Open %s"
+msgstr "Открыть %s"
+
+msgid "Open call"
+msgstr "Открыть звонок"
+
+msgid "Outgoing"
+msgstr "Исходящий"
+
+msgid "Plumber"
+msgstr "Сантехник"
+
+msgid "Plumbing 01"
+msgstr "Сантехник 01"
+
+msgid "Police Desk"
+msgstr "Дежурная часть"
+
+msgid "Police Line"
+msgstr "Полиция"
+
+msgid "Police Line / %s"
+msgstr "Полиция / %s"
+
+msgid "Police Report"
+msgstr "Вызов полиции"
+
+msgid "Priority"
+msgstr "Приоритет"
+
+msgid "Reason for referral"
+msgstr "Причина обращения"
+
+msgid "Recall"
+msgstr "Отозвать"
+
+msgid "Recall the assigned crew before changing the address."
+msgstr "Отзовите бригаду, прежде чем менять адрес."
+
+msgid "Report sent to Police Line"
+msgstr "Вызов передан полиции"
+
+msgid "Reported address"
+msgstr "Адрес со слов заявителя"
+
+msgid "Reported issue"
+msgstr "Причина обращения"
+
+msgid "Reported issue (required)"
+msgstr "Причина обращения (обязательно)"
+
+msgid "Resident"
+msgstr "Жилец"
+
+msgid "Return to Title"
+msgstr "В главное меню"
+
+msgid "Return to Title…"
+msgstr "В главное меню…"
+
+msgid "Return to the title screen and end this shift?"
+msgstr "Завершить смену и вернуться в главное меню?"
+
+msgid "Returning"
+msgstr "Возвращается"
+
+msgid "Ringing"
+msgstr "Звонок"
+
+msgid "Routine"
+msgstr "Обычный"
+
+msgid "SHIFT ENDED"
+msgstr "СМЕНА ЗАВЕРШЕНА"
+
+msgid "Save Case"
+msgstr "Сохранить"
+
+msgid "Search Results"
+msgstr "Результаты поиска"
+
+msgid "Search street or address"
+msgstr "Улица и номер дома"
+
+msgid "Select a request to open the conversation."
+msgstr "Выберите заявку, чтобы открыть переписку."
+
+msgid "Select an address to view its cases."
+msgstr "Выберите адрес, чтобы открыть его историю."
+
+msgid "Select an entry."
+msgstr "Выберите запись."
+
+msgid "Send"
+msgstr "Отправить"
+
+msgid "Send Crew"
+msgstr "Назначить бригаду"
+
+msgid "Send Report"
+msgstr "Передать вызов"
+
+msgid "Sent"
+msgstr "Отправлено"
+
+msgid "Set %s"
+msgstr "Отметить: %s"
+
+msgid "Shift Handoff"
+msgstr "Заявки для передачи"
+
+msgid "Shift Log"
+msgstr "Журнал"
+
+msgid "Shut Down"
+msgstr "Выключить"
+
+msgid "Shut Down…"
+msgstr "Выключить…"
+
+msgid "Shut down this computer?"
+msgstr "Выключить компьютер?"
+
+msgid "Speak…"
+msgstr "Ответить…"
+
+msgid "Status"
+msgstr "Статус"
+
+msgid "System"
+msgstr "Система"
+
+msgid "Telephone"
+msgstr "Телефон"
+
+msgid "The current shift will end."
+msgstr "Текущий сеанс будет завершён."
+
+msgid "Unassigned"
+msgstr "Нет бригады"
+
+msgid "Unit / entrance"
+msgstr "Квартира / подъезд"
+
+msgid "Unit Dispatched"
+msgstr "Наряд выехал"
+
+msgid "Unknown caller"
+msgstr "Неизвестный абонент"
+
+msgid "Urgent"
+msgstr "Срочно"
+
+msgid "Verify Address"
+msgstr "Подтвердить адрес"
+
+msgid "View Shift Log"
+msgstr "Открыть журнал"
+
+msgid "Write a reply"
+msgstr "Написать ответ"
+
+msgid "ended"
+msgstr "завершён"
+
+msgid "not connected"
+msgstr "без ответа"

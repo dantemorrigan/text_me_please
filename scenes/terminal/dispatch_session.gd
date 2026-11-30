@@ -61,7 +61,7 @@ func create_case(fields: Dictionary) -> String:
 		"time": time_label(), "verified": false, "status": "Open", "crew": "",
 		"messages": [],
 	})
-	_record("Dispatches", id, "Case opened")
+	_record("Dispatches", id, tr("Case opened"))
 	changed.emit()
 	return id
 
@@ -80,7 +80,7 @@ func edit_case(id: String, fields: Dictionary) -> bool:
 	for key in ["name", "phone", "unit"]:
 		record[key] = str(fields.get(key, "")).strip_edges()
 	record.issue = issue
-	_record("Dispatches", id, "Case updated")
+	_record("Dispatches", id, tr("Case updated"))
 	changed.emit()
 	return true
 
@@ -90,7 +90,7 @@ func verify_address(id: String) -> void:
 	if not _editable(record) or record.address.is_empty() or record.verified:
 		return
 	record.verified = true
-	_record("Dispatches", id, "Address verified")
+	_record("Dispatches", id, tr("Address verified"))
 	changed.emit()
 
 
@@ -103,7 +103,7 @@ func close_case(id: String) -> void:
 		crew.case_id = ""
 		crew.status = "Returning"
 	record.status = "Closed"
-	_record("Dispatches", id, "Case closed")
+	_record("Dispatches", id, tr("Case closed"))
 	changed.emit()
 
 
@@ -112,7 +112,7 @@ func add_case_message(id: String, role: String, text: String) -> bool:
 	if not _editable(record) or text.strip_edges().is_empty():
 		return false
 	_add_message(record.messages, role, text)
-	_record("Messages", id, "%s message" % role, text.strip_edges())
+	_record("Messages", id, tr("%s message") % tr(role), text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
 		message_received.emit()
@@ -136,7 +136,7 @@ func assign_crew(case_id: String, crew_id: String) -> bool:
 	crew.case_id = case_id
 	crew.status = "En Route"
 	record.crew = crew_id
-	_record("Dispatches", case_id, "%s assigned" % crew_id)
+	_record("Dispatches", case_id, tr("%s assigned") % tr(crew_id))
 	changed.emit()
 	return true
 
@@ -158,7 +158,7 @@ func set_crew_status(id: String, status: String) -> void:
 			record.crew = ""
 		crew.case_id = ""
 	crew.status = status
-	_record("Dispatches", case_id, "%s: %s" % [id, status])
+	_record("Dispatches", case_id, tr("%s: %s") % [tr(id), tr(status)])
 	changed.emit()
 
 
@@ -167,7 +167,7 @@ func add_crew_message(id: String, role: String, text: String) -> bool:
 	if is_ended() or crew.is_empty() or text.strip_edges().is_empty():
 		return false
 	_add_message(crew.messages, role, text)
-	_record("Messages", crew.case_id, "%s / %s" % [id, role], text.strip_edges())
+	_record("Messages", crew.case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
 		message_received.emit()
@@ -177,13 +177,13 @@ func add_crew_message(id: String, role: String, text: String) -> bool:
 func send_police_report(address: String, reason: String, priority: String, case_id: String = "") -> bool:
 	if is_ended() or address.strip_edges().is_empty() or reason.strip_edges().is_empty():
 		return false
-	var text := "%s | %s\n%s" % [priority, address.strip_edges(), reason.strip_edges()]
+	var text := tr("%s | %s\n%s") % [tr(priority), address.strip_edges(), reason.strip_edges()]
 	police_reports.push_front({
 		"id": "PL-%03d" % (police_reports.size() + 1), "case_id": case_id,
 		"address": address.strip_edges(), "priority": priority, "status": "Sent",
 	})
 	_add_message(police_messages, "Dispatcher", "%s · %s" % [police_reports[0].id, text])
-	_record("Dispatches", case_id, "Report sent to Police Line", text)
+	_record("Dispatches", case_id, tr("Report sent to Police Line"), text)
 	changed.emit()
 	return true
 
@@ -196,8 +196,8 @@ func set_police_report_status(id: String, status: String) -> bool:
 		if allowed.get(report.status) != status:
 			return false
 		report.status = status
-		_add_message(police_messages, "System", "%s · %s" % [id, status])
-		_record("Dispatches", report.case_id, "%s · %s" % [id, status])
+		_add_message(police_messages, "System", "%s · %s" % [tr(id), tr(status)])
+		_record("Dispatches", report.case_id, "%s · %s" % [tr(id), tr(status)])
 		changed.emit()
 		message_received.emit()
 		return true
@@ -208,7 +208,7 @@ func add_police_message(role: String, text: String) -> void:
 	if is_ended() or text.strip_edges().is_empty():
 		return
 	_add_message(police_messages, role, text)
-	_record("Messages", "", "Police Line / " + role, text.strip_edges())
+	_record("Messages", "", tr("Police Line / %s") % tr(role), text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
 		message_received.emit()
@@ -221,12 +221,18 @@ func add_address(address: String) -> void:
 		changed.emit()
 
 
-func start_call(direction: String, party: String) -> bool:
+func start_call(direction: String, party: String, system_party: bool = false) -> bool:
 	if is_ended() or not call.is_empty() or direction not in ["Incoming", "Outgoing"]:
 		return false
-	call = {"direction": direction, "party": party, "status": "Ringing", "messages": []}
+	call = {"direction": direction, "party": party, "system_party": system_party, "status": "Ringing", "messages": []}
 	call_changed.emit()
 	return true
+
+
+func call_party_label() -> String:
+	if call.is_empty():
+		return ""
+	return tr(call.party) if call.system_party else call.party
 
 
 func connect_call() -> void:
@@ -248,9 +254,9 @@ func end_call() -> void:
 		return
 	var lines := PackedStringArray()
 	for message: Dictionary in call.messages:
-		lines.append("%s  %s: %s" % [message.time, message.role, message.text])
-	_record("Calls", "", "%s call / %s (%s)" % [
-		call.direction, call.party, "ended" if call.status == "Connected" else "not connected",
+		lines.append("%s  %s: %s" % [message.time, tr(message.role), message.text])
+	_record("Calls", "", tr("%s call / %s (%s)") % [
+		tr(call.direction), call_party_label(), tr("ended") if call.status == "Connected" else tr("not connected"),
 	], "\n".join(lines))
 	call.clear()
 	call_changed.emit()

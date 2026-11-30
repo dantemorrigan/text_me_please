@@ -92,6 +92,7 @@ static func row(parent: Node, gap: int = 6) -> HBoxContainer:
 
 static func label(parent: Node, text: String, size: int = 15, strong: bool = false) -> Label:
 	var result := Label.new()
+	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	result.text = text
 	result.add_theme_font_size_override("font_size", size)
 	if strong:
@@ -116,6 +117,7 @@ static func muted(parent: Node, text: String, size: int = 14) -> Label:
 static func button(parent: Node, text: String, action: Callable, kind: String = "",
 		pictogram: String = "", min_height: int = 32, icon_size: int = 16) -> Button:
 	var result := Button.new()
+	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	result.text = text
 	result.custom_minimum_size.y = min_height
 	result.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
@@ -131,6 +133,7 @@ static func button(parent: Node, text: String, action: Callable, kind: String = 
 
 static func field(parent: Node, hint: String, limit: int = 250) -> LineEdit:
 	var result := LineEdit.new()
+	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	result.placeholder_text = hint
 	result.max_length = limit
 	result.custom_minimum_size.y = 33

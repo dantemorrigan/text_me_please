@@ -33,6 +33,7 @@ var desktop: DispatchDesktop
 
 
 func _ready() -> void:
+	TranslationServer.set_locale("ru")
 	get_tree().auto_accept_quit = false
 	_load_settings()
 	_start_audio_loops()
