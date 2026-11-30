@@ -2,6 +2,7 @@ extends Control
 
 const SETTINGS_PATH := "user://menu_settings.cfg"
 const DEFAULT_MUSIC := 0.32
+const MUSIC_FADE_SECONDS := 1.8
 const DEFAULT_AMBIENCE := 0.13
 const DEFAULT_EFFECTS := 0.38
 
@@ -23,6 +24,7 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 @onready var effects_slider: HSlider = %EffectsVolume
 @onready var settings_save_timer: Timer = %SettingsSaveTimer
 @onready var cursor: TextureRect = %Cursor
+@onready var music: AudioStreamPlayer = $Music
 @onready var focus_feedback: AudioStreamPlayer = %FocusFeedback
 @onready var feedback: AudioStreamPlayer = %Feedback
 @onready var terminal_feedback: AudioStreamPlayer = %TerminalFeedback
@@ -30,6 +32,7 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 var settings_file := ConfigFile.new()
 var quitting := false
 var desktop: DispatchDesktop
+var music_fade: Tween
 
 
 func _ready() -> void:
@@ -61,14 +64,33 @@ func _ready() -> void:
 
 func _start_audio_loops() -> void:
 	focus_feedback.stream = FOCUS_SOUND
-	var music := $Music as AudioStreamPlayer
 	(music.stream as AudioStreamOggVorbis).loop = true
-	music.play()
+	_play_menu_music()
 	for player: AudioStreamPlayer in [$ServerHum, $TapeHiss]:
 		var sound := player.stream as AudioStreamWAV
 		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
 		sound.loop_end = roundi(sound.get_length() * sound.mix_rate)
 		player.play()
+
+
+func _play_menu_music() -> void:
+	_stop_menu_music()
+	_set_music_fade_level(0.0)
+	music.play()
+	music_fade = create_tween()
+	music_fade.tween_method(_set_music_fade_level, 0.0, 1.0, MUSIC_FADE_SECONDS) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+
+func _set_music_fade_level(level: float) -> void:
+	music.volume_db = linear_to_db(maxf(level, 0.001))
+
+
+func _stop_menu_music() -> void:
+	if music_fade != null:
+		music_fade.kill()
+		music_fade = null
+	music.stop()
 
 
 func _notification(what: int) -> void:
@@ -87,8 +109,9 @@ func _exit_game() -> void:
 		_save_settings()
 	exit_button.disabled = true
 	await get_tree().create_timer(0.1).timeout
+	_stop_menu_music()
 	for player: AudioStreamPlayer in [
-		$Music, $ServerHum, $TapeHiss, feedback, focus_feedback, terminal_feedback,
+		$ServerHum, $TapeHiss, feedback, focus_feedback, terminal_feedback,
 	]:
 		player.stop()
 	await get_tree().create_timer(0.08).timeout
@@ -119,7 +142,7 @@ func _start_shift() -> void:
 	main_panel.hide()
 	header.hide()
 	shift_panel.show()
-	$Music.stop()
+	_stop_menu_music()
 	terminal_feedback.play()
 	await get_tree().create_timer(0.42).timeout
 	if quitting:
@@ -148,7 +171,7 @@ func _return_from_desktop() -> void:
 	desktop.queue_free()
 	desktop = null
 	_show_gameplay(false)
-	$Music.play()
+	_play_menu_music()
 	_show_main(start_button)
 
 func _move_cursor(control: Control) -> void:

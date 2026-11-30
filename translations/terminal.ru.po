@@ -516,3 +516,93 @@ msgstr "Пиксельная Луна"
 
 msgid "Classic Desktop"
 msgstr "Классический фон"
+
+msgid "Cameras"
+msgstr "Камеры"
+
+msgid "Camera %02d"
+msgstr "Камера %02d"
+
+msgid "Main Entrance"
+msgstr "Главный вход"
+
+msgid "Dispatch Room"
+msgstr "Комната диспетчера"
+
+msgid "Service Stairs"
+msgstr "Служебная лестница"
+
+msgid "Alley"
+msgstr "Подворотня"
+
+msgid "Corridor"
+msgstr "Коридор"
+
+msgid "Stairwell"
+msgstr "Лестничная клетка"
+
+msgid "Video Signal"
+msgstr "Видеосигнал"
+
+msgid "Door Control"
+msgstr "Управление дверью"
+
+msgid "Maintenance"
+msgstr "Обслуживание"
+
+msgid "Restart Camera"
+msgstr "Перезагрузить камеру"
+
+msgid "Selected camera only."
+msgstr "Только выбранная камера."
+
+msgid "Restarting Camera"
+msgstr "Перезагрузка камеры"
+
+msgid "No Signal"
+msgstr "Нет сигнала"
+
+msgid "Waiting for video signal…"
+msgstr "Ожидание видеосигнала…"
+
+msgid "Try restarting the camera."
+msgstr "Попробуйте перезагрузить камеру."
+
+msgid "Online"
+msgstr "В сети"
+
+msgid "Restarting"
+msgstr "Перезагрузка"
+
+msgid "Close Door"
+msgstr "Закрыть дверь"
+
+msgid "Open Door"
+msgstr "Открыть дверь"
+
+msgid "Unlock Door"
+msgstr "Отпереть дверь"
+
+msgid "Lock Door"
+msgstr "Запереть дверь"
+
+msgid "Observation Only"
+msgstr "Только наблюдение"
+
+msgid "Door Status Unavailable"
+msgstr "Статус не обновляется"
+
+msgid "Door Open"
+msgstr "Дверь открыта"
+
+msgid "Door Locked"
+msgstr "Дверь заперта"
+
+msgid "Closed, Unlocked"
+msgstr "Закрыта, не заперта"
+
+msgid "Close the door before locking."
+msgstr "Сначала закройте дверь."
+
+msgid "Unlock the door before opening."
+msgstr "Сначала отоприте дверь."

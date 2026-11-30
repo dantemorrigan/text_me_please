@@ -7,7 +7,7 @@ signal wallpaper_changed(id: String)
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
-	"Shift Log": "log", "Police Line": "police", "End of Shift": "check",
+	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "End of Shift": "check",
 }
 const SOUND_PATH := "res://assets/audio/dispatch/"
 const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
@@ -32,6 +32,7 @@ const WALLPAPERS := {
 }
 
 var session := DispatchSession.new()
+var surveillance := SurveillanceSystem.new()
 var apps := DispatchApps.new(session)
 var active_app := ""
 var wallpaper_id := DEFAULT_WALLPAPER
@@ -48,6 +49,7 @@ var window: PanelContainer
 var window_title: Label
 var window_icon: TextureRect
 var page: MarginContainer
+var camera_view: CameraMonitor
 var main_button: Button
 var task_buttons: HBoxContainer
 var call_button: Button
@@ -103,6 +105,7 @@ func _ready() -> void:
 	apps.open_application.connect(open_app)
 	apps.request_modal.connect(_open_dialog)
 	apps.rendered.connect(_connect_page_audio)
+	surveillance.door_actuated.connect(_on_door_actuated)
 	_update_clock()
 	open_app("Dispatch")
 
@@ -113,6 +116,13 @@ func _input(event: InputEvent) -> void:
 	if shutting_down:
 		get_viewport().set_input_as_handled()
 		return
+	if active_app == "Cameras" and not is_instance_valid(modal) and not main_popup.visible:
+		if event is InputEventKey and event.pressed and not event.echo:
+			var index := int(event.keycode) - int(KEY_1)
+			if index >= 0 and index < SurveillanceSystem.CHANNELS.size():
+				surveillance.select(index)
+				get_viewport().set_input_as_handled()
+				return
 	if event.is_action_pressed("ui_cancel"):
 		if is_instance_valid(modal):
 			_close_dialog()
@@ -151,13 +161,42 @@ func _activate_app(app_name: String) -> void:
 	if window.visible:
 		window_title.text = tr(active_app)
 		window_icon.texture = TerminalUI.icon(APP_ICONS[active_app])
-		_refresh_page()
+	_refresh_page()
 	_refresh_taskbar(true)
 
 
 func _refresh_page() -> void:
+	if active_app == "Cameras":
+		if not is_instance_valid(camera_view):
+			TerminalUI.clear(page)
+			camera_view = CameraMonitor.new()
+			camera_view.system = surveillance
+			camera_view.session = session
+			camera_view.restart_requested.connect(_restart_camera)
+			page.add_child(camera_view)
+			_connect_page_audio(camera_view)
+		return
+	if is_instance_valid(camera_view):
+		page.remove_child(camera_view)
+		camera_view.queue_free()
+		camera_view = null
 	if not active_app.is_empty():
 		apps.render(active_app, page)
+
+
+func _restart_camera(index: int) -> void:
+	var generation := surveillance.begin_restart(index)
+	if generation < 0:
+		return
+	_play_cue("crt_static_burst")
+	await get_tree().create_timer(1.85).timeout
+	if not shutting_down:
+		surveillance.finish_restart(index, generation, true)
+
+
+func _on_door_actuated(_door: StringName, _state: SurveillanceSystem.Door) -> void:
+	effects.stream = preload("res://assets/audio/sfx/relay_tick.wav")
+	effects.play()
 
 
 func _build_wallpaper() -> void:
@@ -308,7 +347,7 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 
 
 func _position_system_menu(with_handoff: bool) -> void:
-	var height := 342.0 if with_handoff else 307.0
+	var height := 377.0 if with_handoff else 342.0
 	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
 
 
