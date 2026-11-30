@@ -108,12 +108,12 @@ func _dispatch() -> void:
 
 func _crews() -> void:
 	var row := TerminalUI.row(_page)
-	var roster := _section(row, tr("On-duty crews"), 241)
+	var roster := _section(row, tr("On-duty crews"), 300)
 	var list := TerminalUI.scrolling(roster)
 	var detail := _section(row, tr("Crew record"))
 	for crew in session.crews:
-		var entry := TerminalUI.button(list, tr("%s\n%s · %s") % [tr(crew.id), tr(crew.role), tr(crew.status)],
-			_select_crew.bind(crew.id), "QueueButton", "crew", 58)
+		var entry := TerminalUI.button(list, session.crew_caption(crew),
+			_select_crew.bind(crew.id), "QueueButton", "crew", 43)
 		entry.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		entry.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		entry.set_meta("focus_key", "crew/" + str(crew.id))
@@ -122,8 +122,7 @@ func _crews() -> void:
 	if crew.is_empty():
 		TerminalUI.muted(detail, tr("No crew selected"))
 		return
-	TerminalUI.label(detail, tr(crew.id), 21, true)
-	TerminalUI.muted(detail, tr("%s · %s") % [tr(crew.role), tr(crew.status)])
+	TerminalUI.label(detail, session.crew_caption(crew), 21, true)
 	var record := session.case_by_id(crew.case_id)
 	if not record.is_empty():
 		_field(detail, tr("Current assignment"), "%s · %s" % [record.id, record.address])

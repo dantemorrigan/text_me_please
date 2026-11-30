@@ -412,7 +412,7 @@ func _assignment_form(context: Dictionary) -> void:
 				record_picker.set_item_metadata(record_picker.item_count - 1, record.id)
 	for crew in session.crews:
 		if crew.status == "Available" and (not context.has("crew") or context.crew == crew.id):
-			crew_picker.add_item(tr("%s · %s") % [tr(crew.id), tr(crew.role)])
+			crew_picker.add_item(session.crew_caption(crew))
 			crew_picker.set_item_metadata(crew_picker.item_count - 1, crew.id)
 	record_picker.fit_to_longest_item = false
 	crew_picker.fit_to_longest_item = false

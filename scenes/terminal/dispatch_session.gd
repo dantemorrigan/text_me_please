@@ -119,6 +119,10 @@ func add_case_message(id: String, role: String, text: String) -> bool:
 	return true
 
 
+func crew_caption(crew: Dictionary) -> String:
+	return tr("%s — %s") % [tr(crew.id), tr(crew.status)]
+
+
 func crew_by_id(id: String) -> Dictionary:
 	for crew in crews:
 		if crew.id == id:
