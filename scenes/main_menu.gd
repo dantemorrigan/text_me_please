@@ -30,6 +30,7 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 @onready var terminal_feedback: AudioStreamPlayer = %TerminalFeedback
 
 var settings_file := ConfigFile.new()
+var shop_account := ShopAccount.new()
 var quitting := false
 var desktop: DispatchDesktop
 var music_fade: Tween
@@ -39,6 +40,8 @@ func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	get_tree().auto_accept_quit = false
 	_load_settings()
+	shop_account.restore(settings_file.get_value("shop", "account", {}))
+	shop_account.save_requested.connect(_save_shop_account)
 	_start_audio_loops()
 	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
 	ambience_slider.value_changed.connect(_on_volume_changed.bind(&"Ambience", "ambience"))
@@ -148,7 +151,9 @@ func _start_shift() -> void:
 	if quitting:
 		return
 	shift_panel.hide()
+	shop_account.start_shift()
 	desktop = DESKTOP.instantiate() as DispatchDesktop
+	desktop.shop_account = shop_account
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.shutdown_finished.connect(_exit_game)
 	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
@@ -222,6 +227,11 @@ func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
 
 func _on_wallpaper_changed(id: String) -> void:
 	settings_file.set_value("display", "wallpaper", id)
+	_save_settings()
+
+
+func _save_shop_account() -> void:
+	settings_file.set_value("shop", "account", shop_account.snapshot())
 	_save_settings()
 
 

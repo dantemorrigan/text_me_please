@@ -606,3 +606,9 @@ msgstr "Сначала закройте дверь."
 
 msgid "Unlock the door before opening."
 msgstr "Сначала отоприте дверь."
+
+msgid "Shop"
+msgstr "Магазин"
+
+msgid "Confirm Shop Order"
+msgstr "Подтверждение заказа"

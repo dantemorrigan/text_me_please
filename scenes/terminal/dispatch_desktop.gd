@@ -7,7 +7,7 @@ signal wallpaper_changed(id: String)
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
-	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "End of Shift": "check",
+	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "Shop": "shop", "End of Shift": "check",
 }
 const SOUND_PATH := "res://assets/audio/dispatch/"
 const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
@@ -32,6 +32,7 @@ const WALLPAPERS := {
 }
 
 var session := DispatchSession.new()
+var shop_account: ShopAccount
 var surveillance := SurveillanceSystem.new()
 var apps := DispatchApps.new(session)
 var active_app := ""
@@ -50,6 +51,11 @@ var window_title: Label
 var window_icon: TextureRect
 var page: MarginContainer
 var camera_view: CameraMonitor
+var shop_view: ShopWindow
+var shop_tab := "supplies"
+var shop_selected_order := 0
+var shop_confirm: Button
+var shop_confirmation_error: Label
 var main_button: Button
 var task_buttons: HBoxContainer
 var call_button: Button
@@ -97,7 +103,12 @@ func _ready() -> void:
 	add_child(clock_timer)
 	clock_timer.timeout.connect(session.advance_minutes.bind(1))
 	clock_timer.start()
+	if shop_account == null:
+		shop_account = ShopAccount.new()
+		shop_account.start_shift()
 	session.clock_changed.connect(_update_clock)
+	session.clock_changed.connect(_update_shop)
+	session.shift_ended.connect(shop_account.finish_shift)
 	session.changed.connect(_refresh_page)
 	session.shift_ended.connect(_show_handoff)
 	session.message_received.connect(_play_cue.bind("chat_incoming"))
@@ -166,22 +177,64 @@ func _activate_app(app_name: String) -> void:
 
 
 func _refresh_page() -> void:
-	if active_app == "Cameras":
-		if not is_instance_valid(camera_view):
-			TerminalUI.clear(page)
-			camera_view = CameraMonitor.new()
-			camera_view.system = surveillance
-			camera_view.session = session
-			camera_view.restart_requested.connect(_restart_camera)
-			page.add_child(camera_view)
-			_connect_page_audio(camera_view)
-		return
-	if is_instance_valid(camera_view):
+	if active_app != "Cameras" and is_instance_valid(camera_view):
 		page.remove_child(camera_view)
 		camera_view.queue_free()
 		camera_view = null
-	if not active_app.is_empty():
-		apps.render(active_app, page)
+	if active_app != "Shop" and is_instance_valid(shop_view):
+		shop_tab = shop_view.tab
+		shop_selected_order = shop_view.selected_order
+		page.remove_child(shop_view)
+		shop_view.queue_free()
+		shop_view = null
+	match active_app:
+		"Cameras":
+			if not is_instance_valid(camera_view):
+				TerminalUI.clear(page)
+				camera_view = CameraMonitor.new()
+				camera_view.system = surveillance
+				camera_view.session = session
+				camera_view.shop_account = shop_account
+				camera_view.restart_requested.connect(_restart_camera)
+				camera_view.order_received.connect(_on_order_received)
+				page.add_child(camera_view)
+				_connect_page_audio(camera_view)
+		"Shop":
+			if not is_instance_valid(shop_view):
+				TerminalUI.clear(page)
+				shop_view = ShopWindow.new()
+				shop_view.account = shop_account
+				shop_view.session = session
+				shop_view.tab = shop_tab
+				shop_view.selected_order = shop_selected_order
+				shop_view.selected_product = "camera" if shop_tab == "equipment" else "coffee"
+				if shop_tab == "equipment":
+					shop_view.target = "camera_01"
+				shop_view.checkout_requested.connect(_open_dialog.bind("shop_checkout", {}))
+				shop_view.cameras_requested.connect(_open_delivery_camera)
+				shop_view.rendered.connect(_connect_page_audio.bind(shop_view))
+				page.add_child(shop_view)
+		"":
+			pass
+		_:
+			apps.render(active_app, page)
+
+
+func _update_shop() -> void:
+	shop_account.update_deliveries(session.minute)
+	if modal_kind == "shop_checkout" and is_instance_valid(shop_confirm):
+		var problem := shop_account.checkout_problem(session.minute)
+		shop_confirm.disabled = not problem.is_empty()
+		shop_confirmation_error.text = problem
+
+
+func _open_delivery_camera() -> void:
+	surveillance.select(0)
+	open_app("Cameras")
+
+
+func _on_order_received() -> void:
+	_play_cue("report_confirmed")
 
 
 func _restart_camera(index: int) -> void:
@@ -347,7 +400,7 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 
 
 func _position_system_menu(with_handoff: bool) -> void:
-	var height := 377.0 if with_handoff else 342.0
+	var height := 412.0 if with_handoff else 377.0
 	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
 
 
@@ -408,6 +461,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 		"shutdown": "Shut Down", "title": "Return to Title", "new_case": "New Case", "edit_case": "Edit Case",
 		"verify": "Verify Address", "assign": "Send Crew", "report": "Police Report",
 		"close_case": "Close Case", "call": "Telephone", "wallpaper": "Desktop Wallpaper",
+		"shop_checkout": "Confirm Shop Order",
 	}
 	TerminalUI.label(heading, tr(captions[kind]), 17, true)
 	modal_body = TerminalUI.column(layout, 6)
@@ -435,6 +489,39 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			_phone_dialog()
 		"wallpaper":
 			_wallpaper_dialog()
+		"shop_checkout":
+			_shop_checkout_dialog()
+
+
+func _shop_checkout_dialog() -> void:
+	for group in ShopWindow.GROUP_LABELS:
+		var shown := false
+		for id in shop_account.cart:
+			var product: Dictionary = ShopAccount.PRODUCTS[id]
+			if product.group != group:
+				continue
+			if not shown:
+				TerminalUI.status_label(modal_body, ShopWindow.GROUP_LABELS[group], "Open", 13)
+				shown = true
+			TerminalUI.wrapped(modal_body, "%s ×%d" % [product.name, shop_account.cart[id].quantity], 14)
+	var total := shop_account.total()
+	TerminalUI.status_label(modal_body, "К оплате: " + shop_account.money(total), "Verified", 18)
+	TerminalUI.muted(modal_body, "Баланс после покупки: " + shop_account.money(shop_account.balance - total))
+	shop_confirmation_error = TerminalUI.status_label(modal_body, "", "Urgent")
+	shop_confirm = _button(modal_buttons, "Оформить заказ", _confirm_shop_order, "", "check", 38)
+	TerminalUI.emphasis(shop_confirm)
+	_update_shop()
+	_cancel_button().grab_focus()
+
+
+func _confirm_shop_order() -> void:
+	var numbers := shop_account.checkout(session.minute)
+	if numbers.is_empty():
+		_update_shop()
+		return
+	_close_dialog()
+	shop_view.show_order(numbers[0])
+	_play_cue("report_confirmed")
 
 
 func _wallpaper_dialog() -> void:

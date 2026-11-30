@@ -2,6 +2,7 @@ class_name CameraMonitor
 extends VBoxContainer
 
 signal restart_requested(index: int)
+signal order_received
 
 const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
@@ -10,6 +11,7 @@ const SERVICE_BLUE := Color("#a7bbe1")
 
 var system: SurveillanceSystem
 var session: DispatchSession
+var shop_account: ShopAccount
 var tabs: Array[Button] = []
 var picture: TextureRect
 var osd: Label
@@ -28,6 +30,8 @@ var door_hint: Label
 var door_button: Button
 var lock_button: Button
 var restart_button: Button
+var delivery_button: Button
+var delivery_hint: Label
 
 var _viewed_index := -1
 
@@ -43,12 +47,21 @@ func _ready() -> void:
 			"TabButton", "", 35)
 		tab.custom_minimum_size.x = 132
 		tabs.append(tab)
+	var gap := Control.new()
+	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	navigation.add_child(gap)
+	delivery_hint = TerminalUI.label(navigation, "", 13, true)
+	delivery_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
+	delivery_button = TerminalUI.button(navigation, "Получить заказ", _receive_order, "", "cart", 34)
+	TerminalUI.emphasis(delivery_button)
 	var content := TerminalUI.row(layout, 10)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_monitor(content)
 	_build_controls(content)
 	system.changed.connect(_refresh)
 	session.clock_changed.connect(_update_timestamp)
+	if shop_account != null:
+		shop_account.changed.connect(_refresh_delivery)
 	_update_timestamp()
 	_refresh()
 
@@ -71,13 +84,15 @@ func _build_monitor(parent: Node) -> void:
 	picture = _texture(screen, null, 8, 6)
 	_texture(screen, FRAME)
 	var top_tag := _tag(screen)
-	TerminalUI.place(top_tag, 17, 13, 119, 26)
-	osd = _monitor_label(top_tag)
+	TerminalUI.place(top_tag, 17, 13, 100, 24)
+	osd = TerminalUI.label(top_tag, "", 13, true)
+	osd.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	osd.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	osd.add_theme_color_override("font_color", CAMERA_BLUE)
 	osd_indicator = ColorRect.new()
 	osd_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen.add_child(osd_indicator)
-	TerminalUI.place(osd_indicator, 17, 13, 3, 26)
+	TerminalUI.place(osd_indicator, 17, 13, 3, 24)
 	var bottom_tag := _tag(screen)
 	bottom_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	bottom_tag.offset_left = -169
@@ -139,7 +154,7 @@ func _refresh() -> void:
 				for child in tabs[i].get_children():
 					tabs[i].remove_child(child)
 					child.queue_free()
-	osd.text = _channel_number(index).to_upper()
+	osd.text = _channel_number(index)
 	location.text = tr(data.location)
 	channel_name.text = tr(data.name)
 	picture.texture = system.feed(index) if online else null
@@ -154,6 +169,7 @@ func _refresh() -> void:
 	osd_indicator.color = signal_color
 	restart_button.disabled = restarting
 	_refresh_door(index, online)
+	_refresh_delivery()
 
 
 func _refresh_door(index: int, online: bool) -> void:
@@ -189,6 +205,31 @@ func _refresh_door(index: int, online: bool) -> void:
 	door_label.add_theme_color_override("font_color", door_color)
 	door_indicator.color = door_color
 	door_hint.visible = not door_hint.text.is_empty()
+
+
+func _refresh_delivery() -> void:
+	var order := shop_account.entrance_order() if shop_account != null else {}
+	var waiting := system.selected == 0 and not order.is_empty()
+	delivery_button.visible = waiting
+	delivery_hint.visible = waiting
+	if waiting:
+		delivery_hint.text = "%s у входа" % shop_account.order_caption(order.number)
+		delivery_button.disabled = not _can_receive_order()
+		if delivery_button.disabled:
+			delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
+		else:
+			delivery_button.tooltip_text = ""
+
+
+func _can_receive_order() -> bool:
+	return not session.is_ended() and system.selected == 0 and system.can_control_door(0) \
+		and system.door_state(0) == SurveillanceSystem.Door.OPEN
+
+
+func _receive_order() -> void:
+	var order := shop_account.entrance_order()
+	if _can_receive_order() and not order.is_empty() and shop_account.collect_order(order.number):
+		order_received.emit()
 
 
 func _toggle_door() -> void:
