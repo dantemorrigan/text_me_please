@@ -1,0 +1,633 @@
+class_name DispatchDesktop
+extends Control
+
+signal return_to_title
+signal shutdown_finished
+
+const APP_ICONS := {
+	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
+	"Shift Log": "log", "Police Line": "police", "End of Shift": "check",
+}
+const SOUND_PATH := "res://assets/audio/dispatch/"
+const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
+const GAME_MINUTE_SECONDS := 10.0
+const SCREEN_SIZE := Vector2(800, 600)
+# The rounded bezel leaves this centered rectangle unobstructed.
+const DESKTOP_SCALE := 0.90
+
+var session := DispatchSession.new()
+var apps := DispatchApps.new(session)
+var active_app := ""
+var opened: Array[String] = []
+var visible_apps: Array[String] = []
+var modal_kind := ""
+var shutting_down := false
+
+var screen_content: Control
+var base: Control
+var launcher: VBoxContainer
+var window: PanelContainer
+var window_title: Label
+var window_icon: TextureRect
+var page: MarginContainer
+var main_button: Button
+var task_buttons: HBoxContainer
+var call_button: Button
+var clock: Label
+var line_status: Label
+var main_popup: PanelContainer
+var handoff_button: Button
+var modal: ColorRect
+var modal_body: VBoxContainer
+var modal_buttons: HBoxContainer
+var previous_focus: Control
+var effects: AudioStreamPlayer
+var ui_click: AudioStreamPlayer
+var phone: AudioStreamPlayer
+var wind: AudioStreamPlayer
+var keyboard: AudioStreamPlayer
+var clock_timer: Timer
+var last_call_status := ""
+var _typing_variant := 0
+
+
+func _ready() -> void:
+	theme = TerminalUI.make_theme()
+	clip_contents = true
+	var black := ColorRect.new()
+	black.color = Color("#050908")
+	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(black)
+	screen_content = Control.new()
+	screen_content.size = SCREEN_SIZE
+	screen_content.pivot_offset = SCREEN_SIZE * 0.5
+	add_child(screen_content)
+	_build_wallpaper()
+	base = Control.new()
+	base.size = SCREEN_SIZE
+	base.pivot_offset = SCREEN_SIZE * 0.5
+	base.scale = Vector2.ONE * DESKTOP_SCALE
+	screen_content.add_child(base)
+	_build_launcher()
+	_build_window()
+	_build_taskbar()
+	_build_system_menu()
+	_build_audio()
+	clock_timer = Timer.new()
+	clock_timer.wait_time = GAME_MINUTE_SECONDS
+	add_child(clock_timer)
+	clock_timer.timeout.connect(session.advance_minutes.bind(1))
+	clock_timer.start()
+	session.clock_changed.connect(_update_clock)
+	session.changed.connect(_refresh_page)
+	session.shift_ended.connect(_show_handoff)
+	session.message_received.connect(_play_cue.bind("chat_incoming"))
+	session.call_changed.connect(_call_changed)
+	apps.open_application.connect(open_app)
+	apps.request_modal.connect(_open_dialog)
+	apps.rendered.connect(_connect_page_audio)
+	_update_clock()
+	open_app("Dispatch")
+
+
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree():
+		return
+	if shutting_down:
+		get_viewport().set_input_as_handled()
+		return
+	if event.is_action_pressed("ui_cancel"):
+		if is_instance_valid(modal):
+			_close_dialog()
+		elif main_popup.visible:
+			_toggle_main()
+		else:
+			return
+		get_viewport().set_input_as_handled()
+
+
+func open_app(app_name: String) -> void:
+	if not APP_ICONS.has(app_name) or shutting_down:
+		return
+	main_popup.hide()
+	if app_name not in opened:
+		opened.append(app_name)
+	visible_apps.erase(app_name)
+	visible_apps.append(app_name)
+	_activate_app(app_name)
+
+
+func minimize_app() -> void:
+	visible_apps.erase(active_app)
+	_activate_app(visible_apps.back() if not visible_apps.is_empty() else "")
+
+
+func close_app() -> void:
+	opened.erase(active_app)
+	minimize_app()
+
+
+func _activate_app(app_name: String) -> void:
+	active_app = app_name
+	window.visible = not active_app.is_empty()
+	launcher.visible = not window.visible
+	if window.visible:
+		window_title.text = active_app
+		window_icon.texture = TerminalUI.icon(APP_ICONS[active_app])
+		_refresh_page()
+	_refresh_taskbar(true)
+
+
+func _refresh_page() -> void:
+	if not active_app.is_empty():
+		apps.render(active_app, page)
+
+
+func _build_wallpaper() -> void:
+	var field := AtlasTexture.new()
+	field.atlas = TerminalUI.image("desktop_field")
+	field.region = Rect2(20, 20, 760, 560)
+	field.filter_clip = true
+	var wallpaper := TextureRect.new()
+	wallpaper.texture = field
+	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wallpaper.size = SCREEN_SIZE
+	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_content.add_child(wallpaper)
+
+
+func _build_launcher() -> void:
+	var heading := TerminalUI.label(base, "FALLSBORO", 24, true)
+	TerminalUI.place(heading, 34, 23, 310, 33)
+	var caption := TerminalUI.label(base, "Municipal Emergency Services", 15)
+	caption.modulate = TerminalUI.SOFT
+	TerminalUI.place(caption, 35, 59, 400, 25)
+	launcher = TerminalUI.column(base, 15)
+	TerminalUI.place(launcher, 34, 108, 218, 325)
+	for app: String in APP_ICONS:
+		if app == "End of Shift":
+			continue
+		var shortcut := _button(launcher, app, open_app.bind(app), "", APP_ICONS[app], 49, 24)
+		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
+
+
+func _build_window() -> void:
+	window = TerminalUI.panel(base, "window", 8, 6)
+	TerminalUI.place(window, 16, 17, 768, 529)
+	window.clip_contents = true
+	var layout := TerminalUI.column(window, 5)
+	var title_bar := TerminalUI.panel(layout, "titlebar", 6, 3)
+	var title_content := TerminalUI.row(title_bar, 5)
+	window_icon = TextureRect.new()
+	window_icon.custom_minimum_size = Vector2(19, 19)
+	window_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+	title_content.add_child(window_icon)
+	window_title = TerminalUI.label(title_content, "", 17, true)
+	window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 27)
+	minimize.custom_minimum_size.x = 30
+	minimize.tooltip_text = "Minimize"
+	var close := _button(title_content, "", close_app, "CloseButton", "close", 27)
+	close.custom_minimum_size.x = 30
+	close.tooltip_text = "Close window"
+	page = MarginContainer.new()
+	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	page.clip_contents = true
+	layout.add_child(page)
+	var footer := TerminalUI.row(TerminalUI.panel(layout, "status_bar", 5, 3))
+	var service := TerminalUI.label(footer, "Fallsboro Emergency Services", 13)
+	service.add_theme_font_override("font", TerminalUI.MONO)
+	service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	line_status = TerminalUI.label(footer, "LINE 1 READY", 13)
+	line_status.add_theme_font_override("font", TerminalUI.MONO)
+
+
+func _build_taskbar() -> void:
+	var bar := TerminalUI.panel(base, "taskbar", 8, 0)
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TerminalUI.place(bar, 0, 550, 800, 50)
+	main_button = _button(base, "Main", _toggle_main, "", "", 33)
+	TerminalUI.place(main_button, 20, 555, 70, 33)
+	task_buttons = TerminalUI.row(base, 4)
+	TerminalUI.place(task_buttons, 97, 555, 476, 33)
+	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", 33)
+	call_button.tooltip_text = "Open call"
+	TerminalUI.place(call_button, 576, 555, 29, 33)
+	call_button.hide()
+	var well := TerminalUI.panel(base, "clock_well", 6, 3)
+	TerminalUI.place(well, 609, 555, 171, 33)
+	clock = TerminalUI.label(well, "", 13)
+	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	clock.add_theme_font_override("font", TerminalUI.MONO)
+
+
+func _build_system_menu() -> void:
+	main_popup = TerminalUI.panel(base, "system_menu", 8, 6)
+	var items := TerminalUI.column(main_popup, 3)
+	for app: String in APP_ICONS:
+		if app != "End of Shift":
+			var launch := _button(items, app, open_app.bind(app), "", APP_ICONS[app])
+			launch.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	handoff_button = _button(items, "End of Shift", open_app.bind("End of Shift"), "", "check")
+	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	handoff_button.hide()
+	var title := _button(items, "Return to Title…", _open_dialog.bind("title", {}))
+	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	var off := _button(items, "Shut Down…", _open_dialog.bind("shutdown", {}), "", "power")
+	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	TerminalUI.place(main_popup, 20, 274, 216, 272)
+	main_popup.hide()
+
+
+func _refresh_taskbar(focus_active: bool = false) -> void:
+	TerminalUI.clear(task_buttons)
+	var focus: Control = main_button
+	var button_width := minf(105, (475.0 - 4 * maxi(0, opened.size() - 1)) / maxi(1, opened.size()))
+	for app in opened:
+		var task := _button(task_buttons, app, open_app.bind(app), "TaskButton")
+		task.custom_minimum_size.x = button_width
+		task.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		task.tooltip_text = app
+		if app == active_app:
+			task.add_theme_stylebox_override("normal", TerminalUI.box("task_button_selected", 8, 5))
+			focus = task
+	if focus_active and not is_instance_valid(modal):
+		focus.grab_focus()
+
+
+func _show_handoff() -> void:
+	handoff_button.show()
+	main_popup.position.y = 239
+	main_popup.size.y = 307
+	open_app("End of Shift")
+
+
+func _update_clock() -> void:
+	clock.text = "%s  %s" % [DispatchSession.DATE, session.time_label()]
+	_update_line_status()
+
+
+func _update_line_status() -> void:
+	if not session.call.is_empty():
+		line_status.text = "LINE IN USE"
+	elif session.is_ended():
+		line_status.text = "SHIFT ENDED"
+	else:
+		line_status.text = "LINE 1 READY"
+
+
+func _toggle_main() -> void:
+	main_popup.visible = not main_popup.visible
+	if main_popup.visible:
+		main_popup.get_child(0).get_child(0).grab_focus()
+	else:
+		main_button.grab_focus()
+
+
+func _open_dialog(kind: String, context: Dictionary) -> void:
+	if shutting_down or (kind == "call" and session.call.is_empty()):
+		return
+	var kept_focus := previous_focus if is_instance_valid(modal) else get_viewport().gui_get_focus_owner()
+	_close_dialog(false)
+	if main_popup.visible:
+		main_popup.hide()
+		kept_focus = main_button
+	previous_focus = kept_focus
+	modal_kind = kind
+	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	modal = ColorRect.new()
+	modal.color = Color(0.012, 0.023, 0.018, 0.76)
+	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(modal)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	modal.add_child(center)
+	var panel := TerminalUI.panel(center, "dialog", 8, 12)
+	panel.custom_minimum_size.x = 455
+	var layout := TerminalUI.column(panel, 9)
+	var heading := TerminalUI.panel(layout, "titlebar", 6, 5)
+	var captions := {
+		"shutdown": "Shut Down", "title": "Return to Title", "new_case": "New Case", "edit_case": "Edit Case",
+		"verify": "Verify Address", "assign": "Send Crew", "report": "Police Report",
+		"close_case": "Close Case", "call": "Telephone",
+	}
+	TerminalUI.label(heading, captions[kind], 17, true)
+	modal_body = TerminalUI.column(layout, 6)
+	modal_buttons = TerminalUI.row(layout, 8)
+	modal_buttons.alignment = BoxContainer.ALIGNMENT_END
+	match kind:
+		"shutdown":
+			TerminalUI.label(modal_body, "Shut down this computer?", 19, true)
+			TerminalUI.muted(modal_body, "The current shift will end.")
+			_button(modal_buttons, "Shut Down", _shutdown, "", "power")
+			_cancel_button().grab_focus()
+		"title":
+			TerminalUI.muted(modal_body, "Return to the title screen and end this shift?")
+			_button(modal_buttons, "Return to Title", _return_title)
+			_cancel_button().grab_focus()
+		"new_case", "edit_case":
+			_case_form(context.get("id", ""))
+		"assign":
+			_assignment_form(context)
+		"report":
+			_report_form(context)
+		"verify", "close_case":
+			_case_confirmation(kind, context)
+		"call":
+			_phone_dialog()
+
+
+func _case_form(id: String) -> void:
+	var record := session.case_by_id(id)
+	var fields := {}
+	for entry in [
+		["name", "Caller name"], ["phone", "Contact number"], ["address", "Reported address"],
+		["unit", "Unit / entrance"], ["issue", "Reported issue (required)"],
+	]:
+		var field := _modal_field(entry[1], 140)
+		field.text = record.get(entry[0], "")
+		fields[entry[0]] = field
+	fields.address.editable = str(record.get("crew", "")).is_empty()
+	if not fields.address.editable:
+		TerminalUI.muted(modal_body, "Recall the assigned crew before changing the address.", 13)
+	var save := _button(modal_buttons, "Create Case" if id.is_empty() else "Save Case", _save_case.bind(fields, id))
+	save.disabled = fields.issue.text.strip_edges().is_empty()
+	fields.issue.text_changed.connect(func(text: String) -> void: save.disabled = text.strip_edges().is_empty())
+	_cancel_button()
+	fields.name.grab_focus()
+
+
+func _save_case(fields: Dictionary, id: String) -> void:
+	var entry := {}
+	for key: String in fields:
+		entry[key] = fields[key].text
+	if id.is_empty():
+		id = session.create_case(entry)
+	elif not session.edit_case(id, entry):
+		return
+	if not id.is_empty():
+		apps.selected_case = id
+		_close_dialog(false)
+		open_app("Dispatch")
+
+
+func _assignment_form(context: Dictionary) -> void:
+	var record_picker := OptionButton.new()
+	var crew_picker := OptionButton.new()
+	TerminalUI.label(modal_body, "Confirmed case", 13, true)
+	modal_body.add_child(record_picker)
+	TerminalUI.label(modal_body, "Available crew", 13, true)
+	modal_body.add_child(crew_picker)
+	for record in session.cases:
+		if record.verified and record.status != "Closed" and record.crew.is_empty():
+			if not context.has("id") or context.id == record.id:
+				record_picker.add_item("%s · %s" % [record.id, record.address])
+				record_picker.set_item_metadata(record_picker.item_count - 1, record.id)
+	for crew in session.crews:
+		if crew.status == "Available" and (not context.has("crew") or context.crew == crew.id):
+			crew_picker.add_item("%s · %s" % [crew.id, crew.role])
+			crew_picker.set_item_metadata(crew_picker.item_count - 1, crew.id)
+	record_picker.fit_to_longest_item = false
+	crew_picker.fit_to_longest_item = false
+	if record_picker.item_count == 0:
+		record_picker.add_item("No confirmed unassigned cases")
+		record_picker.disabled = true
+	if crew_picker.item_count == 0:
+		crew_picker.add_item("No crews available")
+		crew_picker.disabled = true
+	var send := _button(modal_buttons, "Assign", _assign.bind(record_picker, crew_picker))
+	send.disabled = record_picker.disabled or crew_picker.disabled or session.is_ended()
+	_cancel_button().grab_focus()
+
+
+func _assign(record: OptionButton, crew: OptionButton) -> void:
+	if session.assign_crew(record.get_selected_metadata(), crew.get_selected_metadata()):
+		_close_dialog()
+		_play_cue("report_confirmed")
+
+
+func _report_form(context: Dictionary) -> void:
+	var case_id: String = context.get("id", "")
+	var record := session.case_by_id(case_id)
+	var address := _modal_field("Incident address", 140)
+	address.text = record.get("address", "")
+	var reason := _modal_field("Reason for referral", 250)
+	TerminalUI.label(modal_body, "Priority", 13, true)
+	var priority := OptionButton.new()
+	priority.add_item("Routine")
+	priority.add_item("Urgent")
+	modal_body.add_child(priority)
+	var send := _button(modal_buttons, "Send Report", _send_report.bind(address, reason, priority, case_id))
+	var update := func(_text: String) -> void:
+		send.disabled = session.is_ended() or address.text.strip_edges().is_empty() or reason.text.strip_edges().is_empty()
+	address.text_changed.connect(update)
+	reason.text_changed.connect(update)
+	update.call("")
+	_cancel_button()
+	address.grab_focus()
+
+
+func _send_report(address: LineEdit, reason: LineEdit, priority: OptionButton, case_id: String) -> void:
+	if session.send_police_report(address.text, reason.text, priority.get_item_text(priority.selected), case_id):
+		_close_dialog(false)
+		open_app("Police Line")
+		_play_cue("report_confirmed")
+
+
+func _case_confirmation(kind: String, context: Dictionary) -> void:
+	var record := session.case_by_id(context.get("id", ""))
+	if kind == "verify":
+		TerminalUI.wrapped(modal_body, str(record.get("address", "")), 16, true)
+		TerminalUI.muted(modal_body, "Confirm this is the incident address.")
+		_button(modal_buttons, "Verify Address", _apply_case_confirmation.bind(kind, record.id))
+	else:
+		TerminalUI.muted(modal_body, "Close %s and keep its messages in the shift log?" % record.id)
+		_button(modal_buttons, "Close Case", _apply_case_confirmation.bind(kind, record.id))
+	_cancel_button().grab_focus()
+
+
+func _apply_case_confirmation(kind: String, case_id: String) -> void:
+	if kind == "verify":
+		session.verify_address(case_id)
+	else:
+		session.close_case(case_id)
+	_close_dialog()
+
+
+func _phone_dialog() -> void:
+	var state := session.call
+	TerminalUI.label(modal_body, "%s call · %s" % [state.direction, state.party], 17, true)
+	TerminalUI.muted(modal_body, state.status)
+	var list := TerminalUI.scrolling(modal_body)
+	list.get_parent().custom_minimum_size.y = 115
+	for message: Dictionary in state.messages:
+		TerminalUI.wrapped(list, "%s · %s: %s" % [message.time, message.role, message.text])
+	if state.status == "Connected":
+		var reply := TerminalUI.field(modal_body, "Speak…")
+		var send := _button(modal_buttons, "Send", _speak.bind(reply))
+		send.disabled = true
+		reply.text_changed.connect(func(text: String) -> void: send.disabled = text.strip_edges().is_empty())
+		reply.text_submitted.connect(func(_text: String) -> void: _speak(reply))
+		reply.grab_focus()
+	if state.status == "Ringing" and state.direction == "Incoming":
+		_button(modal_buttons, "Answer", session.connect_call)
+		_button(modal_buttons, "Decline", session.end_call)
+	else:
+		_button(modal_buttons, "End Call", session.end_call)
+	var hide_call := _button(modal_buttons, "Hide", _close_dialog)
+	if state.status == "Ringing":
+		hide_call.grab_focus()
+
+
+func _speak(reply: LineEdit) -> void:
+	session.add_call_line("Dispatcher", reply.text)
+
+
+func _call_changed() -> void:
+	var state := session.call
+	call_button.visible = not state.is_empty()
+	_update_line_status()
+	if state.is_empty():
+		if modal_kind == "call":
+			_close_dialog()
+		phone.stop()
+		last_call_status = ""
+		_play_cue("phone_hangup")
+	elif last_call_status != state.status:
+		last_call_status = state.status
+		if state.status == "Connected":
+			phone.stop()
+			_play_cue("phone_pickup")
+		else:
+			phone.stream = _cue("phone_incoming_loop" if state.direction == "Incoming" else "phone_ringback_loop")
+			phone.play()
+		if modal_kind.is_empty() or modal_kind == "call":
+			_open_dialog("call", {})
+	elif modal_kind == "call":
+		_open_dialog("call", {})
+	_refresh_page()
+
+
+func _modal_field(caption: String, limit: int) -> LineEdit:
+	TerminalUI.label(modal_body, caption, 13, true)
+	return TerminalUI.field(modal_body, "", limit)
+
+
+func _cancel_button() -> Button:
+	return _button(modal_buttons, "Cancel", _close_dialog)
+
+
+func _close_dialog(restore_focus: bool = true) -> void:
+	if is_instance_valid(modal):
+		remove_child(modal)
+		modal.queue_free()
+	modal = null
+	modal_kind = ""
+	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if restore_focus:
+		if is_instance_valid(previous_focus) and previous_focus.is_visible_in_tree() and not previous_focus.is_queued_for_deletion():
+			previous_focus.grab_focus()
+		else:
+			_refresh_taskbar(true)
+	previous_focus = null
+
+
+func _return_title() -> void:
+	_close_dialog(false)
+	stop_audio()
+	return_to_title.emit()
+
+
+func _shutdown() -> void:
+	if shutting_down:
+		return
+	_close_dialog(false)
+	shutting_down = true
+	clock_timer.stop()
+	phone.stop()
+	_play_cue("crt_shutdown")
+	var tween := create_tween()
+	tween.tween_property(screen_content, "modulate", Color(0.44, 0.62, 0.51), 0.20)
+	tween.tween_property(screen_content, "scale:y", 0.004, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	tween.tween_callback(_shutdown_line)
+	tween.tween_interval(0.73)
+	await tween.finished
+	stop_audio()
+	shutdown_finished.emit()
+
+
+func _shutdown_line() -> void:
+	screen_content.hide()
+	var line := ColorRect.new()
+	line.color = Color("#c3e8bd")
+	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(line)
+	TerminalUI.place(line, 70, 299, 660, 2)
+	var fade := create_tween()
+	fade.tween_property(line, "modulate:a", 0.0, 0.19)
+	fade.tween_callback(line.queue_free)
+
+
+func _build_audio() -> void:
+	effects = _player(&"Effects")
+	ui_click = _player(&"Effects", -3.0)
+	ui_click.stream = CLICK
+	phone = _player(&"Effects", -3.0)
+	keyboard = _player(&"Effects", -5.0)
+	wind = _player(&"Ambience", -7.0)
+	wind.stream = _cue("winter_wind_loop")
+	wind.play()
+	get_viewport().gui_focus_changed.connect(_focus_changed)
+
+
+func stop_audio() -> void:
+	for player in [effects, ui_click, phone, keyboard, wind]:
+		player.stop()
+
+
+func _player(bus: StringName, volume: float = 0.0) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = bus
+	player.volume_db = volume
+	add_child(player)
+	return player
+
+
+func _button(parent: Node, caption: String, action: Callable, kind: String = "",
+		pictogram: String = "", height: int = 32, icon_size: int = 16) -> Button:
+	var result := TerminalUI.button(parent, caption, action, kind, pictogram, height, icon_size)
+	result.button_down.connect(_click)
+	return result
+
+
+func _connect_page_audio(app_page: Control) -> void:
+	for button: Button in app_page.find_children("*", "Button", true, false):
+		button.button_down.connect(_click)
+
+
+func _click() -> void:
+	ui_click.play()
+
+
+func _focus_changed(control: Control) -> void:
+	if control is LineEdit and is_ancestor_of(control) and not control.gui_input.is_connected(_play_typing):
+		control.gui_input.connect(_play_typing)
+
+
+func _play_typing(event: InputEvent) -> void:
+	if event is InputEventKey and event.pressed and (event.unicode >= 32 or event.keycode == KEY_BACKSPACE):
+		var variants := ["typing_a", "typing_b", "typing_c"]
+		keyboard.stream = _cue(variants[_typing_variant])
+		_typing_variant = (_typing_variant + 1) % variants.size()
+		keyboard.play()
+
+
+func _cue(filename: String) -> AudioStream:
+	return load(SOUND_PATH + filename + ".wav") as AudioStream
+
+
+func _play_cue(filename: String) -> void:
+	effects.stream = _cue(filename)
+	effects.play()

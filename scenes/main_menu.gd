@@ -8,6 +8,7 @@ const DEFAULT_EFFECTS := 0.38
 const FOCUS_SOUND := preload("res://assets/audio/sfx/relay_tick.wav")
 const MOUSE_SOUND := preload("res://assets/audio/sfx/mouse_click.wav")
 const KEY_SOUND := preload("res://assets/audio/sfx/key_enter.wav")
+const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 
 @onready var header: Control = %Header
 @onready var main_panel: Control = %Main
@@ -17,7 +18,6 @@ const KEY_SOUND := preload("res://assets/audio/sfx/key_enter.wav")
 @onready var settings_button: Button = %OpenSettings
 @onready var exit_button: Button = %Exit
 @onready var settings_back: Button = %SettingsBack
-@onready var shift_back: Button = %ShiftBack
 @onready var music_slider: HSlider = %MusicVolume
 @onready var ambience_slider: HSlider = %AmbienceVolume
 @onready var effects_slider: HSlider = %EffectsVolume
@@ -29,6 +29,7 @@ const KEY_SOUND := preload("res://assets/audio/sfx/key_enter.wav")
 
 var settings_file := ConfigFile.new()
 var quitting := false
+var desktop: DispatchDesktop
 
 
 func _ready() -> void:
@@ -44,13 +45,12 @@ func _ready() -> void:
 	settings_button.pressed.connect(_open_settings)
 	exit_button.pressed.connect(_exit_game)
 	settings_back.pressed.connect(_show_main.bind(settings_button))
-	shift_back.pressed.connect(_show_main.bind(start_button))
 	_show_main(start_button)
 
-	for button in [start_button, settings_button, exit_button, settings_back, shift_back]:
+	for button in [start_button, settings_button, exit_button, settings_back]:
 		button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
-	for control in [start_button, settings_button, exit_button, settings_back, shift_back,
+	for control in [start_button, settings_button, exit_button, settings_back,
 			music_slider, ambience_slider, effects_slider]:
 		control.focus_entered.connect(focus_feedback.play)
 	for slider in [music_slider, ambience_slider, effects_slider]:
@@ -79,6 +79,8 @@ func _exit_game() -> void:
 	if quitting:
 		return
 	quitting = true
+	if is_instance_valid(desktop):
+		desktop.stop_audio()
 	if not settings_save_timer.is_stopped():
 		settings_save_timer.stop()
 		_save_settings()
@@ -93,13 +95,9 @@ func _exit_game() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and not main_panel.visible:
+	if event.is_action_pressed("ui_cancel") and settings_panel.visible:
 		get_viewport().set_input_as_handled()
-		if settings_panel.visible:
-			_show_main(settings_button)
-		else:
-			_show_main(start_button)
-
+		_show_main(settings_button)
 
 func _show_main(focus_button: Button) -> void:
 	settings_panel.hide()
@@ -120,9 +118,24 @@ func _start_shift() -> void:
 	main_panel.hide()
 	header.hide()
 	shift_panel.show()
-	shift_back.grab_focus()
+	$Music.stop()
 	terminal_feedback.play()
+	await get_tree().create_timer(0.42).timeout
+	if quitting:
+		return
+	shift_panel.hide()
+	desktop = DESKTOP.instantiate() as DispatchDesktop
+	desktop.return_to_title.connect(_return_from_desktop)
+	desktop.shutdown_finished.connect(_exit_game)
+	$Screen.add_child(desktop)
 
+
+func _return_from_desktop() -> void:
+	desktop.hide()
+	desktop.queue_free()
+	desktop = null
+	$Music.play()
+	_show_main(start_button)
 
 func _move_cursor(control: Control) -> void:
 	cursor.visible = control.get_parent() == main_panel and control is Button

@@ -345,32 +345,13 @@ stretch_mode = 5
 
 [node name="Status" type="Label" parent="Screen/Shift"]
 offset_left = 128.0
-offset_top = 291.0
+offset_top = 303.0
 offset_right = 672.0
-offset_bottom = 338.0
+offset_bottom = 350.0
 mouse_filter = 2
-text = "ТЕРМИНАЛ ПОДКЛЮЧЁН"
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 27
-
-[node name="Description" type="Label" parent="Screen/Shift"]
-offset_left = 128.0
-offset_top = 348.0
-offset_right = 672.0
-offset_bottom = 390.0
-mouse_filter = 2
-text = "В этой сборке доступно главное меню."
+text = "CONNECTING TO TERMINAL..."
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 22
-
-[node name="ShiftBack" type="Button" parent="Screen/Shift"]
-unique_name_in_owner = true
-offset_left = 128.0
-offset_top = 429.0
-offset_right = 672.0
-offset_bottom = 488.0
-text = "Вернуться в меню"
-alignment = 0
 
 [node name="VHS" type="ColorRect" parent="."]
 unique_name_in_owner = true
