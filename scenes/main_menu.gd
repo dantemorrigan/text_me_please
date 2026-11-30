@@ -43,6 +43,8 @@ var save_panel: VBoxContainer
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	get_tree().auto_accept_quit = false
+	if OS.has_feature("android"):
+		get_tree().quit_on_go_back = false
 	_load_settings()
 	_start_audio_loops()
 	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
@@ -60,7 +62,8 @@ func _ready() -> void:
 	_show_main(start_button)
 
 	for button in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back]:
-		button.mouse_entered.connect(button.grab_focus)
+		if not OS.has_feature("android"):
+			button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
 	for control in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back,
 			music_slider, ambience_slider, effects_slider]:
@@ -77,7 +80,7 @@ func _start_audio_loops() -> void:
 	for player: AudioStreamPlayer in [$ServerHum, $TapeHiss]:
 		var sound := player.stream as AudioStreamWAV
 		sound.loop_mode = AudioStreamWAV.LOOP_FORWARD
-		sound.loop_end = roundi(sound.get_length() * sound.mix_rate)
+		sound.loop_end = roundi(sound.get_length() * sound.mix_rate) - 1
 		player.play()
 
 
@@ -103,6 +106,30 @@ func _stop_menu_music() -> void:
 
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
+		_exit_game()
+	elif OS.has_feature("android") and is_node_ready():
+		match what:
+			NOTIFICATION_WM_GO_BACK_REQUEST:
+				_android_back()
+			NOTIFICATION_APPLICATION_PAUSED:
+				if is_instance_valid(desktop):
+					desktop.save_automatically()
+				if not settings_save_timer.is_stopped():
+					settings_save_timer.stop()
+					_save_settings()
+				get_tree().paused = true
+			NOTIFICATION_APPLICATION_RESUMED:
+				get_tree().paused = false
+
+
+func _android_back() -> void:
+	if quitting:
+		return
+	if is_instance_valid(desktop):
+		desktop.android_back()
+	elif settings_panel.visible or save_panel.visible:
+		_show_main(settings_button)
+	elif main_panel.visible:
 		_exit_game()
 
 

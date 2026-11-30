@@ -367,16 +367,29 @@ func _input(event: InputEvent) -> void:
 				surveillance.select(index)
 				get_viewport().set_input_as_handled()
 				return
-	if event.is_action_pressed("ui_cancel"):
-		if is_instance_valid(modal):
-			_close_dialog()
-		elif main_popup.visible:
-			_toggle_main()
-		elif _call_panel.visible:
-			_hide_call()
-		else:
-			return
+	if event.is_action_pressed("ui_cancel") and _dismiss_overlay():
 		get_viewport().set_input_as_handled()
+
+
+func _dismiss_overlay() -> bool:
+	if is_instance_valid(modal):
+		_close_dialog()
+	elif main_popup.visible:
+		_toggle_main()
+	elif _call_panel.visible:
+		_hide_call()
+	else:
+		return false
+	return true
+
+
+func android_back() -> void:
+	if shutting_down or rebooting or _dismiss_overlay():
+		return
+	if not active_app.is_empty() and not session.is_ended():
+		_show_workspace()
+	else:
+		_open_dialog("title", {})
 
 
 func open_app(app_name: String) -> void:
@@ -657,7 +670,7 @@ func _activity_motion(active: bool, kind: String) -> void:
 	var filename := "generator_crank" if kind == "generator" else "coffee_stream"
 	var clip := load("res://assets/audio/activity/" + filename + ".wav").duplicate() as AudioStreamWAV
 	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	clip.loop_end = roundi(clip.get_length() * clip.mix_rate)
+	clip.loop_end = roundi(clip.get_length() * clip.mix_rate) - 1
 	_activity_audio.stream = clip
 	_activity_audio.play()
 
