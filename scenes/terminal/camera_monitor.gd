@@ -5,12 +5,15 @@ signal restart_requested(index: int)
 
 const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
+const CAMERA_BLUE := Color("#9ddde7")
+const SERVICE_BLUE := Color("#a7bbe1")
 
 var system: SurveillanceSystem
 var session: DispatchSession
 var tabs: Array[Button] = []
 var picture: TextureRect
 var osd: Label
+var osd_indicator: ColorRect
 var timestamp: Label
 var fault: CenterContainer
 var fault_title: Label
@@ -18,7 +21,9 @@ var fault_hint: Label
 var location: Label
 var channel_name: Label
 var signal_label: Label
+var signal_indicator: ColorRect
 var door_label: Label
+var door_indicator: ColorRect
 var door_hint: Label
 var door_button: Button
 var lock_button: Button
@@ -68,6 +73,11 @@ func _build_monitor(parent: Node) -> void:
 	var top_tag := _tag(screen)
 	TerminalUI.place(top_tag, 17, 13, 119, 26)
 	osd = _monitor_label(top_tag)
+	osd.add_theme_color_override("font_color", CAMERA_BLUE)
+	osd_indicator = ColorRect.new()
+	osd_indicator.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen.add_child(osd_indicator)
+	TerminalUI.place(osd_indicator, 17, 13, 3, 26)
 	var bottom_tag := _tag(screen)
 	bottom_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	bottom_tag.offset_left = -169
@@ -75,6 +85,7 @@ func _build_monitor(parent: Node) -> void:
 	bottom_tag.offset_top = -39
 	bottom_tag.offset_bottom = -13
 	timestamp = _monitor_label(bottom_tag)
+	timestamp.add_theme_color_override("font_color", TerminalUI.SOFT)
 
 	fault = CenterContainer.new()
 	_fill(screen, fault, 12, 12)
@@ -89,18 +100,23 @@ func _build_monitor(parent: Node) -> void:
 func _build_controls(parent: Node) -> void:
 	var side := TerminalUI.column(parent, 8)
 	side.custom_minimum_size.x = 290
-	var signal_panel := _section(side, "signal_panel", tr("Video Signal"))
-	signal_label = TerminalUI.status_label(signal_panel, "", "")
+	var signal_panel := _section(side, "signal_panel", tr("Video Signal"), CAMERA_BLUE)
+	var signal_row := TerminalUI.row(signal_panel, 6)
+	signal_indicator = _indicator(signal_row)
+	signal_label = TerminalUI.label(signal_row, "", 15, true)
 	location = TerminalUI.label(signal_panel, "", 19, true)
 	channel_name = TerminalUI.muted(signal_panel, "")
-	var door_panel := _section(side, "door_panel", tr("Door Control"))
-	door_label = TerminalUI.status_label(door_panel, "", "")
+	var door_panel := _section(side, "door_panel", tr("Door Control"), TerminalUI.AMBER)
+	var door_row := TerminalUI.row(door_panel, 6)
+	door_indicator = _indicator(door_row)
+	door_label = TerminalUI.label(door_row, "", 15, true)
 	door_button = TerminalUI.button(door_panel, "", _toggle_door, "", "", 35)
 	lock_button = TerminalUI.button(door_panel, "", _toggle_lock, "", "", 35)
 	door_hint = TerminalUI.muted(door_panel, "", 13)
-	var maintenance := _section(side, "maintenance_panel", tr("Maintenance"))
+	var maintenance := _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
 	restart_button = TerminalUI.button(maintenance, tr("Restart Camera"), _request_restart, "", "", 35)
 	restart_button.icon = _icon("restart")
+	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
 	TerminalUI.muted(maintenance, tr("Selected camera only."), 13)
 
 
@@ -114,7 +130,7 @@ func _refresh() -> void:
 		_viewed_index = index
 		for i in range(tabs.size()):
 			if i == index:
-				TerminalUI.select(tabs[i], "tab")
+				TerminalUI.select(tabs[i], "tab", CAMERA_BLUE)
 			else:
 				tabs[i].remove_theme_stylebox_override("normal")
 				tabs[i].remove_theme_font_override("font")
@@ -129,10 +145,13 @@ func _refresh() -> void:
 	picture.texture = system.feed(index) if online else null
 	fault.visible = not online
 	fault_title.text = tr("Restarting Camera") if restarting else tr("No Signal")
-	fault_title.add_theme_color_override("font_color", TerminalUI.GREEN if restarting else TerminalUI.AMBER)
+	var signal_color := TerminalUI.GREEN if online else (TerminalUI.AMBER if restarting else TerminalUI.RED)
+	fault_title.add_theme_color_override("font_color", signal_color)
 	fault_hint.text = tr("Waiting for video signal…") if restarting else tr("Try restarting the camera.")
 	signal_label.text = tr("Online") if online else (tr("Restarting") if restarting else tr("No Signal"))
-	signal_label.add_theme_color_override("font_color", TerminalUI.GREEN if online else TerminalUI.AMBER)
+	signal_label.add_theme_color_override("font_color", signal_color)
+	signal_indicator.color = signal_color
+	osd_indicator.color = signal_color
 	restart_button.disabled = restarting
 	_refresh_door(index, online)
 
@@ -146,25 +165,29 @@ func _refresh_door(index: int, online: bool) -> void:
 	door_button.icon = _icon("door_close" if is_open else "door")
 	lock_button.text = tr("Unlock Door") if is_locked else tr("Lock Door")
 	lock_button.icon = _icon("unlock" if is_locked else "lock")
+	TerminalUI.emphasis(door_button, TerminalUI.GREEN if is_open else TerminalUI.AMBER)
+	TerminalUI.emphasis(lock_button, TerminalUI.AMBER if is_locked else TerminalUI.GREEN)
 	door_button.disabled = not system.can_control_door(index) or is_locked
 	lock_button.disabled = not system.can_control_door(index) or is_open
+	var door_color := TerminalUI.SOFT
 	if observation_only:
 		door_label.text = tr("Observation Only")
 		door_hint.text = ""
-		door_label.add_theme_color_override("font_color", TerminalUI.SOFT)
 	elif not online:
 		door_label.text = tr("Door Status Unavailable")
 		door_hint.text = ""
-		door_label.add_theme_color_override("font_color", TerminalUI.AMBER)
+		door_color = TerminalUI.AMBER
 	else:
 		door_label.text = tr("Door Open") if is_open else (tr("Door Locked") if is_locked else tr("Closed, Unlocked"))
-		door_label.add_theme_color_override("font_color", TerminalUI.AMBER if is_open else TerminalUI.GREEN)
+		door_color = TerminalUI.RED if is_open else (TerminalUI.GREEN if is_locked else TerminalUI.AMBER)
 		if is_open:
 			door_hint.text = tr("Close the door before locking.")
 		elif is_locked:
 			door_hint.text = tr("Unlock the door before opening.")
 		else:
 			door_hint.text = ""
+	door_label.add_theme_color_override("font_color", door_color)
+	door_indicator.color = door_color
 	door_hint.visible = not door_hint.text.is_empty()
 
 
@@ -188,14 +211,32 @@ func _channel_number(index: int) -> String:
 	return tr("Camera %02d") % (index + 1)
 
 
-func _section(parent: Node, texture_name: String, title: String) -> VBoxContainer:
+func _section(parent: Node, texture_name: String, title: String, accent: Color) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", _box(texture_name, 8, 8))
 	parent.add_child(panel)
 	var layout := TerminalUI.column(panel, 5)
 	var heading := TerminalUI.panel(layout, "section_header", 6, 3)
-	TerminalUI.label(heading, title, 15, true)
+	var title_row := TerminalUI.row(heading, 6)
+	var stripe := ColorRect.new()
+	stripe.color = accent
+	stripe.custom_minimum_size.x = 3
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_row.add_child(stripe)
+	var label := TerminalUI.label(title_row, title, 15, true)
+	label.add_theme_color_override("font_color", accent)
 	return layout
+
+
+func _indicator(parent: Node) -> ColorRect:
+	var holder := CenterContainer.new()
+	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(holder)
+	var mark := ColorRect.new()
+	mark.custom_minimum_size = Vector2(6, 6)
+	mark.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	holder.add_child(mark)
+	return mark
 
 
 func _box(texture_name: String, margin: int, inset: int) -> StyleBoxTexture:

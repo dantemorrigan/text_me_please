@@ -152,13 +152,13 @@ static func emphasis(button: Button, color: Color = GREEN) -> void:
 		button.add_theme_color_override(state, color)
 
 
-static func select(button: Button, skin: String) -> void:
+static func select(button: Button, skin: String, accent: Color = GREEN) -> void:
 	button.add_theme_stylebox_override("normal", box(skin + "_selected", 8, 8))
 	if skin == "queue_row":
 		return
-	emphasis(button)
+	emphasis(button, accent)
 	var underline := ColorRect.new()
-	underline.color = GREEN
+	underline.color = accent
 	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(underline)
 	underline.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
