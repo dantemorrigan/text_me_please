@@ -14,6 +14,7 @@ var session: DispatchSession
 var shop_account: ShopAccount
 var tabs: Array[Button] = []
 var picture: TextureRect
+var video: VideoStreamPlayer
 var osd: Label
 var osd_indicator: ColorRect
 var timestamp: Label
@@ -82,6 +83,11 @@ func _build_monitor(parent: Node) -> void:
 	background.color = Color("#0d1512")
 	_fill(screen, background, 8, 6)
 	picture = _texture(screen, null, 8, 6)
+	video = VideoStreamPlayer.new()
+	video.expand = true
+	video.loop = true
+	video.hide()
+	_fill(screen, video, 8, 6)
 	_texture(screen, FRAME)
 	var top_tag := _tag(screen)
 	TerminalUI.place(top_tag, 17, 13, 100, 24)
@@ -157,7 +163,7 @@ func _refresh() -> void:
 	osd.text = _channel_number(index)
 	location.text = tr(data.location)
 	channel_name.text = tr(data.name)
-	picture.texture = system.feed(index) if online else null
+	_refresh_feed(index, online)
 	fault.visible = not online
 	fault_title.text = tr("Restarting Camera") if restarting else tr("No Signal")
 	var signal_color := TerminalUI.GREEN if online else (TerminalUI.AMBER if restarting else TerminalUI.RED)
@@ -170,6 +176,18 @@ func _refresh() -> void:
 	restart_button.disabled = restarting
 	_refresh_door(index, online)
 	_refresh_delivery()
+
+
+func _refresh_feed(index: int, online: bool) -> void:
+	picture.texture = system.feed(index) if online else null
+	var clip := system.feed_video(index) if online else null
+	if clip == video.stream:
+		return
+	video.stop()
+	video.stream = clip
+	video.visible = clip != null
+	if clip != null:
+		video.play()
 
 
 func _refresh_door(index: int, online: bool) -> void:

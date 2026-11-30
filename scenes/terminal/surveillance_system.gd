@@ -41,6 +41,13 @@ func feed(index: int) -> Texture2D:
 	return load(FEED_PATH + CHANNELS[index].feed) as Texture2D
 
 
+func feed_video(index: int) -> VideoStream:
+	if _replacement_feeds.has(index):
+		return null
+	var path := FEED_PATH + str(CHANNELS[index].feed).get_basename() + ".ogv"
+	return load(path) as VideoStream if ResourceLoader.exists(path) else null
+
+
 func set_feed(index: int, image: Texture2D) -> void:
 	if index < 0 or index >= CHANNELS.size():
 		return
