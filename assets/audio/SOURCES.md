@@ -1,0 +1,12 @@
+# Звуки главного меню
+
+Все шесть записей опубликованы под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Из публичных превью Freesound нарезаны короткие эффекты и подготовлены две фоновые петли с кроссфейдом.
+
+| Файл | Источник |
+| --- | --- |
+| `sfx/relay_tick.wav` | cookies+policy, [Push Toggle Switch 1 из набора sWitchCraft](https://freesound.org/people/cookies%2Bpolicy/sounds/556630/) |
+| `sfx/mouse_click.wav` | Breviceps, [Mouse clicks](https://freesound.org/people/Breviceps/sounds/447938/) |
+| `sfx/key_enter.wav` | Sadiquecat, [FUJITSU Computers Keyboard - Enter key Press Mono](https://freesound.org/people/Sadiquecat/sounds/799116/) |
+| `sfx/crt_power_on.wav` | Fission9, [CRT TV Switches On](https://freesound.org/people/Fission9/sounds/693860/) |
+| `sfx/server_hum.wav` | richwise, [RoomTone01 из набора Office/Engineering Lab Room Tone](https://freesound.org/people/richwise/sounds/474823/) |
+| `sfx/tape_hiss.wav` | Robo9418, [Cassette Tape Hiss](https://freesound.org/people/Robo9418/sounds/871027/) |

@@ -1,0 +1,433 @@
+[gd_scene format=3]
+[ext_resource type="Script" path="res://scenes/main_menu.gd" id="script"]
+[ext_resource type="Shader" path="res://scenes/crt.gdshader" id="crt"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/screen_background.png" id="background"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/crt_bezel.png" id="bezel"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/screen_glass.png" id="glass"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/screen_mask.png" id="mask"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/grain_tile.png" id="grain"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/scanlines_tile.png" id="scanlines"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/selection_cursor.png" id="cursor"]
+[ext_resource type="FontFile" path="res://assets/menu/fonts/DejaVuSansMono.ttf" id="mono"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_dispatch.png" id="logo_dispatch"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_stepped.png" id="logo_stepped"]
+[ext_resource type="AudioStream" path="res://assets/audio/menu_theme.ogg" id="music"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/server_hum.wav" id="hum"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/tape_hiss.wav" id="hiss"]
+[ext_resource type="AudioStream" path="res://assets/audio/sfx/crt_power_on.wav" id="crt_power_on"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/button_normal.png" id="normal"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/button_hover.png" id="hover"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/button_pressed.png" id="pressed"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/button_focused.png" id="focused"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/button_disabled.png" id="disabled"]
+
+[sub_resource type="StyleBoxTexture" id="normal"]
+texture = ExtResource("normal")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+content_margin_left = 55.0
+content_margin_right = 16.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+draw_center = true
+
+[sub_resource type="StyleBoxTexture" id="hover"]
+texture = ExtResource("hover")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+content_margin_left = 55.0
+content_margin_right = 16.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+draw_center = true
+
+[sub_resource type="StyleBoxTexture" id="pressed"]
+texture = ExtResource("pressed")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+content_margin_left = 55.0
+content_margin_right = 16.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+draw_center = true
+
+[sub_resource type="StyleBoxTexture" id="focused"]
+texture = ExtResource("focused")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+content_margin_left = 55.0
+content_margin_right = 16.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+draw_center = false
+
+[sub_resource type="StyleBoxTexture" id="disabled"]
+texture = ExtResource("disabled")
+texture_margin_left = 8.0
+texture_margin_top = 8.0
+texture_margin_right = 8.0
+texture_margin_bottom = 8.0
+content_margin_left = 55.0
+content_margin_right = 16.0
+content_margin_top = 0.0
+content_margin_bottom = 0.0
+draw_center = true
+
+[sub_resource type="StyleBoxFlat" id="slider_track"]
+bg_color = Color(0.14, 0.22, 0.18, 1)
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="StyleBoxFlat" id="slider_fill"]
+bg_color = Color(0.38, 0.53, 0.40, 1)
+content_margin_top = 3.0
+content_margin_bottom = 3.0
+
+[sub_resource type="Theme" id="menu_theme"]
+default_font = ExtResource("mono")
+default_font_size = 26
+Button/styles/normal = SubResource("normal")
+Button/styles/hover = SubResource("hover")
+Button/styles/pressed = SubResource("pressed")
+Button/styles/disabled = SubResource("disabled")
+Button/styles/focus = SubResource("focused")
+Button/colors/font_color = Color(0.68, 0.80, 0.71, 1)
+Button/colors/font_focus_color = Color(0.83, 0.92, 0.76, 1)
+Button/colors/font_hover_color = Color(0.86, 0.94, 0.80, 1)
+Button/colors/font_pressed_color = Color(0.90, 0.97, 0.83, 1)
+Button/colors/font_disabled_color = Color(0.43, 0.55, 0.48, 1)
+HSlider/styles/slider = SubResource("slider_track")
+HSlider/styles/grabber_area = SubResource("slider_fill")
+HSlider/styles/grabber_area_highlight = SubResource("slider_fill")
+Label/colors/font_color = Color(0.68, 0.80, 0.71, 1)
+
+[sub_resource type="ShaderMaterial" id="crt_material"]
+shader = ExtResource("crt")
+shader_parameter/screen_mask = ExtResource("mask")
+shader_parameter/grain_tex = ExtResource("grain")
+shader_parameter/scanlines_tex = ExtResource("scanlines")
+
+[sub_resource type="AtlasTexture" id="dispatch_wordmark"]
+atlas = ExtResource("logo_dispatch")
+region = Rect2(56, 254, 2076, 212)
+filter_clip = true
+
+[sub_resource type="AtlasTexture" id="stepped_wordmark"]
+atlas = ExtResource("logo_stepped")
+region = Rect2(60, 20, 2040, 680)
+filter_clip = true
+
+[node name="MainMenu" type="Control"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1008.0
+offset_bottom = 630.0
+theme = SubResource("menu_theme")
+script = ExtResource("script")
+
+[node name="Screen" type="Control" parent="."]
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+mouse_filter = 2
+clip_contents = true
+
+[node name="Surface" type="TextureRect" parent="Screen"]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+texture = ExtResource("background")
+expand_mode = 1
+
+[node name="Header" type="Control" parent="Screen"]
+unique_name_in_owner = true
+mouse_filter = 2
+
+[node name="DispatchLogo" type="TextureRect" parent="Screen/Header"]
+texture_filter = 4
+offset_left = 124.0
+offset_top = 103.0
+offset_right = 676.0
+offset_bottom = 160.0
+mouse_filter = 2
+texture = SubResource("dispatch_wordmark")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Rule" type="ColorRect" parent="Screen/Header"]
+offset_left = 124.0
+offset_top = 177.0
+offset_right = 676.0
+offset_bottom = 178.0
+mouse_filter = 2
+color = Color(0.29, 0.42, 0.34, 0.8)
+
+[node name="Main" type="Control" parent="Screen"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 800.0
+offset_bottom = 600.0
+mouse_filter = 2
+
+[node name="Start" type="Button" parent="Screen/Main"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 213.0
+offset_right = 672.0
+offset_bottom = 272.0
+text = "Начать смену"
+alignment = 0
+focus_neighbor_top = NodePath("../Exit")
+focus_neighbor_bottom = NodePath("../OpenSettings")
+
+[node name="Continue" type="Button" parent="Screen/Main"]
+offset_left = 128.0
+offset_top = 285.0
+offset_right = 672.0
+offset_bottom = 344.0
+text = "Продолжить"
+alignment = 0
+disabled = true
+
+[node name="NoSave" type="Label" parent="Screen/Main"]
+offset_left = 496.0
+offset_top = 285.0
+offset_right = 652.0
+offset_bottom = 344.0
+mouse_filter = 2
+text = "НЕТ СОХРАНЕНИЯ"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 15
+horizontal_alignment = 2
+theme_override_colors/font_color = Color(0.48, 0.60, 0.53, 1)
+
+[node name="OpenSettings" type="Button" parent="Screen/Main"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 357.0
+offset_right = 672.0
+offset_bottom = 416.0
+text = "Настройки"
+alignment = 0
+focus_neighbor_top = NodePath("../Start")
+focus_neighbor_bottom = NodePath("../Exit")
+
+[node name="Exit" type="Button" parent="Screen/Main"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 429.0
+offset_right = 672.0
+offset_bottom = 488.0
+text = "Выход"
+alignment = 0
+focus_neighbor_top = NodePath("../OpenSettings")
+focus_neighbor_bottom = NodePath("../Start")
+
+[node name="Cursor" type="TextureRect" parent="Screen/Main"]
+unique_name_in_owner = true
+offset_left = 145.0
+offset_top = 231.0
+offset_right = 169.0
+offset_bottom = 253.0
+mouse_filter = 2
+texture = ExtResource("cursor")
+expand_mode = 1
+
+[node name="Settings" type="Control" parent="Screen"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 800.0
+offset_bottom = 600.0
+visible = false
+mouse_filter = 2
+
+[node name="MusicLabel" type="Label" parent="Screen/Settings"]
+offset_left = 128.0
+offset_top = 210.0
+offset_right = 394.0
+offset_bottom = 258.0
+mouse_filter = 2
+text = "Музыка"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+
+[node name="MusicVolume" type="HSlider" parent="Screen/Settings"]
+unique_name_in_owner = true
+offset_left = 408.0
+offset_top = 210.0
+offset_right = 672.0
+offset_bottom = 258.0
+max_value = 1.0
+step = 0.01
+focus_mode = 2
+
+[node name="AmbienceLabel" type="Label" parent="Screen/Settings"]
+offset_left = 128.0
+offset_top = 272.0
+offset_right = 394.0
+offset_bottom = 320.0
+mouse_filter = 2
+text = "Фоновый шум"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+
+[node name="AmbienceVolume" type="HSlider" parent="Screen/Settings"]
+unique_name_in_owner = true
+offset_left = 408.0
+offset_top = 272.0
+offset_right = 672.0
+offset_bottom = 320.0
+max_value = 1.0
+step = 0.01
+focus_mode = 2
+
+[node name="EffectsLabel" type="Label" parent="Screen/Settings"]
+offset_left = 128.0
+offset_top = 334.0
+offset_right = 394.0
+offset_bottom = 382.0
+mouse_filter = 2
+text = "Эффекты"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+
+[node name="EffectsVolume" type="HSlider" parent="Screen/Settings"]
+unique_name_in_owner = true
+offset_left = 408.0
+offset_top = 334.0
+offset_right = 672.0
+offset_bottom = 382.0
+max_value = 1.0
+step = 0.01
+focus_mode = 2
+
+[node name="SettingsBack" type="Button" parent="Screen/Settings"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 421.0
+offset_right = 672.0
+offset_bottom = 480.0
+text = "Назад"
+alignment = 0
+
+[node name="Shift" type="Control" parent="Screen"]
+unique_name_in_owner = true
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 800.0
+offset_bottom = 600.0
+visible = false
+mouse_filter = 2
+
+[node name="SteppedLogo" type="TextureRect" parent="Screen/Shift"]
+texture_filter = 4
+offset_left = 128.0
+offset_top = 87.0
+offset_right = 672.0
+offset_bottom = 269.0
+mouse_filter = 2
+texture = SubResource("stepped_wordmark")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="Status" type="Label" parent="Screen/Shift"]
+offset_left = 128.0
+offset_top = 291.0
+offset_right = 672.0
+offset_bottom = 338.0
+mouse_filter = 2
+text = "ТЕРМИНАЛ ПОДКЛЮЧЁН"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 27
+
+[node name="Description" type="Label" parent="Screen/Shift"]
+offset_left = 128.0
+offset_top = 348.0
+offset_right = 672.0
+offset_bottom = 390.0
+mouse_filter = 2
+text = "В этой сборке доступно главное меню."
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 22
+
+[node name="ShiftBack" type="Button" parent="Screen/Shift"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 429.0
+offset_right = 672.0
+offset_bottom = 488.0
+text = "Вернуться в меню"
+alignment = 0
+
+[node name="VHS" type="ColorRect" parent="."]
+unique_name_in_owner = true
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+material = SubResource("crt_material")
+mouse_filter = 2
+
+[node name="Bezel" type="TextureRect" parent="."]
+offset_left = 0.0
+offset_top = 0.0
+offset_right = 1008.0
+offset_bottom = 630.0
+mouse_filter = 2
+texture = ExtResource("bezel")
+expand_mode = 1
+
+[node name="Glass" type="TextureRect" parent="."]
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+mouse_filter = 2
+texture = ExtResource("glass")
+expand_mode = 1
+
+[node name="Music" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("music")
+bus = &"Music"
+
+[node name="ServerHum" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("hum")
+bus = &"Ambience"
+
+[node name="TapeHiss" type="AudioStreamPlayer" parent="."]
+stream = ExtResource("hiss")
+volume_db = -9.0
+bus = &"Ambience"
+
+[node name="Feedback" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+bus = &"Effects"
+
+[node name="FocusFeedback" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+volume_db = -8.0
+bus = &"Effects"
+
+[node name="TerminalFeedback" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("crt_power_on")
+volume_db = -2.0
+bus = &"Effects"
+
+[node name="SettingsSaveTimer" type="Timer" parent="."]
+unique_name_in_owner = true
+wait_time = 0.25
+one_shot = true
