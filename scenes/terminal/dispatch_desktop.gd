@@ -11,9 +11,9 @@ const APP_ICONS := {
 const SOUND_PATH := "res://assets/audio/dispatch/"
 const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
 const GAME_MINUTE_SECONDS := 10.0
-const SCREEN_SIZE := Vector2(800, 600)
-# The rounded bezel leaves this centered rectangle unobstructed.
-const DESKTOP_SCALE := 0.90
+const DESKTOP_MARGIN := 18.0
+const TASKBAR_HEIGHT := 50.0
+const CLOCK_WIDTH := 171.0
 
 var session := DispatchSession.new()
 var apps := DispatchApps.new(session)
@@ -60,14 +60,12 @@ func _ready() -> void:
 	black.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(black)
 	screen_content = Control.new()
-	screen_content.size = SCREEN_SIZE
-	screen_content.pivot_offset = SCREEN_SIZE * 0.5
+	screen_content.size = size
+	screen_content.pivot_offset = size * 0.5
 	add_child(screen_content)
 	_build_wallpaper()
 	base = Control.new()
-	base.size = SCREEN_SIZE
-	base.pivot_offset = SCREEN_SIZE * 0.5
-	base.scale = Vector2.ONE * DESKTOP_SCALE
+	base.size = size
 	screen_content.add_child(base)
 	_build_launcher()
 	_build_window()
@@ -152,7 +150,7 @@ func _build_wallpaper() -> void:
 	var wallpaper := TextureRect.new()
 	wallpaper.texture = field
 	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wallpaper.size = SCREEN_SIZE
+	wallpaper.size = size
 	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_content.add_child(wallpaper)
 
@@ -175,7 +173,8 @@ func _build_launcher() -> void:
 
 func _build_window() -> void:
 	window = TerminalUI.panel(base, "window", 8, 6)
-	TerminalUI.place(window, 16, 17, 768, 529)
+	TerminalUI.place(window, DESKTOP_MARGIN, DESKTOP_MARGIN, size.x - 2 * DESKTOP_MARGIN,
+		_taskbar_top() - DESKTOP_MARGIN - 6)
 	window.clip_contents = true
 	var layout := TerminalUI.column(window, 5)
 	var title_bar := TerminalUI.panel(layout, "titlebar", 6, 3)
@@ -186,13 +185,13 @@ func _build_window() -> void:
 	title_content.add_child(window_icon)
 	window_title = TerminalUI.label(title_content, "", 17, true)
 	window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34)
+	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34, 24)
 	minimize.custom_minimum_size.x = 36
+	minimize.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	minimize.tooltip_text = "Minimize"
 	var close := _button(title_content, "", close_app, "CloseButton", "close", 34, 24)
 	close.custom_minimum_size.x = 36
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	close.tooltip_text = "Close window"
 	page = MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -206,20 +205,29 @@ func _build_window() -> void:
 	line_status.add_theme_font_override("font", TerminalUI.MONO)
 
 
+func _taskbar_top() -> float:
+	return size.y - DESKTOP_MARGIN - TASKBAR_HEIGHT
+
+
 func _build_taskbar() -> void:
+	var top := _taskbar_top()
+	var button_y := top + 8.0
+	var clock_left := size.x - DESKTOP_MARGIN - 8.0 - CLOCK_WIDTH
+	var call_left := clock_left - 34.0
 	var bar := TerminalUI.panel(base, "taskbar", 8, 0)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	TerminalUI.place(bar, 0, 550, 800, 50)
+	TerminalUI.place(bar, DESKTOP_MARGIN, top, size.x - 2 * DESKTOP_MARGIN, TASKBAR_HEIGHT)
 	main_button = _button(base, "Main", _toggle_main, "", "", 33)
-	TerminalUI.place(main_button, 20, 555, 70, 33)
+	TerminalUI.place(main_button, DESKTOP_MARGIN + 8, button_y, 70, 33)
 	task_buttons = TerminalUI.row(base, 4)
-	TerminalUI.place(task_buttons, 97, 555, 476, 33)
+	var task_left := main_button.position.x + main_button.size.x + 7.0
+	TerminalUI.place(task_buttons, task_left, button_y, call_left - task_left - 4.0, 33)
 	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", 33)
 	call_button.tooltip_text = "Open call"
-	TerminalUI.place(call_button, 576, 555, 29, 33)
+	TerminalUI.place(call_button, call_left, button_y, 29, 33)
 	call_button.hide()
 	var well := TerminalUI.panel(base, "clock_well", 6, 3)
-	TerminalUI.place(well, 609, 555, 171, 33)
+	TerminalUI.place(well, clock_left, button_y, CLOCK_WIDTH, 33)
 	clock = TerminalUI.label(well, "", 13)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	clock.add_theme_font_override("font", TerminalUI.MONO)
@@ -239,14 +247,15 @@ func _build_system_menu() -> void:
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var off := _button(items, "Shut Down…", _open_dialog.bind("shutdown", {}), "", "power")
 	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	TerminalUI.place(main_popup, 20, 274, 216, 272)
+	_position_system_menu(false)
 	main_popup.hide()
 
 
 func _refresh_taskbar(focus_active: bool = false) -> void:
 	TerminalUI.clear(task_buttons)
 	var focus: Control = main_button
-	var button_width := minf(105, (475.0 - 4 * maxi(0, opened.size() - 1)) / maxi(1, opened.size()))
+	var available_width := task_buttons.size.x - 4.0 * maxi(0, opened.size() - 1)
+	var button_width := minf(105, available_width / maxi(1, opened.size()))
 	for app in opened:
 		var task := _button(task_buttons, app, open_app.bind(app), "TaskButton")
 		task.custom_minimum_size.x = button_width
@@ -259,10 +268,14 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 		focus.grab_focus()
 
 
+func _position_system_menu(with_handoff: bool) -> void:
+	var height := 307.0 if with_handoff else 272.0
+	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
+
+
 func _show_handoff() -> void:
 	handoff_button.show()
-	main_popup.position.y = 239
-	main_popup.size.y = 307
+	_position_system_menu(true)
 	open_app("End of Shift")
 
 
@@ -566,7 +579,7 @@ func _shutdown_line() -> void:
 	line.color = Color("#c3e8bd")
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(line)
-	TerminalUI.place(line, 70, 299, 660, 2)
+	TerminalUI.place(line, size.x * 0.0875, size.y * 0.5 - 1.0, size.x * 0.825, 2)
 	var fade := create_tween()
 	fade.tween_property(line, "modulate:a", 0.0, 0.19)
 	fade.tween_callback(line.queue_free)

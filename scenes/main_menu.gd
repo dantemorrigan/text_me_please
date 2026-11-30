@@ -127,13 +127,24 @@ func _start_shift() -> void:
 	desktop = DESKTOP.instantiate() as DispatchDesktop
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.shutdown_finished.connect(_exit_game)
-	$Screen.add_child(desktop)
+	_show_gameplay(true)
+	$Gameplay.add_child(desktop)
+	$Gameplay.move_child(desktop, 0)
+
+
+func _show_gameplay(active: bool) -> void:
+	$Gameplay.visible = active
+	$Screen.visible = not active
+	$Bezel.visible = not active
+	$Glass.visible = not active
+	%VHS.visible = not active
 
 
 func _return_from_desktop() -> void:
 	desktop.hide()
 	desktop.queue_free()
 	desktop = null
+	_show_gameplay(false)
 	$Music.play()
 	_show_main(start_button)
 

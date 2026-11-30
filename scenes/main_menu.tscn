@@ -115,6 +115,13 @@ shader_parameter/screen_mask = ExtResource("mask")
 shader_parameter/grain_tex = ExtResource("grain")
 shader_parameter/scanlines_tex = ExtResource("scanlines")
 
+[sub_resource type="ShaderMaterial" id="gameplay_crt_material"]
+shader = ExtResource("crt")
+shader_parameter/grain_tex = ExtResource("grain")
+shader_parameter/scanlines_tex = ExtResource("scanlines")
+shader_parameter/raster_size = Vector2(1008, 630)
+shader_parameter/use_screen_mask = false
+
 [sub_resource type="AtlasTexture" id="dispatch_wordmark"]
 atlas = ExtResource("logo_dispatch")
 region = Rect2(56, 254, 2076, 212)
@@ -379,6 +386,18 @@ offset_bottom = 625.0
 mouse_filter = 2
 texture = ExtResource("glass")
 expand_mode = 1
+
+[node name="Gameplay" type="Control" parent="."]
+visible = false
+offset_right = 1008.0
+offset_bottom = 630.0
+mouse_filter = 2
+
+[node name="VHS" type="ColorRect" parent="Gameplay"]
+offset_right = 1008.0
+offset_bottom = 630.0
+material = SubResource("gameplay_crt_material")
+mouse_filter = 2
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("music")

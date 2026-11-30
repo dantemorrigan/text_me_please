@@ -119,7 +119,6 @@ static func button(parent: Node, text: String, action: Callable, kind: String = 
 	result.text = text
 	result.custom_minimum_size.y = min_height
 	result.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	result.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
 	if not kind.is_empty():
 		result.theme_type_variation = kind
 	if not pictogram.is_empty():

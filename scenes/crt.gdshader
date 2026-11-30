@@ -4,9 +4,11 @@ render_mode unshaded;
 uniform sampler2D screen_mask : filter_linear;
 uniform sampler2D grain_tex : repeat_enable, filter_nearest;
 uniform sampler2D scanlines_tex : repeat_enable, filter_linear;
+uniform vec2 raster_size = vec2(800.0, 600.0);
+uniform bool use_screen_mask = true;
 
 void fragment() {
-	vec2 pixels = UV * vec2(800.0, 600.0);
+	vec2 pixels = UV * raster_size;
 	float frame = floor(TIME * 12.0);
 	vec2 grain_offset = vec2(fract(frame * 0.617), fract(frame * 0.381));
 	float grain = texture(grain_tex, pixels / 256.0 + grain_offset).r - 0.5;
@@ -20,7 +22,7 @@ void fragment() {
 		+ scanline * 0.22 + tracking_edge * 0.025;
 	float lighten = max(grain, 0.0) * (0.10 + tracking * 0.11)
 		+ tracking * 0.038;
-	float mask = texture(screen_mask, UV).r;
+	float mask = use_screen_mask ? texture(screen_mask, UV).r : 1.0;
 	vec3 tint = mix(vec3(0.0), vec3(0.48, 0.61, 0.51), lighten / max(darken + lighten, 0.001));
 	COLOR = vec4(tint, (darken + lighten) * mask);
 }
