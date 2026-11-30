@@ -4,10 +4,14 @@ extends RefCounted
 const ASSETS := "res://assets/terminal/"
 const SANS := preload("res://assets/terminal/fonts/DejaVuSans.ttf")
 const BOLD := preload("res://assets/terminal/fonts/DejaVuSans-Bold.ttf")
+const ITALIC := preload("res://assets/terminal/fonts/DejaVuSans-Oblique.ttf")
 const MONO := preload("res://assets/menu/fonts/DejaVuSansMono.ttf")
 const INK := Color("#e1e7d5")
 const SOFT := Color("#b1c0b2")
 const AMBER := Color("#e8c383")
+const GREEN := Color("#abe0b2")
+const RED := Color("#f5a19a")
+const BLUE := Color("#add2dd")
 
 static func make_theme() -> Theme:
 	var theme := Theme.new()
@@ -111,7 +115,71 @@ static func wrapped(parent: Node, text: String, size: int = 15, strong: bool = f
 static func muted(parent: Node, text: String, size: int = 14) -> Label:
 	var result := wrapped(parent, text, size)
 	result.add_theme_color_override("font_color", SOFT)
+	result.add_theme_font_override("font", ITALIC)
 	return result
+
+
+static func timestamp(parent: Node, text: String) -> Label:
+	var result := label(parent, text, 12)
+	result.add_theme_font_override("font", MONO)
+	result.add_theme_color_override("font_color", SOFT)
+	return result
+
+
+static func status_color(status: String) -> Color:
+	match status:
+		"Available", "Verified", "Connected", "Acknowledged", "Unit Dispatched":
+			return GREEN
+		"En Route", "On Site", "Urgent":
+			return RED
+		"Returning", "Open", "Sent", "Ringing", "Unverified":
+			return AMBER
+		"Closed":
+			return SOFT
+		_:
+			return INK
+
+
+static func status_label(parent: Node, caption: String, status: String, size: int = 14) -> Label:
+	var result := wrapped(parent, caption, size, true)
+	result.add_theme_color_override("font_color", status_color(status))
+	return result
+
+
+static func emphasis(button: Button, color: Color = GREEN) -> void:
+	button.add_theme_font_override("font", BOLD)
+	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
+		button.add_theme_color_override(state, color)
+
+
+static func select(button: Button, skin: String) -> void:
+	button.add_theme_stylebox_override("normal", box(skin + "_selected", 8, 8))
+	if skin == "queue_row":
+		return
+	emphasis(button)
+	var underline := ColorRect.new()
+	underline.color = GREEN
+	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(underline)
+	underline.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_WIDE)
+	underline.offset_left = 4
+	underline.offset_right = -4
+	underline.offset_top = -3
+	underline.offset_bottom = -1
+
+
+static func button_content(button: Button, caption: String) -> MarginContainer:
+	button.accessibility_name = caption
+	button.tooltip_text = caption
+	var margin := MarginContainer.new()
+	margin.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(margin)
+	margin.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	margin.add_theme_constant_override("margin_left", 9)
+	margin.add_theme_constant_override("margin_right", 9)
+	margin.add_theme_constant_override("margin_top", 6)
+	margin.add_theme_constant_override("margin_bottom", 6)
+	return margin
 
 
 static func button(parent: Node, text: String, action: Callable, kind: String = "",

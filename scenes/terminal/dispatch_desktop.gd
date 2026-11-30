@@ -258,7 +258,8 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 	var preferred_widths: Array[float] = []
 	var total_width := 0.0
 	for app in opened:
-		var label_width := TerminalUI.SANS.get_string_size(tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
+		var font := TerminalUI.BOLD if app == active_app else TerminalUI.SANS
+		var label_width := font.get_string_size(tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var width := maxf(72, ceilf(label_width) + 20.0)
 		preferred_widths.append(width)
 		total_width += width
@@ -270,7 +271,7 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 		task.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		task.tooltip_text = tr(app)
 		if app == active_app:
-			task.add_theme_stylebox_override("normal", TerminalUI.box("task_button_selected", 8, 5))
+			TerminalUI.select(task, "task_button")
 			focus = task
 	if focus_active and not is_instance_valid(modal):
 		focus.grab_focus()
@@ -295,10 +296,13 @@ func _update_clock() -> void:
 func _update_line_status() -> void:
 	if not session.call.is_empty():
 		line_status.text = tr("LINE IN USE")
+		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
 	elif session.is_ended():
 		line_status.text = tr("SHIFT ENDED")
+		line_status.add_theme_color_override("font_color", TerminalUI.SOFT)
 	else:
 		line_status.text = tr("LINE 1 READY")
+		line_status.add_theme_color_override("font_color", TerminalUI.GREEN)
 
 
 func _toggle_main() -> void:
@@ -344,7 +348,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 		"shutdown":
 			TerminalUI.label(modal_body, tr("Shut down this computer?"), 19, true)
 			TerminalUI.muted(modal_body, tr("The current shift will end."))
-			_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power")
+			TerminalUI.emphasis(_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power"), TerminalUI.RED)
 			_cancel_button().grab_focus()
 		"title":
 			TerminalUI.muted(modal_body, tr("Return to the title screen and end this shift?"))
