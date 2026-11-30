@@ -35,6 +35,8 @@ func show_order(number: int) -> void:
 
 
 func _refresh() -> void:
+	if not is_inside_tree():
+		return
 	var previous := get_viewport().gui_get_focus_owner()
 	var focus_key: String = ""
 	if is_instance_valid(previous) and is_ancestor_of(previous):
@@ -70,6 +72,7 @@ func _build_header() -> void:
 		var button := TerminalUI.button(row, TABS[key], _switch_tab.bind(key), "TabButton", "", 36)
 		button.custom_minimum_size.x = 132
 		button.set_meta("shop_focus", key)
+		button.set_meta("guide_target", "shop/" + key)
 		if tab == key:
 			TerminalUI.select(button, "tab")
 	_spacer(row, true)
@@ -80,6 +83,7 @@ func _build_header() -> void:
 	var cart := TerminalUI.button(row, "Корзина · %d" % account.cart.size(), _switch_tab.bind("cart"), "TabButton",
 		"cart", 36)
 	cart.set_meta("shop_focus", "cart")
+	cart.set_meta("guide_target", "shop/cart")
 	if tab == "cart":
 		TerminalUI.select(cart, "tab")
 
@@ -133,6 +137,7 @@ func _build_catalog() -> void:
 			picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 			picker.custom_minimum_size.y = 34
 			picker.fit_to_longest_item = false
+			picker.set_meta("guide_target", "shop/install_target")
 			card.add_child(picker)
 			var saved_target: String = account.cart.get(selected_product, {}).get("target",
 				account.equipment_purchase(selected_product).get("target", target))

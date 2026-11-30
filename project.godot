@@ -11,9 +11,10 @@ config_version=5
 [application]
 
 config/name="Text Me Please"
-run/max_fps=60
-run/main_scene="res://scenes/main_menu.tscn"
+run/main_scene="res://scenes/studio_intro.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+run/max_fps=60
+boot_splash/show_image=false
 
 [display]
 
@@ -22,19 +23,17 @@ window/size/viewport_height=630
 window/size/mode=3
 window/size/window_width_override=1280
 window/size/window_height_override=800
+window/stretch/mode="viewport"
 window/size/min_width=640
 window/size/min_height=400
-window/stretch/mode="viewport"
-window/stretch/aspect="keep"
 
+[internationalization]
+
+locale/translations=PackedStringArray("res://translations/terminal.ru.po")
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+textures/vram_compression/import_etc2_astc=true
 environment/defaults/default_clear_color=Color(0.006, 0.008, 0.008, 1)
-
-[internationalization]
-
-locale/translations=PackedStringArray("res://translations/terminal.ru.po")
-locale/fallback="en"

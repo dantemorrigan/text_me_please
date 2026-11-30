@@ -14,7 +14,8 @@
 [ext_resource type="AudioStream" path="res://assets/audio/menu_theme.ogg" id="music"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/server_hum.wav" id="hum"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/tape_hiss.wav" id="hiss"]
-[ext_resource type="AudioStream" path="res://assets/audio/sfx/crt_power_on.wav" id="crt_power_on"]
+[ext_resource type="AudioStream" path="res://assets/audio/dispatch/crt_start_soft.wav" id="crt_start_soft"]
+[ext_resource type="AudioStream" path="res://assets/audio/dispatch/hard_drive_boot.wav" id="hard_drive_boot"]
 [ext_resource type="Texture2D" path="res://assets/menu/ui/button_normal.png" id="normal"]
 [ext_resource type="Texture2D" path="res://assets/menu/ui/button_hover.png" id="hover"]
 [ext_resource type="Texture2D" path="res://assets/menu/ui/button_pressed.png" id="pressed"]
@@ -200,6 +201,7 @@ focus_neighbor_top = NodePath("../Exit")
 focus_neighbor_bottom = NodePath("../OpenSettings")
 
 [node name="Continue" type="Button" parent="Screen/Main"]
+unique_name_in_owner = true
 offset_left = 128.0
 offset_top = 285.0
 offset_right = 672.0
@@ -207,8 +209,11 @@ offset_bottom = 344.0
 text = "Продолжить"
 alignment = 0
 disabled = true
+focus_neighbor_top = NodePath("../Start")
+focus_neighbor_bottom = NodePath("../OpenSettings")
 
 [node name="NoSave" type="Label" parent="Screen/Main"]
+unique_name_in_owner = true
 offset_left = 496.0
 offset_top = 285.0
 offset_right = 652.0
@@ -280,6 +285,8 @@ offset_bottom = 258.0
 max_value = 1.0
 step = 0.01
 focus_mode = 2
+focus_neighbor_top = NodePath("../SettingsBack")
+focus_neighbor_bottom = NodePath("../AmbienceVolume")
 
 [node name="AmbienceLabel" type="Label" parent="Screen/Settings"]
 offset_left = 128.0
@@ -300,6 +307,8 @@ offset_bottom = 320.0
 max_value = 1.0
 step = 0.01
 focus_mode = 2
+focus_neighbor_top = NodePath("../MusicVolume")
+focus_neighbor_bottom = NodePath("../EffectsVolume")
 
 [node name="EffectsLabel" type="Label" parent="Screen/Settings"]
 offset_left = 128.0
@@ -320,15 +329,30 @@ offset_bottom = 382.0
 max_value = 1.0
 step = 0.01
 focus_mode = 2
+focus_neighbor_top = NodePath("../AmbienceVolume")
+focus_neighbor_bottom = NodePath("../ResetSettings")
+
+[node name="ResetSettings" type="Button" parent="Screen/Settings"]
+unique_name_in_owner = true
+offset_left = 128.0
+offset_top = 402.0
+offset_right = 672.0
+offset_bottom = 461.0
+text = "По умолчанию"
+alignment = 0
+focus_neighbor_top = NodePath("../EffectsVolume")
+focus_neighbor_bottom = NodePath("../SettingsBack")
 
 [node name="SettingsBack" type="Button" parent="Screen/Settings"]
 unique_name_in_owner = true
 offset_left = 128.0
-offset_top = 421.0
+offset_top = 474.0
 offset_right = 672.0
-offset_bottom = 480.0
+offset_bottom = 533.0
 text = "Назад"
 alignment = 0
+focus_neighbor_top = NodePath("../ResetSettings")
+focus_neighbor_bottom = NodePath("../MusicVolume")
 
 [node name="Shift" type="Control" parent="Screen"]
 unique_name_in_owner = true
@@ -423,8 +447,14 @@ bus = &"Effects"
 
 [node name="TerminalFeedback" type="AudioStreamPlayer" parent="."]
 unique_name_in_owner = true
-stream = ExtResource("crt_power_on")
-volume_db = -2.0
+stream = ExtResource("crt_start_soft")
+volume_db = -4.0
+bus = &"Effects"
+
+[node name="HardDriveBoot" type="AudioStreamPlayer" parent="."]
+unique_name_in_owner = true
+stream = ExtResource("hard_drive_boot")
+volume_db = -10.0
 bus = &"Effects"
 
 [node name="SettingsSaveTimer" type="Timer" parent="."]

@@ -1,11 +1,12 @@
 # Звуки рабочего терминала
 
-Файлы находятся в `res://assets/audio/dispatch/`. Формат WAV PCM, 48 кГц, 16 бит. У файлов с суффиксом `_loop` настроено зацикливание в Godot. Ветер и дыхание идут через Ambience, остальные события через Effects.
+Файлы находятся в `res://assets/audio/dispatch/`. Формат WAV PCM, 48 кГц, 16 бит. У файлов с суффиксом `_loop` настроено зацикливание в Godot. Шум компьютера, гул лампы, ветер и дыхание идут через Ambience, остальные события через Effects.
 
 | Файл | Событие в игре |
 | --- | --- |
 | `phone_incoming_loop.wav` | Входящий звонок. Остановить на Answer, Decline или когда звонящий кладёт трубку. |
 | `phone_pickup.wav`, `phone_hangup.wav` | Снятие трубки и завершение разговора. |
+| `phone_murmur_boss_*.wav`, `phone_murmur_male.wav`, `phone_murmur_female_*.wav` | Мужские и женские голоса на вымышленных слогах с мягким телефонным фильтром. |
 | `phone_dial_tone_loop.wav` | Линия готова к набору. Остановить при наборе номера. |
 | `phone_dial_keys.wav` | Короткая последовательность тонов для Call Desk. |
 | `phone_ringback_loop.wav` | Гудки исходящего звонка. Остановить, когда дежурный ответит. |
@@ -15,15 +16,23 @@
 | `radio_squelch.wav` | Конец реплики по рации. |
 | `typing_a.wav`, `typing_b.wav`, `typing_c.wav` | Физические нажатия при наборе. Чередовать варианты. Для Enter есть `../sfx/key_enter.wav`. |
 | `crt_static_burst.wav` | Короткий всплеск шума при сбое монитора. |
-| `crt_shutdown.wav` | Подтверждение Shut Down, в момент схлопывания изображения. |
+| `computer_power_off.wav` | Выключение терминала и момент, когда Джонни удаляет переписку. |
+| `crt_shutdown.wav` | Запасной щелчок выключения ЭЛТ. |
 | `operator_breath_a.wav`, `operator_breath_b.wav` | Редкий выдох героя в паузах между репликами. |
-| `winter_wind_loop.wav` | Ветер за окном. Начальный уровень проигрывателя −7 dB поверх шины Ambience. |
+| `winter_wind_loop.wav` | Дальний ветер за окном, −25 dB поверх шины Ambience. |
+| `ceiling_light_loop.wav` | Гул потолочной лампы, −12 dB поверх шины Ambience. |
+| `computer_running_loop.wav` | Постоянный шум работающего компьютера, −9 dB поверх шины Ambience. При перезагрузке затихает и возвращается вместе с рабочим столом. |
+| `light_switch_on.wav` | Щелчок включения света для будущих сцен с электропитанием. |
+| `drink_sip.wav`, `food_bite.wav` | Короткий глоток воды или кофе (0,69 с) и один укус еды (0,68 с). Звучат при использовании припаса. |
+| `crt_start_soft.wav` | Короткий приглушённый щелчок ЭЛТ при первом включении. Подготовлен из `../sfx/crt_power_on.wav`. |
+| `hard_drive_boot.wav` | Тихий звук жёсткого диска при первой загрузке и восстановлении. Высокие частоты приглушены. |
+| `courier_knock_distant.wav` | Приглушённый стук с улицы, когда курьер приходит к наружной двери. |
 
-Телефонную петлю и снятие трубки стоит воспроизводить разными проигрывателями. Для рабочего стола можно переиспользовать щелчки и фон из главного меню: `../sfx/mouse_click.wav`, `../sfx/relay_tick.wav`, `../sfx/server_hum.wav` и `../sfx/tape_hiss.wav`.
+Телефонная петля и снятие трубки воспроизводятся разными проигрывателями. При переходе с главного меню на рабочий стол включается отдельный фон помещения.
 
 ## Источники
 
-Ассеты нарезаны из публичных превью Freesound. Все перечисленные записи опубликованы под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
+Бормотание для телефонных реплик синтезировано для проекта. Записи из таблицы ниже нарезаны из публичных превью Freesound и опубликованы под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/).
 
 | Файлы | Источник |
 | --- | --- |
@@ -37,3 +46,7 @@
 | `crt_static_burst.wav`, `crt_shutdown.wav` | TRP, [TV, CRT, turning on off, static, click](https://freesound.org/people/TRP/sounds/616850/) |
 | `operator_breath_a.wav`, `operator_breath_b.wav` | giddster, [Breathing, calm, mouth exhale](https://freesound.org/people/giddster/sounds/336532/) |
 | `winter_wind_loop.wav` | Tonmeister88, [Wind Howling, empty Church close to window](https://freesound.org/people/Tonmeister88/sounds/557380/) |
+
+Опубликованные в проекте звуки лампы, выключателя, еды, питья, жёсткого диска, выключения компьютера и стука курьера подготовлены из записей, которые прислал автор проекта.
+
+Петля `computer_running_loop.wav` смешана из присланной записи жёсткого диска и `../sfx/server_hum.wav`. [Источник комнатного тона](../SOURCES.md).

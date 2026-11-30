@@ -16,8 +16,11 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 @onready var settings_panel: Control = %Settings
 @onready var shift_panel: Control = %Shift
 @onready var start_button: Button = %Start
+@onready var continue_button: Button = %Continue
+@onready var no_save: Label = %NoSave
 @onready var settings_button: Button = %OpenSettings
 @onready var exit_button: Button = %Exit
+@onready var reset_settings_button: Button = %ResetSettings
 @onready var settings_back: Button = %SettingsBack
 @onready var music_slider: HSlider = %MusicVolume
 @onready var ambience_slider: HSlider = %AmbienceVolume
@@ -28,36 +31,38 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 @onready var focus_feedback: AudioStreamPlayer = %FocusFeedback
 @onready var feedback: AudioStreamPlayer = %Feedback
 @onready var terminal_feedback: AudioStreamPlayer = %TerminalFeedback
+@onready var hard_drive_boot: AudioStreamPlayer = %HardDriveBoot
 
 var settings_file := ConfigFile.new()
-var shop_account := ShopAccount.new()
 var quitting := false
 var desktop: DispatchDesktop
 var music_fade: Tween
+var save_panel: VBoxContainer
 
 
 func _ready() -> void:
 	TranslationServer.set_locale("ru")
 	get_tree().auto_accept_quit = false
 	_load_settings()
-	shop_account.restore(settings_file.get_value("shop", "account", {}))
-	shop_account.save_requested.connect(_save_shop_account)
 	_start_audio_loops()
 	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
 	ambience_slider.value_changed.connect(_on_volume_changed.bind(&"Ambience", "ambience"))
 	effects_slider.value_changed.connect(_on_volume_changed.bind(&"Effects", "effects"))
 	settings_save_timer.timeout.connect(_save_settings)
 
-	start_button.pressed.connect(_start_shift)
+	_build_save_panel()
+	start_button.pressed.connect(_request_new_shift)
+	continue_button.pressed.connect(_show_saves)
 	settings_button.pressed.connect(_open_settings)
 	exit_button.pressed.connect(_exit_game)
+	reset_settings_button.pressed.connect(_reset_settings)
 	settings_back.pressed.connect(_show_main.bind(settings_button))
 	_show_main(start_button)
 
-	for button in [start_button, settings_button, exit_button, settings_back]:
+	for button in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back]:
 		button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
-	for control in [start_button, settings_button, exit_button, settings_back,
+	for control in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back,
 			music_slider, ambience_slider, effects_slider]:
 		control.focus_entered.connect(focus_feedback.play)
 	for slider in [music_slider, ambience_slider, effects_slider]:
@@ -106,6 +111,7 @@ func _exit_game() -> void:
 		return
 	quitting = true
 	if is_instance_valid(desktop):
+		desktop.save_automatically()
 		desktop.stop_audio()
 	if not settings_save_timer.is_stopped():
 		settings_save_timer.stop()
@@ -114,7 +120,7 @@ func _exit_game() -> void:
 	await get_tree().create_timer(0.1).timeout
 	_stop_menu_music()
 	for player: AudioStreamPlayer in [
-		$ServerHum, $TapeHiss, feedback, focus_feedback, terminal_feedback,
+		$ServerHum, $TapeHiss, feedback, focus_feedback, terminal_feedback, hard_drive_boot,
 	]:
 		player.stop()
 	await get_tree().create_timer(0.08).timeout
@@ -122,11 +128,13 @@ func _exit_game() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and settings_panel.visible:
+	if event.is_action_pressed("ui_cancel") and (settings_panel.visible or save_panel.visible):
 		get_viewport().set_input_as_handled()
 		_show_main(settings_button)
 
 func _show_main(focus_button: Button) -> void:
+	_refresh_save_button()
+	save_panel.hide()
 	settings_panel.hide()
 	shift_panel.hide()
 	header.show()
@@ -141,20 +149,36 @@ func _open_settings() -> void:
 	music_slider.grab_focus()
 
 
-func _start_shift() -> void:
+func _request_new_shift() -> void:
+	if not ShiftSaves.exists(ShiftSaves.AUTO):
+		_start_shift()
+	else:
+		_confirm_save_action("Новая смена заменит автосохранение.", "Начать смену",
+			_start_shift, _show_main.bind(start_button))
+
+
+func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, angry: bool = false,
+		carryover: Array[Dictionary] = []) -> void:
 	main_panel.hide()
+	save_panel.hide()
 	header.hide()
 	shift_panel.show()
 	_stop_menu_music()
 	terminal_feedback.play()
+	hard_drive_boot.play()
 	await get_tree().create_timer(0.42).timeout
 	if quitting:
 		return
 	shift_panel.hide()
-	shop_account.start_shift()
 	desktop = DESKTOP.instantiate() as DispatchDesktop
-	desktop.shop_account = shop_account
+	desktop.play_night_one = true
+	desktop.saving_enabled = true
+	desktop.shop_account = carried_account
+	desktop.johnny_angry = angry
+	desktop.carried_cases = carryover
+	desktop.loaded_shift = data
 	desktop.return_to_title.connect(_return_from_desktop)
+	desktop.next_night_requested.connect(_start_next_night)
 	desktop.shutdown_finished.connect(_exit_game)
 	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
 	desktop.wallpaper_changed.connect(_on_wallpaper_changed)
@@ -163,15 +187,31 @@ func _start_shift() -> void:
 	$Gameplay.move_child(desktop, 0)
 
 
+func _start_next_night() -> void:
+	var account := desktop.shop_account
+	var angry := desktop.personal_inbox.answered_angry()
+	var carryover := desktop.night.handoff_cases()
+	desktop.saving_enabled = false
+	desktop.stop_audio()
+	desktop.hide()
+	desktop.queue_free()
+	desktop = null
+	account.start_shift()
+	_start_shift({}, account, angry, carryover)
+
+
 func _show_gameplay(active: bool) -> void:
 	$Gameplay.visible = active
 	$Screen.visible = not active
 	$Bezel.visible = not active
 	$Glass.visible = not active
 	%VHS.visible = not active
+	$ServerHum.stream_paused = active
+	$TapeHiss.stream_paused = active
 
 
 func _return_from_desktop() -> void:
+	hard_drive_boot.stop()
 	desktop.hide()
 	desktop.queue_free()
 	desktop = null
@@ -180,9 +220,88 @@ func _return_from_desktop() -> void:
 	_show_main(start_button)
 
 func _move_cursor(control: Control) -> void:
-	cursor.visible = control.get_parent() == main_panel and control is Button
+	cursor.visible = is_instance_valid(control) and control.get_parent() == main_panel and control is Button
 	if cursor.visible:
 		cursor.position = control.position + Vector2(17, 18)
+
+
+func _build_save_panel() -> void:
+	save_panel = TerminalUI.column($Screen, 12)
+	save_panel.theme = TerminalUI.make_theme()
+	save_panel.theme.default_font_size = 17
+	TerminalUI.place(save_panel, 128, 212, 544, 250)
+	save_panel.hide()
+
+
+func _refresh_save_button() -> void:
+	continue_button.disabled = not ShiftSaves.exists(ShiftSaves.AUTO) and not ShiftSaves.exists(ShiftSaves.MANUAL)
+	no_save.visible = continue_button.disabled
+	start_button.focus_neighbor_bottom = NodePath("../OpenSettings" if continue_button.disabled else "../Continue")
+	settings_button.focus_neighbor_top = NodePath("../Start" if continue_button.disabled else "../Continue")
+
+
+func _show_saves() -> void:
+	main_panel.hide()
+	save_panel.show()
+	TerminalUI.clear(save_panel)
+	TerminalUI.label(save_panel, "Сохранения", 24, true)
+	var first: Button
+	for slot: String in [ShiftSaves.AUTO, ShiftSaves.MANUAL]:
+		var data := ShiftSaves.read(slot)
+		var row := TerminalUI.row(TerminalUI.panel(save_panel, "dialog", 8, 10), 8)
+		var labels := TerminalUI.column(row, 4)
+		labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		var title := "Автосохранение" if slot == ShiftSaves.AUTO else "Ручное сохранение"
+		TerminalUI.label(labels, title, 16, true)
+		if data.is_empty():
+			if ShiftSaves.exists(slot):
+				TerminalUI.muted(labels, "Не удалось прочитать")
+				TerminalUI.button(row, "Удалить", _confirm_delete_save.bind(slot, title))
+			else:
+				TerminalUI.muted(labels, "Пусто")
+			continue
+		var minute: int = data.session.minute
+		var time := "%d:%02d AM" % [12 if minute < 60 else floori(minute / 60.0), minute % 60]
+		TerminalUI.muted(labels, "Ночь %d · %s" % [data.shop.shift,
+			"Смена завершена" if data.night.summary_ready else time])
+		var load_button := TerminalUI.button(row, "Загрузить", _load_shift.bind(slot), "", "log")
+		TerminalUI.emphasis(load_button)
+		TerminalUI.button(row, "Удалить", _confirm_delete_save.bind(slot, title))
+		if first == null:
+			first = load_button
+	var back := TerminalUI.button(save_panel, "Назад", _show_main.bind(start_button))
+	(first if first != null else back).grab_focus()
+
+
+func _load_shift(slot: String) -> void:
+	var data := ShiftSaves.read(slot)
+	if data.is_empty():
+		_show_saves()
+	else:
+		_start_shift(data)
+
+
+func _confirm_delete_save(slot: String, title: String) -> void:
+	_confirm_save_action("Удалить сохранение «%s»?" % title, "Удалить",
+		_delete_save.bind(slot), _show_saves)
+
+
+func _delete_save(slot: String) -> void:
+	var error := ShiftSaves.remove(slot)
+	_show_saves()
+	if error != OK:
+		TerminalUI.label(save_panel, "Не удалось удалить сохранение.", 14).modulate = TerminalUI.AMBER
+
+
+func _confirm_save_action(text: String, label: String, confirm: Callable, cancel: Callable) -> void:
+	main_panel.hide()
+	save_panel.show()
+	TerminalUI.clear(save_panel)
+	var layout := TerminalUI.column(TerminalUI.panel(save_panel, "dialog", 8, 12), 12)
+	TerminalUI.label(layout, text, 17, true)
+	var actions := TerminalUI.row(layout, 8)
+	TerminalUI.emphasis(TerminalUI.button(actions, label, confirm), TerminalUI.AMBER)
+	TerminalUI.button(actions, "Отмена", cancel).grab_focus()
 
 
 func _on_button_input(event: InputEvent) -> void:
@@ -199,6 +318,19 @@ func _play_feedback(sound: AudioStream) -> void:
 
 func _load_settings() -> void:
 	settings_file.load(SETTINGS_PATH)
+	_apply_audio_settings()
+
+
+func _reset_settings() -> void:
+	settings_file.set_value("audio", "music", DEFAULT_MUSIC)
+	settings_file.set_value("audio", "ambience", DEFAULT_AMBIENCE)
+	settings_file.set_value("audio", "effects", DEFAULT_EFFECTS)
+	_apply_audio_settings()
+	settings_save_timer.stop()
+	_save_settings()
+
+
+func _apply_audio_settings() -> void:
 	music_slider.set_value_no_signal(float(settings_file.get_value("audio", "music", DEFAULT_MUSIC)))
 	ambience_slider.set_value_no_signal(float(settings_file.get_value("audio", "ambience", DEFAULT_AMBIENCE)))
 	effects_slider.set_value_no_signal(float(settings_file.get_value("audio", "effects", DEFAULT_EFFECTS)))
@@ -227,11 +359,6 @@ func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
 
 func _on_wallpaper_changed(id: String) -> void:
 	settings_file.set_value("display", "wallpaper", id)
-	_save_settings()
-
-
-func _save_shop_account() -> void:
-	settings_file.set_value("shop", "account", shop_account.snapshot())
 	_save_settings()
 
 

@@ -1,0 +1,67 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/studio_intro.gd" id="script"]
+[ext_resource type="Texture2D" path="res://assets/menu/branding/dipl_studio.png" id="studio"]
+[ext_resource type="Shader" path="res://scenes/crt.gdshader" id="crt"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/crt_bezel.png" id="bezel"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/screen_glass.png" id="glass"]
+[ext_resource type="Texture2D" path="res://assets/menu/monitor/screen_mask.png" id="mask"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/grain_tile.png" id="grain"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/scanlines_tile.png" id="scanlines"]
+
+[sub_resource type="ShaderMaterial" id="crt_material"]
+shader = ExtResource("crt")
+shader_parameter/screen_mask = ExtResource("mask")
+shader_parameter/grain_tex = ExtResource("grain")
+shader_parameter/scanlines_tex = ExtResource("scanlines")
+
+[node name="StudioIntro" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("script")
+
+[node name="Black" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 1)
+mouse_filter = 2
+
+[node name="Logo" type="TextureRect" parent="."]
+modulate = Color(0.79, 0.92, 0.82, 0)
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+mouse_filter = 2
+texture = ExtResource("studio")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="VHS" type="ColorRect" parent="."]
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+material = SubResource("crt_material")
+mouse_filter = 2
+
+[node name="Bezel" type="TextureRect" parent="."]
+offset_right = 1008.0
+offset_bottom = 630.0
+mouse_filter = 2
+texture = ExtResource("bezel")
+expand_mode = 1
+
+[node name="Glass" type="TextureRect" parent="."]
+offset_left = 106.0
+offset_top = 25.0
+offset_right = 906.0
+offset_bottom = 625.0
+mouse_filter = 2
+texture = ExtResource("glass")
+expand_mode = 1

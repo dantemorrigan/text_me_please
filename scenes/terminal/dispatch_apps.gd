@@ -4,15 +4,25 @@ extends RefCounted
 signal request_modal(kind: String, context: Dictionary)
 signal open_application(app: String)
 signal rendered(page: Control)
+signal channel_opened(app: String, target: String)
 
 var session: DispatchSession
+var night: NightOne
+var notifications: DispatchNotifications
+var replies: DispatchReplies
+var personal_inbox: PersonalInbox
+const EMOTES := {
+	":smile:": [preload("res://assets/terminal/emotes/smile.png"), "Улыбка"],
+	":sad:": [preload("res://assets/terminal/emotes/sad.png"), "Грусть"],
+	":cry:": [preload("res://assets/terminal/emotes/cry.png"), "Плач"],
+}
 var selected_case := ""
+var transcript_case := ""
+var showing_personal := false
 var selected_crew := "Electric 01"
-var directory_query := ""
 var selected_address := ""
 var log_filter := "All"
 var selected_log: Dictionary = {}
-var drafts := {}
 var message_positions := {}
 var _page: Control
 var _rendered_app := ""
@@ -52,82 +62,246 @@ func render(app: String, page: Control) -> void:
 
 
 func _dispatch() -> void:
-	var row := TerminalUI.row(_page)
-	var queue := _section(row, tr("Case Queue"), 190)
-	var conversation := _section(row, tr("Conversation"), 0)
-	var card := _section(row, tr("Applicant Record"), 208)
+	var layout := TerminalUI.column(_page, 6)
+	if personal_inbox != null:
+		var tabs := TerminalUI.row(layout, 4)
+		var work := TerminalUI.button(tabs, "Заявки", _switch_dispatch_tab.bind(false), "TabButton", "log", 28)
+		work.set_meta("guide_target", "dispatch/work")
+		var personal := TerminalUI.button(tabs, "Личное", _switch_dispatch_tab.bind(true), "TabButton", "chat", 28)
+		TerminalUI.select(personal if showing_personal else work, "tab")
+		if notifications != null:
+			notifications.add_badge(work, "Dispatch", "", false)
+			notifications.add_badge(personal, "Dispatch", PersonalInbox.TARGET)
+		if showing_personal:
+			_personal(layout)
+			return
+	_dispatch_cases(layout)
+
+
+func _dispatch_cases(parent: Node) -> void:
+	var row := TerminalUI.row(parent)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var queue := _section(row, tr("Case Queue"), 190, "dispatch/queue")
+	var heading := "Расшифровка" if not transcript_case.is_empty() and transcript_case == selected_case else tr("Conversation")
+	var conversation := _section(row, heading, 0, "dispatch/chat")
+	var card := _section(row, tr("Applicant Record"), 208, "dispatch/card")
 	var queue_list := TerminalUI.scrolling(queue)
 	if session.cases.is_empty():
 		TerminalUI.muted(queue_list, tr("No requests"))
 	for record in session.cases:
 		var case_id: String = record.id
 		var name := _caller(record)
-		var caption := "%s, %s, %s, %s" % [name, record.issue, tr(record.status), record.time]
+		var subject: String = record.issue if not str(record.issue).is_empty() else record.address
+		if subject.is_empty():
+			subject = "Адрес не указан"
+		var caption := "%s, %s, %s, %s" % [name, subject, tr(record.status), record.time]
 		var item := TerminalUI.button(queue_list, "", _select_case.bind(case_id), "QueueButton", "", 76)
 		var lines := TerminalUI.column(TerminalUI.button_content(item, caption), 2)
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var caller := TerminalUI.label(lines, name, 15, true)
+		var heading_row := TerminalUI.row(lines, 4)
+		heading_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var caller := TerminalUI.label(heading_row, name, 15, true)
+		caller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var issue := TerminalUI.label(lines, record.issue, 14)
+		if session.incoming.get(record.source_id, {}).get("channel") == "call":
+			var phone_tag := TerminalUI.label(heading_row, "Звонок", 12, true)
+			phone_tag.add_theme_color_override("font_color", TerminalUI.BLUE)
+		var issue := TerminalUI.label(lines, subject, 14)
 		issue.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var metadata := TerminalUI.row(lines)
 		metadata.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var status := TerminalUI.status_label(metadata, tr(record.status), record.status, 13)
+		var marker := TerminalUI.case_marker(record)
+		var status := TerminalUI.label(metadata, marker[0], 13, true)
+		status.add_theme_color_override("font_color", marker[1])
 		status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		TerminalUI.timestamp(metadata, record.time)
+		var deadline := int(record.get("deadline", 0))
+		var stamp := record.time as String
+		if deadline > 0 and record.status != "Closed":
+			stamp = "до " + DispatchSession.format_time(deadline)
+		TerminalUI.timestamp(metadata, stamp)
 		item.set_meta("focus_key", "case/" + case_id)
+		item.set_meta("guide_target", "case/" + case_id)
+		if notifications != null:
+			notifications.add_badge(item, "Dispatch", "case/" + case_id)
 		_selected(item, "queue_row", case_id == selected_case)
-	var actions := TerminalUI.row(queue, 4)
-	var new_case := TerminalUI.button(actions, tr("New Case"), _modal.bind("new_case", {}), "", "new")
-	TerminalUI.emphasis(new_case)
-	new_case.disabled = session.is_ended()
-	new_case.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var record := session.case_by_id(selected_case)
-	var edit := TerminalUI.button(actions, tr("Edit"), _modal.bind("edit_case", {"id": selected_case}))
-	edit.disabled = session.is_ended() or record.is_empty() or record.status == "Closed"
 	if record.is_empty():
 		TerminalUI.muted(conversation, tr("Select a request to open the conversation."))
 		TerminalUI.muted(card, tr("No active record"))
 		return
 	var editable: bool = not session.is_ended() and record.status != "Closed"
+	var source: Dictionary = session.incoming.get(record.source_id, {})
+	var from_call: bool = source.get("channel") == "call"
+	var showing_transcript: bool = from_call and transcript_case == record.id
+	if from_call:
+		var tabs := TerminalUI.row(conversation, 5)
+		var transcript := TerminalUI.button(tabs, "Расшифровка звонка", _switch_case_channel.bind(record.id, true), "TabButton", "phone")
+		var chat := TerminalUI.button(tabs, "Чат", _switch_case_channel.bind(record.id, false), "TabButton", "chat")
+		TerminalUI.select(transcript if showing_transcript else chat, "tab")
+	if showing_transcript:
+		var context := TerminalUI.row(TerminalUI.panel(conversation, "status_bar", 5, 6), 6)
+		var context_name := TerminalUI.label(context, _caller(record), 14, true)
+		context_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		context_name.add_theme_color_override("font_color", TerminalUI.BLUE)
+		var source_status := TerminalUI.label(context,
+			"На линии" if session.call.get("source_id") == record.source_id else "Запись звонка", 12)
+		source_status.add_theme_color_override("font_color", TerminalUI.SOFT)
+		_messages(conversation, "transcript/" + record.id, record.call_transcript,
+			"Расшифровка появится после ответа на звонок.", record)
+		if session.call.get("source_id") == record.source_id:
+			TerminalUI.button(conversation, "Вернуться к звонку", _modal.bind("call", {}), "", "phone")
+	else:
+		_case_chat(conversation, record, editable)
+	_case_card(card, record, source, editable)
+
+
+func _personal(parent: Node) -> void:
+	var row := TerminalUI.row(parent, 7)
+	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var sidebar := _personal_panel(row, Color("#242535"))
+	sidebar.custom_minimum_size.x = 188
+	var contacts := TerminalUI.column(sidebar, 12)
+	var heading := TerminalUI.label(contacts, "Контакты", 13, true)
+	heading.add_theme_color_override("font_color", Color("#b9acd4"))
+	var thread := _personal_panel(row, Color("#171925"))
+	thread.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var chat := TerminalUI.column(thread, 8)
+	if personal_inbox.messages.is_empty():
+		TerminalUI.muted(chat, "Нет личных сообщений.")
+		return
+	var contact := _personal_panel(contacts, Color("#393247"))
+	TerminalUI.label(contact, personal_inbox.contact_name(), 15, true)
+	TerminalUI.label(chat, personal_inbox.contact_name(), 20, true)
+	var log := TerminalUI.scrolling(chat)
+	for entry in personal_inbox.messages:
+		var bubble := _personal_panel(log, Color("#3b324d") if entry.outgoing else Color("#282d42"))
+		bubble.size_flags_horizontal = Control.SIZE_SHRINK_END if entry.outgoing else Control.SIZE_SHRINK_BEGIN
+		var body := TerminalUI.column(bubble, 3)
+		if entry.get("attachment", false):
+			if personal_inbox.photo_opened and ResourceLoader.exists(PersonalInbox.CRASH_PHOTO):
+				var photo := TextureRect.new()
+				photo.texture = load(PersonalInbox.CRASH_PHOTO) as Texture2D
+				photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				photo.custom_minimum_size = Vector2(410, 270)
+				body.add_child(photo)
+			else:
+				TerminalUI.emphasis(TerminalUI.button(body, "Открыть фотографию", personal_inbox.open_photo), TerminalUI.BLUE)
+		else:
+			_message_body(body, entry.text)
+		TerminalUI.timestamp(body, entry.time)
+	var scroll := log.get_parent() as ScrollContainer
+	scroll.set_deferred("scroll_vertical", 99999)
+	if personal_inbox.typing:
+		TerminalUI.muted(chat, "Джонни печатает…", 13)
+	if personal_inbox.waiting_for_reply:
+		var choices := TerminalUI.row(chat)
+		for angry in [true, false]:
+			var answer := TerminalUI.button(choices, "Да" if angry else "Нет", personal_inbox.answer.bind(angry), "TabButton")
+			answer.custom_minimum_size.x = 88
+
+
+func _personal_panel(parent: Node, color: Color) -> PanelContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = color
+	style.border_color = Color("#5a506c")
+	style.set_border_width_all(1)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		style.set_content_margin(side, 10)
+	panel.add_theme_stylebox_override("panel", style)
+	parent.add_child(panel)
+	return panel
+
+
+func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool) -> void:
+	if record.get("carried", false):
+		var banner := TerminalUI.panel(conversation, "status_bar", 5, 6)
+		var label := TerminalUI.label(banner, DispatchSession.HANDOFF_LABEL, 13, true)
+		label.add_theme_color_override("font_color", TerminalUI.BLUE)
 	_messages(conversation, "case/" + record.id, record.messages, tr("No messages"))
-	_compose(conversation, "case/" + record.id, tr("Write a reply"), tr("Send"),
-		_send_case.bind(record.id), editable)
+	if night != null and night.can_call_boss(record.id):
+		TerminalUI.emphasis(TerminalUI.button(conversation, "Перезвонить начальнику", night.call_boss, "", "phone"))
+	if night != null and editable:
+		var options := night.questions(record.id)
+		if not options.is_empty():
+			var prompts := TerminalUI.column(conversation, 3)
+			TerminalUI.muted(prompts, "Уточнения для выезда", 12)
+			for key in options:
+				var prompt := TerminalUI.button(prompts, options[key][0], night.ask_cat.bind(record.id, key), "", "", 30)
+				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				prompt.set_meta("guide_target", "question/" + key)
+		var resident_prompts := night.resident_prompts(record.id)
+		if not resident_prompts.is_empty():
+			var prompts := TerminalUI.column(conversation, 3)
+			TerminalUI.muted(prompts, "Быстрые вопросы", 12)
+			for text in resident_prompts:
+				var prompt := TerminalUI.button(prompts, text, night.ask_resident.bind(record.id, text), "", "", 29)
+				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+
+
+func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, editable: bool) -> void:
 	var fields := TerminalUI.scrolling(card)
 	_field(fields, tr("Caller name"), _caller(record))
 	_field(fields, tr("Contact number"), record.phone)
 	_field(fields, tr("Reported address"), record.address)
-	var address_status := "Verified" if record.verified else "Unverified"
-	TerminalUI.status_label(fields, tr("Confirmed by dispatcher") if record.verified else tr("Address unconfirmed"), address_status, 13)
 	_field(fields, tr("Unit / entrance"), record.unit)
-	_field(fields, tr("Reported issue"), record.issue)
+	var priority := TerminalUI.case_priority(record)
+	if not priority.is_empty():
+		var deadline := int(record.get("deadline", 0))
+		var timing := "Можно передать утром" if record.priority == "routine" else "До конца смены"
+		if deadline > 0:
+			timing = "Отреагировать до " + DispatchSession.format_time(deadline)
+		_field(fields, priority, timing, "Urgent" if record.priority == "urgent" else "Open")
+	_field(fields, "Заметка диспетчера", record.issue)
+	var note := TerminalUI.button(card, "Заметка", _modal.bind("note", {"id": record.id}), "", "log", 30)
+	note.disabled = session.is_ended()
+	note.set_meta("guide_target", "write_note")
 	_field(fields, tr("Case ID / Received"), "%s · %s" % [record.id, record.time])
-	_field(fields, tr("Case status"), tr(record.status), record.status)
+	if not source.is_empty():
+		_field(fields, "Источник", "%s · %s" % ["Звонок" if source.channel == "call" else "Чат", source.time])
+	var marker := TerminalUI.case_marker(record) if record.status == "Closed" else [tr(record.status), TerminalUI.status_color(record.status)]
+	var status := TerminalUI.column(fields, 2)
+	TerminalUI.muted(status, tr("Case status"), 13)
+	TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
 	_field(fields, tr("Assigned crew"), tr(record.crew) if not record.crew.is_empty() else tr("Unassigned"))
-	var verify := TerminalUI.button(card, tr("Verify Address"), _modal.bind("verify", {"id": record.id}))
-	verify.disabled = not editable or record.address.is_empty() or record.verified
-	var assign := TerminalUI.button(card, tr("Send Crew"), _modal.bind("assign", {"id": record.id}))
-	TerminalUI.emphasis(assign)
-	assign.disabled = not editable or not record.verified or not record.crew.is_empty()
-	if editable and not record.verified:
-		var hint := TerminalUI.muted(card, tr("Confirm the address first."), 12)
+	var assigned: bool = not str(record.crew).is_empty()
+	var assign := TerminalUI.button(card, "Бригада назначена" if assigned else tr("Send Crew"),
+		_modal.bind("assign", {"id": record.id}))
+	assign.set_meta("guide_target", "assign")
+	assign.disabled = not session.can_assign_case(record)
+	if not assign.disabled:
+		TerminalUI.emphasis(assign)
+	if editable and assigned:
+		var crew_chat := TerminalUI.button(card, "Чат бригады", _open_crew_chat.bind(record.crew), "", "chat")
+		crew_chat.set_meta("guide_target", "crew_chat")
+	if editable and record.address_id.is_empty():
+		var hint := TerminalUI.muted(card, "Адрес не сообщён. Отправить бригаду пока нельзя.", 12)
 		hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 	var police := TerminalUI.button(card, tr("Contact Police"), _modal.bind("report", {"id": record.id}))
 	TerminalUI.emphasis(police, TerminalUI.BLUE)
-	police.disabled = not editable
-	var close := TerminalUI.button(card, tr("Close Case"), _modal.bind("close_case", {"id": record.id}))
-	close.disabled = not editable
+	police.disabled = session.dispatch_suspended or not editable
+	if night is NightTwo and editable and not str(record.address_id).is_empty():
+		var call := TerminalUI.button(card, "Позвонить дежурному", _call_about_case.bind(record.id), "", "phone", 30)
+		call.disabled = session.dispatch_suspended or not session.call.is_empty()
+	var closed_label := "Отклонить заявку" if night is NightTwo else tr("Close Case")
+	var close := TerminalUI.button(card, closed_label, _modal.bind("close_case", {"id": record.id}))
+	close.disabled = not editable or not str(record.crew).is_empty()
 
 
 func _crews() -> void:
 	var row := TerminalUI.row(_page)
-	var roster := _section(row, tr("On-duty crews"), 300)
+	var roster := _section(row, tr("On-duty crews"), 330)
 	var list := TerminalUI.scrolling(roster)
-	var detail := _section(row, tr("Crew record"))
+	var detail := _section(row, tr("Crew record"), 0, "crews/detail")
 	for crew in session.crews:
 		var entry := TerminalUI.button(list, "", _select_crew.bind(crew.id), "QueueButton", "", 43)
-		_crew_line(TerminalUI.button_content(entry, session.crew_caption(crew)), crew, 15, true)
+		_crew_line(TerminalUI.button_content(entry, session.crew_caption(crew)), crew, 14, true)
 		entry.set_meta("focus_key", "crew/" + str(crew.id))
+		if crew.id == "Plumbing 01":
+			entry.set_meta("guide_target", "crews/plumber")
+		if notifications != null:
+			notifications.add_badge(entry, "Crews", crew.id)
 		_selected(entry, "queue_row", crew.id == selected_crew)
 	var crew := session.crew_by_id(selected_crew)
 	if crew.is_empty():
@@ -140,87 +314,64 @@ func _crews() -> void:
 	else:
 		TerminalUI.muted(detail, tr("No active assignment"))
 	_messages(detail, "crew/" + crew.id, crew.messages, tr("No crew messages"))
-	_compose(detail, "crew/" + crew.id, tr("Message crew"), tr("Send"), _send_crew.bind(crew.id), not session.is_ended())
+	if night != null:
+		for entry in night.crew_updates(crew.id, crew.case_id):
+			var forward := TerminalUI.button(detail, entry[2], night.forward_crew_update.bind(crew.id, crew.case_id, entry[0]), "", "chat", 29)
+			forward.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			forward.set_meta("guide_target", "crew/forward")
 	var controls := TerminalUI.row(detail)
+	if not session.is_ended() and replies != null:
+		var prompt := "Когда будете на месте?" if crew.status == "En Route" else "Какой у вас статус?"
+		var question := TerminalUI.button(controls, prompt, replies.ask_crew_question.bind(crew.id, prompt))
+		question.disabled = replies.crew_question_locked(crew.id, prompt)
+		if question.disabled:
+			question.tooltip_text = "Бригада занята. Повтори вопрос чуть позже."
 	var assign := TerminalUI.button(controls, tr("Assign"), _modal.bind("assign", {"crew": crew.id}))
 	TerminalUI.emphasis(assign)
-	assign.disabled = session.is_ended() or crew.status != "Available"
-	var next_status: String = {"En Route": "On Site", "Returning": "Available"}.get(crew.status, "")
-	if not next_status.is_empty():
-		var next := TerminalUI.button(controls, tr("Set %s") % tr(next_status), session.set_crew_status.bind(crew.id, next_status))
-		next.disabled = session.is_ended()
-	var recall := TerminalUI.button(controls, tr("Recall"), session.set_crew_status.bind(crew.id, "Returning"))
-	TerminalUI.emphasis(recall, TerminalUI.AMBER)
-	recall.disabled = session.is_ended() or crew.status not in ["En Route", "On Site"]
+	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)
 
 
 func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool = false) -> void:
-	var line := TerminalUI.row(parent, 6)
+	var line := TerminalUI.row(parent, 4)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if use_icon:
 		var icon := TextureRect.new()
 		icon.texture = TerminalUI.icon("crew")
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
+		icon.custom_minimum_size.x = 16
 		icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		line.add_child(icon)
 	var name := TerminalUI.label(line, tr(crew.id), font_size, true)
 	if use_icon:
 		var name_width := TerminalUI.BOLD.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
-		name.custom_minimum_size.x = minf(ceilf(name_width), 138.0)
-		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		name.custom_minimum_size.x = ceilf(name_width)
 	TerminalUI.label(line, "—", font_size)
-	var status := TerminalUI.status_label(line, tr(crew.status), crew.status, font_size)
+	var status := TerminalUI.status_label(line, session.crew_status_label(crew.status), crew.status, font_size)
+	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.autowrap_mode = TextServer.AUTOWRAP_OFF
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 
 
 func _directory() -> void:
-	var layout := TerminalUI.column(_page)
-	var toolbar := TerminalUI.row(layout)
-	var query := TerminalUI.field(toolbar, tr("Search street or address"), 140)
-	query.text = directory_query
-	var results := TerminalUI.row(layout)
-	results.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	var matches := _section(results, tr("Search Results"), 280)
+	var results := TerminalUI.row(_page)
+	var matches := _section(results, "Адреса из заявок", 280, "directory/addresses")
 	var result_list := TerminalUI.scrolling(matches)
-	var history := _section(results, tr("Address History"))
+	var history := _section(results, tr("Address History"), 0, "directory/history")
 	var history_list := TerminalUI.scrolling(history)
-	query.text_changed.connect(_update_directory.bind(result_list, history_list))
-	query.text_submitted.connect(func(_text: String) -> void:
-		var first := result_list.get_child(0)
-		if first is Button:
-			first.grab_focus()
-	)
-	TerminalUI.button(toolbar, tr("Clear"), func() -> void:
-		query.clear()
-		_update_directory("", result_list, history_list)
-		query.grab_focus()
-	)
-	_update_directory(directory_query, result_list, history_list)
-
-
-func _update_directory(query: String, matches: VBoxContainer, history: VBoxContainer) -> void:
-	directory_query = query
-	TerminalUI.clear(matches)
-	var addresses: Array[String] = session.address_book.duplicate()
-	for record in session.cases:
-		if not str(record.address).is_empty() and record.address not in addresses:
-			addresses.append(record.address)
-	addresses.sort_custom(func(a: String, b: String) -> bool: return a.naturalnocasecmp_to(b) < 0)
-	var shown: Array[String] = []
-	for address in addresses:
-		if address.containsn(query.strip_edges()):
-			shown.append(address)
-			var button := TerminalUI.button(matches, address, _select_address.bind(address, matches, history), "QueueButton", "address")
-			button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-			button.tooltip_text = address
-			_selected(button, "queue_row", address == selected_address)
+	var shown := session.directory.search("")
+	for id in shown:
+		var address := session.directory.address(id)
+		var button := TerminalUI.button(result_list, address, _select_address.bind(id), "QueueButton", "address")
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		button.tooltip_text = address
+		button.set_meta("focus_key", "address/" + id)
+		_selected(button, "queue_row", id == selected_address)
 	if shown.is_empty():
-		TerminalUI.muted(matches, tr("Directory is empty.") if addresses.is_empty() else tr("No matching addresses."))
+		TerminalUI.muted(result_list, "Адреса появятся по мере поступления обращений.")
 	if selected_address not in shown:
 		selected_address = ""
-	_address_history(history)
+	_address_history(history_list)
 
 
 func _address_history(history: VBoxContainer) -> void:
@@ -228,10 +379,10 @@ func _address_history(history: VBoxContainer) -> void:
 	if selected_address.is_empty():
 		TerminalUI.muted(history, tr("Select an address to view its cases."))
 		return
-	TerminalUI.wrapped(history, selected_address, 18, true)
+	TerminalUI.wrapped(history, session.directory.address(selected_address), 18, true)
 	var count := 0
 	for record in session.cases:
-		if str(record.address).nocasecmp_to(selected_address) != 0:
+		if record.address_id != selected_address:
 			continue
 		var text := "%s · %s\n%s" % [record.id, tr(record.status), record.issue]
 		var button := TerminalUI.button(history, text, _open_case.bind(record.id), "QueueButton", "", 51)
@@ -283,18 +434,21 @@ func _log() -> void:
 
 func _police() -> void:
 	var row := TerminalUI.row(_page)
-	var messages := _section(row, tr("Police Desk"))
-	var line := _section(row, tr("Police Line"), 228)
+	var messages := _section(row, tr("Police Desk"), 0, "police/chat")
+	var line := _section(row, tr("Police Line"), 228, "police/line")
 	_messages(messages, "police", session.police_messages, tr("No messages"))
-	_compose(messages, "police", tr("Message the desk"), tr("Send"), _send_police, not session.is_ended())
+	if replies != null:
+		for text in replies.police_prompts():
+			var prompt := TerminalUI.button(messages, text, replies.ask_police.bind(text))
+			prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var available := session.call.is_empty()
 	TerminalUI.status_label(line, tr("Line ready") if available else tr("Call in progress"),
 		"Available" if available else "Ringing")
 	var call := TerminalUI.button(line, tr("Call Desk"), _call_police, "", "phone")
-	call.disabled = session.is_ended() or not session.call.is_empty()
+	call.disabled = session.dispatch_suspended or session.is_ended() or not session.call.is_empty()
 	var report := TerminalUI.button(line, tr("Send Report"), _modal.bind("report", {}))
 	TerminalUI.emphasis(report, TerminalUI.BLUE)
-	report.disabled = session.is_ended()
+	report.disabled = session.dispatch_suspended or session.is_ended()
 	if not session.police_reports.is_empty():
 		var latest := session.police_reports[0]
 		_field(line, tr("Latest report"), str(latest.id))
@@ -303,6 +457,62 @@ func _police() -> void:
 
 
 func _end_of_shift() -> void:
+	if night != null and night.summary_ready:
+		var layout := TerminalUI.column(TerminalUI.panel(_page, "panel", 8, 12), 8)
+		var summary := TerminalUI.row(TerminalUI.panel(layout, "text_well", 8, 12), 16)
+		var heading := TerminalUI.column(summary, 5)
+		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		TerminalUI.label(heading, "Ночь %d завершена" % night.shop.shift, 28, true)
+		TerminalUI.muted(heading, session.date + "   12:00 AM – 06:00 AM", 13)
+		var pay := TerminalUI.column(summary, 3)
+		TerminalUI.label(pay, "Выплата за смену", 14, true)
+		var wage := TerminalUI.status_label(pay, night.shop.money(night.summary_wage),
+			"Verified" if night.summary_wage > 0 else "Closed", 24)
+		wage.autowrap_mode = TextServer.AUTOWRAP_OFF
+		TerminalUI.label(layout, "Выполнено заявок · %d из %d" % [night.score, night.incidents().size()], 17, true)
+		var report := TerminalUI.column(layout, 4)
+		for event: Dictionary in night.incidents():
+			var completed: bool = night.outcomes.get(event.id, false)
+			var case_id: String = session.incoming.get(event.id, {}).get("case_id", "")
+			var record := session.case_by_id(case_id)
+			var result := "Не решена до 6:00 AM"
+			var color := "Unverified"
+			if record.get("resolution") == "wrong_crew":
+				result = "Неверная бригада"
+				color = "Declined"
+			elif record.get("resolution") == "handoff":
+				result = "В следующую смену"
+				color = "Connected"
+			elif record.get("resolution") == "expired":
+				result = "Просрочена"
+				color = "Declined"
+			if completed:
+				result = "Ложный вызов отклонён" if event.id == NightTwo.FALSE_CALL else "Выполнено"
+				color = "Verified"
+			elif night.outcomes.has(event.id) and record.get("resolution") != "wrong_crew" \
+					and (record.get("resolution") != "expired" or event.id == NightTwo.PIZZA):
+				result = "Заявительница погибла" if event.id == NightTwo.PIZZA else "Неудачный выезд"
+				color = "Declined"
+			elif record.get("status") == "Closed" and not record.has("resolution"):
+				result = "Закрыто без результата"
+				color = "Closed"
+			var line := TerminalUI.row(TerminalUI.panel(report, "status_bar", 5, 5), 12)
+			var issue := TerminalUI.label(line, event.issue, 15, true)
+			issue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			var status := TerminalUI.status_label(line, result, color, 14)
+			status.autowrap_mode = TextServer.AUTOWRAP_OFF
+			status.custom_minimum_size.x = 245
+			var open := TerminalUI.button(line, "Открыть", _open_case.bind(case_id), "", "", 27)
+			open.custom_minimum_size.x = 92
+			open.disabled = case_id.is_empty()
+		var actions := TerminalUI.row(layout, 8)
+		TerminalUI.button(actions, "Журнал смены", _open_app.bind("Shift Log"), "", "log")
+		if night.shop.shift == 1:
+			TerminalUI.emphasis(TerminalUI.button(actions, "Начать ночь 2", _modal.bind("next_night", {})))
+		elif personal_inbox != null and not personal_inbox.messages.is_empty():
+			TerminalUI.emphasis(TerminalUI.button(actions, "Личные сообщения", _open_personal), TerminalUI.BLUE)
+		TerminalUI.emphasis(TerminalUI.button(actions, "В главное меню", _modal.bind("night_return", {})))
+		return
 	var layout := _section(_page, tr("Shift Handoff"))
 	TerminalUI.label(layout, tr("06:00 AM"), 22, true)
 	var body := TerminalUI.scrolling(layout)
@@ -318,7 +528,7 @@ func _end_of_shift() -> void:
 	TerminalUI.button(actions, tr("Shut Down"), _modal.bind("shutdown", {}), "", "power")
 
 
-func _section(parent: Node, name: String, width: int = 0) -> VBoxContainer:
+func _section(parent: Node, name: String, width: int = 0, guide_target: String = "") -> VBoxContainer:
 	var panel := TerminalUI.panel(parent, "panel", 8, 7)
 	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	if width > 0:
@@ -327,11 +537,14 @@ func _section(parent: Node, name: String, width: int = 0) -> VBoxContainer:
 		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var body := TerminalUI.column(panel, 6)
 	var heading := TerminalUI.panel(body, "section_header", 6, 3)
+	if not guide_target.is_empty():
+		heading.set_meta("guide_target", guide_target)
 	TerminalUI.label(heading, name, 15, true)
 	return body
 
 
-func _messages(parent: Node, channel: String, entries: Array, empty_text: String) -> void:
+func _messages(parent: Node, channel: String, entries: Array, empty_text: String,
+		transcript: Dictionary = {}) -> void:
 	var well := TerminalUI.panel(parent, "text_well", 6, 6)
 	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var layout := TerminalUI.column(well)
@@ -339,6 +552,9 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 	if entries.is_empty():
 		TerminalUI.muted(list, empty_text)
 	for message: Dictionary in entries:
+		if not transcript.is_empty():
+			TerminalUI.phone_entry(list, message, transcript.name, transcript.address)
+			continue
 		var asset: String = {
 			"Resident": "message_resident", "Dispatcher": "message_dispatcher",
 			"Crew": "message_crew",
@@ -353,13 +569,36 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		}.get(message.role, TerminalUI.INK)
 		role.add_theme_color_override("font_color", role_color)
 		TerminalUI.timestamp(metadata, message.time)
-		var line := TerminalUI.wrapped(block, message.text, 15)
-		line.add_theme_font_override("font", TerminalUI.MONO)
+		_message_body(block, message.text, true)
 	var scroll := list.get_parent() as ScrollContainer
 	var previous: Dictionary = message_positions.get(channel, {"offset": 0, "at_end": true, "seen": 0})
 	var jump := TerminalUI.button(layout, tr("New messages below"), Callable(), "TabButton", "down")
 	jump.visible = not previous.at_end and previous.seen < entries.size()
 	_restore_message_scroll(scroll, jump, channel, previous, entries.size())
+	if replies != null and transcript.is_empty():
+		var typing := DispatchTypingIndicator.new()
+		typing.thread = channel
+		layout.add_child(typing)
+		replies.typing_changed.connect(typing.update_thread)
+		typing.update_thread(channel, replies.typing_speaker(channel))
+
+
+func _message_body(parent: Node, text: String, mono: bool = false) -> void:
+	if EMOTES.has(text):
+		var emote := TextureRect.new()
+		emote.texture = EMOTES[text][0]
+		emote.tooltip_text = EMOTES[text][1]
+		emote.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+		emote.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		emote.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+		emote.custom_minimum_size = Vector2(24, 24)
+		emote.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		parent.add_child(emote)
+	elif mono:
+		var line := TerminalUI.wrapped(parent, text, 15)
+		line.add_theme_font_override("font", TerminalUI.MONO)
+	else:
+		TerminalUI.label(parent, text, 16)
 
 
 func _restore_message_scroll(scroll: ScrollContainer, jump: Button, channel: String,
@@ -381,32 +620,6 @@ func _restore_message_scroll(scroll: ScrollContainer, jump: Button, channel: Str
 	jump.pressed.connect(func() -> void: bar.value = bar.max_value)
 
 
-func _compose(parent: Node, key: String, hint: String, caption: String, submit: Callable, editable: bool) -> void:
-	var toolbar := TerminalUI.row(parent)
-	var input := TerminalUI.field(toolbar, hint)
-	input.text = drafts.get(key, "")
-	input.set_meta("focus_key", "compose/" + key)
-	input.editable = editable
-	var send := TerminalUI.button(toolbar, caption, Callable())
-	TerminalUI.emphasis(send)
-	send.disabled = not editable or input.text.strip_edges().is_empty()
-	input.text_changed.connect(func(value: String) -> void:
-		drafts[key] = value
-		send.disabled = not editable or value.strip_edges().is_empty()
-	)
-	send.pressed.connect(_submit.bind(input, key, submit))
-	input.text_submitted.connect(func(_text: String) -> void: _submit(input, key, submit))
-
-
-func _submit(input: LineEdit, key: String, handler: Callable) -> void:
-	var text := input.text.strip_edges()
-	if not input.editable or text.is_empty():
-		return
-	drafts.erase(key)
-	if not handler.call(text):
-		drafts[key] = text
-
-
 func _field(parent: Node, title: String, value: String, status: String = "") -> void:
 	var group := TerminalUI.column(parent, 1)
 	TerminalUI.wrapped(group, title, 13, true)
@@ -426,18 +639,50 @@ func _selected(button: Button, skin: String, active: bool) -> void:
 
 
 func _select_case(id: String) -> void:
+	show_case(id)
+	if transcript_case.is_empty():
+		channel_opened.emit("Dispatch", "case/" + id)
+	render("Dispatch", _page)
+
+
+func show_case(id: String, transcript: bool = true) -> void:
+	showing_personal = false
 	selected_case = id
+	var record := session.case_by_id(id)
+	transcript_case = id if transcript and session.incoming.get(record.get("source_id", ""), {}).get("channel") == "call" else ""
+
+
+func show_personal() -> void:
+	showing_personal = true
+	channel_opened.emit("Dispatch", PersonalInbox.TARGET)
+
+
+func _switch_dispatch_tab(personal: bool) -> void:
+	if personal:
+		show_personal()
+	else:
+		showing_personal = false
+		if not selected_case.is_empty() and transcript_case != selected_case:
+			channel_opened.emit("Dispatch", "case/" + selected_case)
+	render("Dispatch", _page)
+
+
+func _switch_case_channel(id: String, transcript: bool) -> void:
+	show_case(id, transcript)
+	if not transcript:
+		channel_opened.emit("Dispatch", "case/" + id)
 	render("Dispatch", _page)
 
 
 func _select_crew(id: String) -> void:
 	selected_crew = id
+	channel_opened.emit("Crews", id)
 	render("Crews", _page)
 
 
-func _select_address(address: String, matches: VBoxContainer, history: VBoxContainer) -> void:
+func _select_address(address: String) -> void:
 	selected_address = address
-	_update_directory(directory_query, matches, history)
+	render("Directory", _page)
 
 
 func _select_filter(filter: String) -> void:
@@ -452,8 +697,13 @@ func _select_log(entry: Dictionary) -> void:
 
 
 func _open_case(id: String) -> void:
-	selected_case = id
+	show_case(id)
 	_open_app("Dispatch")
+
+
+func _open_crew_chat(id: String) -> void:
+	selected_crew = id
+	_open_app("Crews")
 
 
 func _open_app(app: String) -> void:
@@ -464,18 +714,15 @@ func _modal(kind: String, context: Dictionary) -> void:
 	request_modal.emit(kind, context)
 
 
-func _send_case(text: String, id: String) -> bool:
-	return session.add_case_message(id, "Dispatcher", text)
-
-
-func _send_crew(text: String, id: String) -> bool:
-	return session.add_crew_message(id, "Dispatcher", text)
-
-
-func _send_police(text: String) -> bool:
-	session.add_police_message("Dispatcher", text)
-	return true
+func _call_about_case(id: String) -> void:
+	session.start_call("Outgoing", "Police Desk", true, "police-desk", {"context_case": id})
 
 
 func _call_police() -> void:
-	session.start_call("Outgoing", "Police Desk", true)
+	session.start_call("Outgoing", "Police Desk", true, "police-desk")
+
+
+
+func _open_personal() -> void:
+	show_personal()
+	open_application.emit("Dispatch")

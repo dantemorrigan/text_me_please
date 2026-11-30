@@ -4,37 +4,112 @@ extends RefCounted
 signal changed
 signal clock_changed
 signal shift_ended
-signal message_received
+signal notice(app: String, target: String, title: String, detail: String)
 signal call_changed
+signal call_declined(call_data: Dictionary)
+signal player_message(channel: String, target: String, text: String)
+signal crew_detail_forwarded(crew_id: String, case_id: String)
+signal phone_line_received
+signal police_reply_requested(report_id: String, status: String, text: String)
+signal dispatch_resolved(action: Dictionary)
 
 const DATE := "01/17/1999"
+const HANDOFF_LABEL := "Из прошлой смены"
+const LEGACY_HANDOFF_PREFIX := HANDOFF_LABEL + ": "
 const SHIFT_END := 360
+const TRAVEL_MINUTES := {"crew": 24, "police": 24}
+const CREW_WORK_MINUTES := 12
+const CREW_RETURN_MINUTES := 18
 
 var minute := 0
+var date := DATE
+var dispatch_suspended := false
 var cases: Array[Dictionary] = []
 var journal: Array[Dictionary] = []
 var police_messages: Array[Dictionary] = []
 var police_reports: Array[Dictionary] = []
-var address_book: Array[String] = []
+var directory := DispatchDirectory.new()
+var incoming: Dictionary[String, Dictionary] = {}
+var dispatch_actions: Array[Dictionary] = []
 var call: Dictionary = {}
+var _next_call := 1
+var _call_serial := 0
+var _crew_return_due: Dictionary[String, int] = {}
 var crews: Array[Dictionary] = [
 	{"id": "Electric 01", "role": "Electrician", "status": "Available", "case_id": "", "messages": []},
 	{"id": "Plumbing 01", "role": "Plumber", "status": "Available", "case_id": "", "messages": []},
 ]
 
 
+func snapshot() -> Dictionary:
+	return {
+		"minute": minute, "date": date, "dispatch_suspended": dispatch_suspended, "cases": cases, "journal": journal, "incoming": incoming,
+		"addresses": directory.entries, "crews": crews, "crew_return_due": _crew_return_due,
+		"dispatch_actions": dispatch_actions, "call": call, "call_serial": _call_serial,
+		"next_call": _next_call, "police_messages": police_messages, "police_reports": police_reports,
+	}
+
+
+func restore(data: Dictionary) -> void:
+	minute = clampi(int(data.minute), 0, SHIFT_END)
+	date = data.get("date", DATE)
+	dispatch_suspended = data.get("dispatch_suspended", false)
+	cases.assign(data.cases)
+	journal.assign(data.journal)
+	incoming.assign(data.incoming)
+	directory.entries.assign(data.addresses)
+	crews.assign(data.crews)
+	_crew_return_due.assign(data.crew_return_due)
+	dispatch_actions.assign(data.dispatch_actions)
+	call = data.call
+	_call_serial = data.call_serial
+	_next_call = data.next_call
+	police_messages.assign(data.police_messages)
+	police_reports.assign(data.police_reports)
+	var carried_ids := {}
+	for record in cases:
+		if not record.get("carried", false):
+			continue
+		carried_ids[record.id] = true
+		var source: Dictionary = incoming.get(record.source_id, {})
+		for history in [record.messages, source.get("messages", [])]:
+			for entry: Dictionary in history:
+				if entry.role == "Resident":
+					entry.text = entry.text.trim_prefix(LEGACY_HANDOFF_PREFIX)
+	for entry in journal:
+		if carried_ids.has(entry.case_id) and entry.title == "Входящее сообщение":
+			entry.detail = entry.detail.trim_prefix(LEGACY_HANDOFF_PREFIX)
+
+
 func time_label() -> String:
-	return "%d:%02d AM" % [12 if minute < 60 else floori(minute / 60.0), minute % 60]
+	return format_time(minute)
+
+
+static func format_time(at: int) -> String:
+	return "%d:%02d AM" % [12 if at < 60 else floori(at / 60.0), at % 60]
 
 
 func advance_minutes(amount: int) -> void:
-	var previous := minute
-	minute = clampi(minute + maxi(0, amount), 0, SHIFT_END)
-	if minute != previous:
+	var target := mini(minute + maxi(0, amount), SHIFT_END)
+	while minute < target:
+		minute += 1
+		_resolve_travel()
 		clock_changed.emit()
-	if previous < SHIFT_END and minute == SHIFT_END:
-		shift_ended.emit()
-		changed.emit()
+		if minute == SHIFT_END:
+			_emit_shift_end()
+
+
+func finish_shift() -> void:
+	if is_ended():
+		return
+	minute = SHIFT_END
+	clock_changed.emit()
+	_emit_shift_end()
+
+
+func _emit_shift_end() -> void:
+	shift_ended.emit()
+	changed.emit()
 
 
 func is_ended() -> bool:
@@ -48,63 +123,68 @@ func case_by_id(case_id: String) -> Dictionary:
 	return {}
 
 
-func create_case(fields: Dictionary) -> String:
-	if is_ended() or str(fields.get("issue", "")).strip_edges().is_empty():
-		return ""
+func _create_incoming_case(source_id: String) -> void:
+	var source := incoming[source_id]
 	var id := "FD-%03d" % (cases.size() + 1)
 	cases.push_front({
-		"id": id, "name": str(fields.get("name", "")).strip_edges(),
-		"phone": str(fields.get("phone", "")).strip_edges(),
-		"address": str(fields.get("address", "")).strip_edges(),
-		"unit": str(fields.get("unit", "")).strip_edges(),
-		"issue": str(fields.issue).strip_edges(),
-		"time": time_label(), "verified": false, "status": "Open", "crew": "",
-		"messages": [],
+		"id": id, "name": source.name, "phone": source.phone, "unit": source.unit,
+		"address_id": source.reported_address_id, "address": directory.address(source.reported_address_id),
+		"source_id": source_id, "issue": "", "time": source.time,
+		"status": "Open", "crew": "", "messages": [], "call_transcript": [],
+		"priority": source.priority, "carried": source.carried, "deadline": source.deadline,
 	})
+	source.case_id = id
 	_record("Dispatches", id, tr("Case opened"))
-	changed.emit()
-	return id
 
 
-func edit_case(id: String, fields: Dictionary) -> bool:
+func set_case_note(id: String, text: String) -> bool:
 	var record := case_by_id(id)
-	var issue := str(fields.get("issue", "")).strip_edges()
-	if not _editable(record) or issue.is_empty():
+	if is_ended() or record.is_empty():
 		return false
-	var address := str(fields.get("address", "")).strip_edges()
-	if address != record.address:
-		if not record.crew.is_empty():
-			return false
-		record.verified = false
-		record.address = address
-	for key in ["name", "phone", "unit"]:
-		record[key] = str(fields.get(key, "")).strip_edges()
-	record.issue = issue
-	_record("Dispatches", id, tr("Case updated"))
+	record.issue = text.strip_edges()
 	changed.emit()
 	return true
 
 
-func verify_address(id: String) -> void:
-	var record := case_by_id(id)
-	if not _editable(record) or record.address.is_empty() or record.verified:
-		return
-	record.verified = true
-	_record("Dispatches", id, tr("Address verified"))
-	changed.emit()
-
-
 func close_case(id: String) -> void:
 	var record := case_by_id(id)
-	if not _editable(record):
+	if not _editable(record) or not str(record.crew).is_empty():
 		return
-	var crew := crew_by_id(record.crew)
-	if not crew.is_empty() and crew.case_id == id:
-		crew.case_id = ""
-		crew.status = "Returning"
-	record.status = "Closed"
-	_record("Dispatches", id, tr("Case closed"))
+	_mark_case_closed(record)
 	changed.emit()
+
+
+func settle_case(id: String, resolution: String) -> void:
+	var record := case_by_id(id)
+	if record.is_empty() or record.has("resolution"):
+		return
+	record.resolution = resolution
+	if record.status != "Closed":
+		if not str(record.crew).is_empty():
+			for action in dispatch_actions:
+				if action.case_id == id and action.service == "crew" and action.state in ["en_route", "on_site"]:
+					action.state = "cancelled"
+			return_crew(record.crew)
+		_mark_case_closed(record)
+		changed.emit()
+
+
+func _mark_case_closed(record: Dictionary) -> void:
+	record.status = "Closed"
+	_record("Dispatches", record.id, tr("Case closed"))
+	for report in police_reports:
+		if report.case_id != record.id or report.status not in ["Sent", "Unit Dispatched"]:
+			continue
+		report.status = "Cancelled"
+		for action in dispatch_actions:
+			if action.service == "police" and action.responder == report.id and action.state == "en_route":
+				action.state = "cancelled"
+		var text := "%s · Заявка %s закрыта. Запрос на выезд отменён." % [report.id, record.id]
+		_add_message(police_messages, "System", text)
+		_record("Dispatches", record.id, "Выезд полиции отменён", text)
+		notice.emit("Police Line", report.id, "Выезд полиции отменён", text)
+	if not str(record.source_id).is_empty() and call.get("source_id") == record.source_id:
+		end_call()
 
 
 func add_case_message(id: String, role: String, text: String) -> bool:
@@ -115,12 +195,19 @@ func add_case_message(id: String, role: String, text: String) -> bool:
 	_record("Messages", id, tr("%s message") % tr(role), text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
-		message_received.emit()
+		var sender: String = record.name if role == "Resident" and not str(record.name).is_empty() else tr(role)
+		notice.emit("Dispatch", "case/" + id, sender, text)
+	else:
+		player_message.emit("case", id, text.strip_edges())
 	return true
 
 
 func crew_caption(crew: Dictionary) -> String:
-	return tr("%s — %s") % [tr(crew.id), tr(crew.status)]
+	return tr("%s — %s") % [tr(crew.id), crew_status_label(crew.status)]
+
+
+func crew_status_label(status: String) -> String:
+	return tr("Available", "crew") if status == "Available" else tr(status)
 
 
 func crew_by_id(id: String) -> Dictionary:
@@ -130,43 +217,44 @@ func crew_by_id(id: String) -> Dictionary:
 	return {}
 
 
+func can_assign_case(record: Dictionary) -> bool:
+	return not dispatch_suspended and _editable(record) and record.crew.is_empty() \
+		and not directory.address(record.address_id).is_empty()
+
+
 func assign_crew(case_id: String, crew_id: String) -> bool:
 	var record := case_by_id(case_id)
 	var crew := crew_by_id(crew_id)
-	if not _editable(record) or not record.verified or not record.crew.is_empty():
+	if not can_assign_case(record):
 		return false
 	if crew.is_empty() or crew.status != "Available":
 		return false
 	crew.case_id = case_id
 	crew.status = "En Route"
 	record.crew = crew_id
+	_add_dispatch("crew", crew_id, record, record.address_id)
 	_record("Dispatches", case_id, tr("%s assigned") % tr(crew_id))
+	accept_resident_call(case_id)
 	changed.emit()
 	return true
 
 
-func set_crew_status(id: String, status: String) -> void:
+func return_crew(id: String, recovery_minutes: int = 0) -> void:
 	var crew := crew_by_id(id)
-	if crew.is_empty() or is_ended():
-		return
-	var allowed: Dictionary = {
-		"En Route": ["On Site", "Returning"], "On Site": ["Returning"],
-		"Returning": ["Available"], "Available": [],
-	}
-	if status not in allowed[crew.status]:
+	if crew.is_empty() or crew.status not in ["On Site", "En Route"]:
 		return
 	var case_id: String = crew.case_id
-	if status == "Returning":
-		var record := case_by_id(case_id)
-		if _editable(record):
-			record.crew = ""
-		crew.case_id = ""
-	crew.status = status
-	_record("Dispatches", case_id, tr("%s: %s") % [tr(id), tr(status)])
+	var record := case_by_id(case_id)
+	if not record.is_empty():
+		record.crew = ""
+	crew.case_id = ""
+	crew.status = "Returning"
+	_crew_return_due[id] = minute + CREW_RETURN_MINUTES + recovery_minutes
+	_record("Dispatches", case_id, "%s · %s" % [tr(id), tr("Returning")])
 	changed.emit()
 
 
-func add_crew_message(id: String, role: String, text: String) -> bool:
+func add_crew_message(id: String, role: String, text: String, detail_case_id: String = "") -> bool:
 	var crew := crew_by_id(id)
 	if is_ended() or crew.is_empty() or text.strip_edges().is_empty():
 		return false
@@ -174,38 +262,153 @@ func add_crew_message(id: String, role: String, text: String) -> bool:
 	_record("Messages", crew.case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
-		message_received.emit()
+		notice.emit("Crews", id, tr(id), text)
+	elif not detail_case_id.is_empty():
+		crew_detail_forwarded.emit(id, detail_case_id)
+	else:
+		player_message.emit("crew", id, text.strip_edges())
 	return true
 
 
-func send_police_report(address: String, reason: String, priority: String, case_id: String = "") -> bool:
-	if is_ended() or address.strip_edges().is_empty() or reason.strip_edges().is_empty():
+func active_crew_dispatch(crew_id: String, case_id: String) -> Dictionary:
+	for action in dispatch_actions:
+		if action.service == "crew" and action.responder == crew_id and action.case_id == case_id \
+				and action.state in ["en_route", "on_site"]:
+			return action
+	return {}
+
+
+func forward_crew_detail(crew_id: String, case_id: String, question: String, text: String) -> void:
+	if not _editable(case_by_id(case_id)):
+		return
+	var action := active_crew_dispatch(crew_id, case_id)
+	if action.is_empty() or action.details.has(question):
+		return
+	action.details[question] = true
+	add_crew_message(crew_id, "Dispatcher", "Уточнение по заявке %s. %s" % [case_id, text], case_id)
+
+
+func send_police_report(address_id: String, reason: String, priority: String, case_id: String = "") -> bool:
+	var record := case_by_id(case_id)
+	if not str(record.get("address_id", "")).is_empty():
+		address_id = record.address_id
+	var address := directory.address(address_id)
+	if dispatch_suspended or not _editable(record) or address.is_empty() or reason.strip_edges().is_empty() \
+			or priority not in ["Routine", "Urgent"]:
 		return false
-	var text := tr("%s | %s\n%s") % [tr(priority), address.strip_edges(), reason.strip_edges()]
+	if police_reports.any(func(report: Dictionary) -> bool:
+		return report.case_id == case_id and report.status in ["Sent", "Unit Dispatched", "On Site"]
+	):
+		return false
+	var text := tr("%s | %s\n%s") % [tr(priority), address, reason.strip_edges()]
 	police_reports.push_front({
 		"id": "PL-%03d" % (police_reports.size() + 1), "case_id": case_id,
-		"address": address.strip_edges(), "priority": priority, "status": "Sent",
+		"address_id": address_id, "address": address, "priority": priority, "status": "Sent",
 	})
-	_add_message(police_messages, "Dispatcher", "%s · %s" % [police_reports[0].id, text])
+	var refusal := DispatchLanguage.police_refusal(reason, record.get("source_id", ""))
+	var report_id: String = police_reports[0].id
+	_add_message(police_messages, "Dispatcher", "%s · %s" % [report_id, text])
 	_record("Dispatches", case_id, tr("Report sent to Police Line"), text)
+	if not accept_resident_call(case_id) and call.get("tag") == "police-desk" and call.get("status") == "Connected":
+		_add_message(call.messages, "Dispatcher", "Передал рапорт %s по линии полиции." % report_id)
+		end_call()
 	changed.emit()
+	if refusal.is_empty():
+		police_reply_requested.emit(report_id, "Unit Dispatched", "Рапорт принят. Патруль направлен по адресу %s." % address)
+	else:
+		police_reply_requested.emit(report_id, "Declined", refusal)
 	return true
 
 
-func set_police_report_status(id: String, status: String) -> bool:
+func deliver_police_reply(id: String, status: String, text: String) -> void:
+	if is_ended():
+		return
 	for report in police_reports:
 		if report.id != id:
 			continue
-		var allowed: Dictionary = {"Sent": "Acknowledged", "Acknowledged": "Unit Dispatched"}
-		if allowed.get(report.status) != status:
-			return false
+		if not str(report.case_id).is_empty() and not _editable(case_by_id(report.case_id)):
+			return
+		var allowed := {"Sent": ["Declined", "Unit Dispatched"], "Unit Dispatched": ["On Site"]}
+		if status not in allowed.get(report.status, []):
+			return
 		report.status = status
-		_add_message(police_messages, "System", "%s · %s" % [tr(id), tr(status)])
-		_record("Dispatches", report.case_id, "%s · %s" % [tr(id), tr(status)])
+		if status == "Unit Dispatched":
+			_add_dispatch("police", id, case_by_id(report.case_id), report.address_id)
+		_add_message(police_messages, "Police Desk", "%s · %s" % [id, text])
+		_record("Dispatches", report.case_id, "%s · %s" % [id, tr(status)], text)
 		changed.emit()
-		message_received.emit()
-		return true
-	return false
+		notice.emit("Police Line", id, "Ответ полиции", text)
+		return
+
+
+func _add_dispatch(service: String, responder: String, record: Dictionary, address_id: String) -> void:
+	var source_id: String = record.get("source_id", "")
+	var source: Dictionary = incoming.get(source_id, {})
+	var expected: String = source.get("target_address_id", "")
+	dispatch_actions.append({
+		"service": service, "responder": responder, "case_id": record.get("id", ""),
+		"source_id": source_id, "address_id": address_id, "minute": minute,
+		"reaction_minutes": -1 if source.is_empty() else minute - int(source.minute),
+		"arrival_minute": minute + int(TRAVEL_MINUTES[service]), "arrived_minute": -1,
+		"destination": "unknown" if expected.is_empty() else ("correct" if expected == address_id else "wrong"),
+		"state": "en_route", "details": {},
+	})
+
+
+func _resolve_travel() -> void:
+	for action in dispatch_actions:
+		if action.state == "en_route" and minute >= action.arrival_minute:
+			_arrive_at_address(action)
+		if action.state == "on_site" and minute >= action.arrived_minute + CREW_WORK_MINUTES:
+			_finish_crew_work(action)
+	for id in _crew_return_due.keys():
+		if minute >= _crew_return_due[id]:
+			_crew_return_due.erase(id)
+			var crew := crew_by_id(id)
+			crew.status = "Available"
+			_add_message(crew.messages, "Crew", "На базе. Готовы к следующему выезду.")
+			_record("Dispatches", "", "%s · %s" % [tr(id), crew_status_label(crew.status)])
+			changed.emit()
+			notice.emit("Crews", id, tr(id), "Бригада вернулась на базу.")
+
+
+func _arrive_at_address(action: Dictionary) -> void:
+	action.arrived_minute = action.arrival_minute
+	var address := directory.address(action.address_id)
+	var message := ("%s. По этому адресу вызов не подтвердился." if action.destination == "wrong"
+		else "Прибыли по адресу %s.") % address
+	if action.service == "crew":
+		var crew := crew_by_id(action.responder)
+		crew.status = "On Site"
+		action.state = "on_site"
+		_add_message(crew.messages, "Crew", message)
+		_record("Messages", action.case_id, "%s · %s" % [tr(crew.id), tr("On Site")], message)
+		changed.emit()
+		notice.emit("Crews", action.responder, tr(action.responder), message)
+		return
+	action.state = "arrived"
+	changed.emit()
+	if action.source_id.begins_with("n2-"):
+		deliver_police_reply(action.responder, "On Site", message)
+	else:
+		police_reply_requested.emit(action.responder, "On Site", message)
+	dispatch_resolved.emit(action.duplicate())
+
+
+func _finish_crew_work(action: Dictionary) -> void:
+	action.state = "finished"
+	dispatch_resolved.emit(action.duplicate())
+	var crew := crew_by_id(action.responder)
+	if crew.status != "On Site":
+		return
+	if action.destination != "wrong":
+		var record := case_by_id(action.case_id)
+		if record.status != "Closed":
+			_mark_case_closed(record)
+		var message := "Работа завершена. Возвращаемся на базу."
+		_add_message(crew.messages, "Crew", message)
+		notice.emit("Crews", action.responder, tr(action.responder), message)
+	return_crew(action.responder)
 
 
 func add_police_message(role: String, text: String) -> void:
@@ -215,20 +418,81 @@ func add_police_message(role: String, text: String) -> void:
 	_record("Messages", "", tr("Police Line / %s") % tr(role), text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
-		message_received.emit()
+		notice.emit("Police Line", "messages", "Сообщение из полиции", text)
+	else:
+		player_message.emit("police", "", text.strip_edges())
 
 
-func add_address(address: String) -> void:
-	address = address.strip_edges()
-	if not address.is_empty() and address not in address_book:
-		address_book.append(address)
-		changed.emit()
-
-
-func start_call(direction: String, party: String, system_party: bool = false) -> bool:
-	if is_ended() or not call.is_empty() or direction not in ["Incoming", "Outgoing"]:
+func _register_incoming(id: String, channel: String, details: Dictionary) -> bool:
+	if is_ended() or id.is_empty() or incoming.has(id):
 		return false
-	call = {"direction": direction, "party": party, "system_party": system_party, "status": "Ringing", "messages": []}
+	var reported_address_id := str(details.get("reported_address_id", ""))
+	var response_window := int(details.get("window", 0))
+	if not directory.learn(reported_address_id, str(details.get("reported_address", "")).strip_edges()):
+		return false
+	incoming[id] = {
+		"channel": channel, "case_id": "", "time": time_label(), "minute": minute, "messages": [],
+		"name": str(details.get("name", "")), "phone": str(details.get("phone", "")),
+		"priority": str(details.get("priority", "")), "carried": bool(details.get("carried", false)),
+		"deadline": mini(SHIFT_END, minute + response_window) if response_window > 0 else 0,
+		"unit": str(details.get("unit", "")),
+		"reported_address_id": reported_address_id,
+		"target_address_id": str(details.get("target_address_id", "")),
+	}
+	_create_incoming_case(id)
+	return true
+
+
+func receive_chat(event_id: String, details: Dictionary, text: String) -> bool:
+	if is_ended() or text.strip_edges().is_empty():
+		return false
+	if incoming.has(event_id):
+		if incoming[event_id].channel != "chat":
+			return false
+	elif not _register_incoming(event_id, "chat", details):
+		return false
+	_append_incoming_line(event_id, "Resident", text)
+	var source := incoming[event_id]
+	_record("Messages", source.case_id, "Входящее сообщение", text.strip_edges())
+	changed.emit()
+	var target := "case/" + str(source.case_id)
+	var title := str(source.name) if not str(source.name).is_empty() else "Входящее сообщение"
+	notice.emit("Dispatch", target, title, text)
+	return true
+
+
+func _append_incoming_line(id: String, role: String, text: String) -> void:
+	var source := incoming[id]
+	_add_message(source.messages, role, text)
+	var record := case_by_id(source.case_id)
+	if not record.is_empty():
+		_add_message(record.messages, role, text)
+
+
+func start_call(direction: String, party: String, system_party: bool = false,
+		event_id: String = "", details: Dictionary = {}) -> bool:
+	if is_ended() or not call.is_empty() or direction not in ["Incoming", "Outgoing"] \
+			or (dispatch_suspended and event_id == "police-desk"):
+		return false
+	var incoming_case := direction == "Incoming" and not bool(details.get("internal", false))
+	if incoming_case:
+		if event_id.is_empty():
+			while incoming.has("call-%d" % _next_call):
+				_next_call += 1
+			event_id = "call-%d" % _next_call
+			_next_call += 1
+		var known := details.duplicate()
+		if not known.has("name"):
+			known.name = tr(party) if system_party else party
+		if not _register_incoming(event_id, "call", known):
+			return false
+	_call_serial += 1
+	var ring_limit := int(details.get("missed_after_minutes", 0))
+	call = {"direction": direction, "party": party, "system_party": system_party, "serial": _call_serial,
+		"source_id": event_id if incoming_case else "", "tag": event_id, "status": "Ringing", "messages": [],
+		"context_case": str(details.get("context_case", "")),
+		"voice": str(details.get("voice", "male")), "fallback": str(details.get("fallback", "")),
+		"expires_minute": minute + ring_limit if ring_limit > 0 else 0}
 	call_changed.emit()
 	return true
 
@@ -240,7 +504,7 @@ func call_party_label() -> String:
 
 
 func connect_call() -> void:
-	if call.is_empty() or call.status != "Ringing":
+	if call.is_empty() or call.status != "Ringing" or (dispatch_suspended and not str(call.source_id).is_empty()):
 		return
 	call.status = "Connected"
 	call_changed.emit()
@@ -250,7 +514,44 @@ func add_call_line(role: String, text: String) -> void:
 	if call.is_empty() or call.status != "Connected" or text.strip_edges().is_empty():
 		return
 	_add_message(call.messages, role, text)
+	if not str(call.source_id).is_empty():
+		var record := case_by_id(incoming[call.source_id].case_id)
+		_add_message(record.call_transcript, role, text)
+		changed.emit()
 	call_changed.emit()
+	if role != "Dispatcher":
+		phone_line_received.emit()
+	else:
+		player_message.emit("phone", str(call.serial), text.strip_edges())
+
+
+func accept_resident_call(case_id: String, accepted: bool = true) -> bool:
+	if dispatch_suspended and accepted:
+		return false
+	var source_id: String = call.get("source_id", "")
+	if source_id.is_empty() or call.get("status") != "Connected" or incoming[source_id].case_id != case_id:
+		return false
+	if accepted:
+		var text := "Заявку принял. Спасибо, что позвонили."
+		_add_message(call.messages, "Dispatcher", text)
+		_add_message(case_by_id(case_id).call_transcript, "Dispatcher", text)
+	end_call()
+	return true
+
+
+func decline_call() -> void:
+	if call.get("direction") != "Incoming" or call.get("status") != "Ringing":
+		return
+	var declined := call.duplicate()
+	end_call()
+	var source_id: String = declined.source_id
+	if not source_id.is_empty():
+		incoming[source_id].channel = "chat"
+		var text: String = declined.fallback
+		if text.is_empty():
+			text = "Не смог дозвониться. Можно продолжить здесь?"
+		receive_chat(source_id, {}, text)
+	call_declined.emit(declined)
 
 
 func end_call() -> void:
@@ -259,7 +560,8 @@ func end_call() -> void:
 	var lines := PackedStringArray()
 	for message: Dictionary in call.messages:
 		lines.append("%s  %s: %s" % [message.time, tr(message.role), message.text])
-	_record("Calls", "", tr("%s call / %s (%s)") % [
+	var source: Dictionary = incoming.get(call.source_id, {})
+	_record("Calls", source.get("case_id", ""), tr("%s call / %s (%s)") % [
 		tr(call.direction), call_party_label(), tr("ended") if call.status == "Connected" else tr("not connected"),
 	], "\n".join(lines))
 	call.clear()

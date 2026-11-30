@@ -3,15 +3,31 @@ extends VBoxContainer
 
 signal restart_requested(index: int)
 signal order_received
+signal office_requested
 
 const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
+const FEED_SHADER := preload("res://scenes/terminal/camera_feed.gdshader")
+const SIGNAL_GLITCH := preload("res://scenes/terminal/camera_signal_glitch.gdshader")
+const SIGNAL_GLITCH_SOUND := preload("res://assets/audio/dispatch/crt_static_burst.wav")
+const SIGNAL_GLITCH_SECONDS := 0.42
 const CAMERA_BLUE := Color("#9ddde7")
 const SERVICE_BLUE := Color("#a7bbe1")
 
+var night_two: NightTwo
+var maintenance: VBoxContainer
+var visitor_panel: VBoxContainer
+var visitor_hint: Label
+var visitor_police: Button
+var visitor_door: Button
 var system: SurveillanceSystem
 var session: DispatchSession
 var shop_account: ShopAccount
+var preview_upgrade := false:
+	set(value):
+		preview_upgrade = value
+		if is_node_ready():
+			_refresh_quality()
 var tabs: Array[Button] = []
 var picture: TextureRect
 var video: VideoStreamPlayer
@@ -23,6 +39,7 @@ var fault_title: Label
 var fault_hint: Label
 var location: Label
 var channel_name: Label
+var quality_label: Label
 var signal_label: Label
 var signal_indicator: ColorRect
 var door_label: Label
@@ -35,6 +52,11 @@ var delivery_button: Button
 var delivery_hint: Label
 
 var _viewed_index := -1
+var _courier_waiting := false
+var _glitch: ColorRect
+var _glitch_timer: Timer
+var _glitch_audio: AudioStreamPlayer
+var _feed_material: ShaderMaterial
 
 
 func _ready() -> void:
@@ -47,6 +69,7 @@ func _ready() -> void:
 		var tab := TerminalUI.button(navigation, _channel_number(index), system.select.bind(index),
 			"TabButton", "", 35)
 		tab.custom_minimum_size.x = 132
+		tab.set_meta("guide_target", "camera/" + str(index))
 		tabs.append(tab)
 	var gap := Control.new()
 	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -61,8 +84,13 @@ func _ready() -> void:
 	_build_controls(content)
 	system.changed.connect(_refresh)
 	session.clock_changed.connect(_update_timestamp)
+	if night_two != null:
+		night_two.visitor_changed.connect(_refresh_visitor.unbind(2))
+		night_two.power_changed.connect(_refresh)
+		session.changed.connect(_refresh_visitor)
 	if shop_account != null:
-		shop_account.changed.connect(_refresh_delivery)
+		_courier_waiting = not shop_account.entrance_order().is_empty()
+		shop_account.changed.connect(_on_delivery_changed)
 	_update_timestamp()
 	_refresh()
 
@@ -82,12 +110,32 @@ func _build_monitor(parent: Node) -> void:
 	var background := ColorRect.new()
 	background.color = Color("#0d1512")
 	_fill(screen, background, 8, 6)
+	_feed_material = ShaderMaterial.new()
+	_feed_material.shader = FEED_SHADER
 	picture = _texture(screen, null, 8, 6)
+	picture.material = _feed_material
 	video = VideoStreamPlayer.new()
+	video.material = _feed_material
 	video.expand = true
 	video.loop = true
+	video.bus = &"Effects"
+	video.volume_db = -8.0
 	video.hide()
 	_fill(screen, video, 8, 6)
+	_glitch = ColorRect.new()
+	var glitch_material := ShaderMaterial.new()
+	glitch_material.shader = SIGNAL_GLITCH
+	_glitch.material = glitch_material
+	_glitch.hide()
+	_fill(screen, _glitch, 8, 6)
+	_glitch_timer = Timer.new()
+	_glitch_timer.one_shot = true
+	_glitch_timer.timeout.connect(_refresh)
+	add_child(_glitch_timer)
+	_glitch_audio = AudioStreamPlayer.new()
+	_glitch_audio.bus = &"Effects"
+	_glitch_audio.stream = SIGNAL_GLITCH_SOUND
+	add_child(_glitch_audio)
 	_texture(screen, FRAME)
 	var top_tag := _tag(screen)
 	TerminalUI.place(top_tag, 17, 13, 100, 24)
@@ -122,23 +170,39 @@ func _build_controls(parent: Node) -> void:
 	var side := TerminalUI.column(parent, 8)
 	side.custom_minimum_size.x = 290
 	var signal_panel := _section(side, "signal_panel", tr("Video Signal"), CAMERA_BLUE)
+	signal_panel.set_meta("guide_target", "camera/signal")
 	var signal_row := TerminalUI.row(signal_panel, 6)
 	signal_indicator = _indicator(signal_row)
 	signal_label = TerminalUI.label(signal_row, "", 15, true)
 	location = TerminalUI.label(signal_panel, "", 19, true)
 	channel_name = TerminalUI.muted(signal_panel, "")
+	quality_label = TerminalUI.label(signal_panel, "", 13, true)
 	var door_panel := _section(side, "door_panel", tr("Door Control"), TerminalUI.AMBER)
+	door_panel.set_meta("guide_target", "camera/door")
 	var door_row := TerminalUI.row(door_panel, 6)
 	door_indicator = _indicator(door_row)
 	door_label = TerminalUI.label(door_row, "", 15, true)
 	door_button = TerminalUI.button(door_panel, "", _toggle_door, "", "", 35)
 	lock_button = TerminalUI.button(door_panel, "", _toggle_lock, "", "", 35)
+	lock_button.set_meta("guide_target", "camera/lock")
 	door_hint = TerminalUI.muted(door_panel, "", 13)
-	var maintenance := _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
+	maintenance = _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
 	restart_button = TerminalUI.button(maintenance, tr("Restart Camera"), _request_restart, "", "", 35)
+	restart_button.set_meta("guide_target", "camera/restart")
 	restart_button.icon = _icon("restart")
 	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
 	TerminalUI.muted(maintenance, tr("Selected camera only."), 13)
+	if night_two != null:
+		visitor_panel = _section(side, "maintenance_panel", "Человек в коридоре", TerminalUI.AMBER)
+		visitor_hint = TerminalUI.wrapped(visitor_panel, "", 13)
+		visitor_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
+		var actions := TerminalUI.row(visitor_panel, 5)
+		visitor_police = TerminalUI.button(actions, "Патруль", _request_corridor_patrol, "", "phone", 30)
+		visitor_police.tooltip_text = "Вызвать патруль в диспетчерскую."
+		visitor_door = TerminalUI.button(actions, "К двери", office_requested.emit, "", "", 30)
+		visitor_police.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		visitor_door.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		visitor_door.tooltip_text = "Подойти к двери и проверить коридор в глазок."
 
 
 func _refresh() -> void:
@@ -157,12 +221,14 @@ func _refresh() -> void:
 				tabs[i].remove_theme_font_override("font")
 				for color in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 					tabs[i].remove_theme_color_override(color)
-				for child in tabs[i].get_children():
-					tabs[i].remove_child(child)
-					child.queue_free()
+				var underline := tabs[i].get_node_or_null("SelectionUnderline")
+				if underline != null:
+					tabs[i].remove_child(underline)
+					underline.queue_free()
 	osd.text = _channel_number(index)
 	location.text = tr(data.location)
 	channel_name.text = tr(data.name)
+	_refresh_quality()
 	_refresh_feed(index, online)
 	fault.visible = not online
 	fault_title.text = tr("Restarting Camera") if restarting else tr("No Signal")
@@ -173,14 +239,44 @@ func _refresh() -> void:
 	signal_label.add_theme_color_override("font_color", signal_color)
 	signal_indicator.color = signal_color
 	osd_indicator.color = signal_color
-	restart_button.disabled = restarting
+	restart_button.disabled = restarting or (night_two != null and not night_two.can_restart_camera())
 	_refresh_door(index, online)
 	_refresh_delivery()
+	_refresh_visitor()
+
+
+func _request_corridor_patrol() -> void:
+	night_two.request_sleeper_police()
+	_refresh_visitor()
+
+
+func _refresh_visitor() -> void:
+	if night_two == null:
+		return
+	var index := system.selected
+	var online := system.signal_state(index) == SurveillanceSystem.SignalState.ONLINE
+	var corridor := online and index == 1 and night_two.sleeper_until > session.minute
+	var entrance := online and index == 0 and night_two.stranger_until > session.minute
+	_feed_material.set_shader_parameter("visitor_present", corridor or entrance)
+	visitor_panel.get_parent().visible = corridor
+	maintenance.get_parent().visible = not corridor
+	if entrance:
+		channel_name.text = "Незнакомец у входа"
+	if corridor:
+		visitor_hint.text = "Патруль в пути." if night_two.sleeper_police_at != -1 else "Спит у стены."
+	visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
 
 
 func _refresh_feed(index: int, online: bool) -> void:
-	picture.texture = system.feed(index) if online else null
-	var clip := system.feed_video(index) if online else null
+	if index != 0 or not online:
+		_glitch_timer.stop()
+		_glitch_audio.stop()
+	if not _glitch_timer.is_stopped():
+		return
+	_glitch.hide()
+	video.paused = false
+	picture.texture = system.feed(index, _courier_waiting) if online else null
+	var clip := system.feed_video(index, _courier_waiting) if online else null
 	if clip == video.stream:
 		return
 	video.stop()
@@ -188,6 +284,28 @@ func _refresh_feed(index: int, online: bool) -> void:
 	video.visible = clip != null
 	if clip != null:
 		video.play()
+
+
+func _on_delivery_changed() -> void:
+	_refresh_quality()
+	var waiting := not shop_account.entrance_order().is_empty()
+	if waiting != _courier_waiting:
+		_courier_waiting = waiting
+		if system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
+			video.paused = true
+			_glitch.show()
+			_glitch_timer.start(SIGNAL_GLITCH_SECONDS)
+			_glitch_audio.play()
+	_refresh_delivery()
+
+
+func _refresh_quality() -> void:
+	var upgrade := shop_account.equipment_purchase("camera") if shop_account != null else {}
+	var target := "camera_%02d" % (system.selected + 1)
+	var installed: bool = upgrade.get("status") == "installed" and upgrade.get("target") == target
+	_feed_material.set_shader_parameter("upgraded", installed or preview_upgrade)
+	quality_label.text = "Предпросмотр улучшения" if preview_upgrade else ("Улучшенная камера" if installed else "Базовая камера")
+	quality_label.add_theme_color_override("font_color", CAMERA_BLUE if installed or preview_upgrade else TerminalUI.AMBER)
 
 
 func _refresh_door(index: int, online: bool) -> void:
@@ -207,7 +325,7 @@ func _refresh_door(index: int, online: bool) -> void:
 	if observation_only:
 		door_label.text = tr("Observation Only")
 		door_hint.text = ""
-	elif not online:
+	elif (not online and not system.can_control_door(index)) or system.doors_without_power:
 		door_label.text = tr("Door Status Unavailable")
 		door_hint.text = ""
 		door_color = TerminalUI.AMBER
@@ -233,7 +351,9 @@ func _refresh_delivery() -> void:
 	if waiting:
 		delivery_hint.text = "%s у входа" % shop_account.order_caption(order.number)
 		delivery_button.disabled = not _can_receive_order()
-		if delivery_button.disabled:
+		if not _glitch_timer.is_stopped():
+			delivery_button.tooltip_text = "Подождите, пока восстановится изображение."
+		elif delivery_button.disabled:
 			delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
 		else:
 			delivery_button.tooltip_text = ""
@@ -241,7 +361,7 @@ func _refresh_delivery() -> void:
 
 func _can_receive_order() -> bool:
 	return not session.is_ended() and system.selected == 0 and system.can_control_door(0) \
-		and system.door_state(0) == SurveillanceSystem.Door.OPEN
+		and system.door_state(0) == SurveillanceSystem.Door.OPEN and _glitch_timer.is_stopped()
 
 
 func _receive_order() -> void:
@@ -263,7 +383,7 @@ func _request_restart() -> void:
 
 
 func _update_timestamp() -> void:
-	timestamp.text = "%s  %s" % [DispatchSession.DATE, session.time_label()]
+	timestamp.text = "%s  %s" % [session.date, session.time_label()]
 
 
 func _channel_number(index: int) -> String:

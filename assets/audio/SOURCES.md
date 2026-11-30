@@ -10,3 +10,14 @@
 | `sfx/crt_power_on.wav` | Fission9, [CRT TV Switches On](https://freesound.org/people/Fission9/sounds/693860/) |
 | `sfx/server_hum.wav` | richwise, [RoomTone01 из набора Office/Engineering Lab Room Tone](https://freesound.org/people/richwise/sounds/474823/) |
 | `sfx/tape_hiss.wav` | Robo9418, [Cassette Tape Hiss](https://freesound.org/people/Robo9418/sounds/871027/) |
+
+## Короткие звуки для ночных событий
+
+Записи ниже опубликованы под [CC0 1.0](https://creativecommons.org/publicdomain/zero/1.0/). Фрагменты подготовлены как отдельные монофонические WAV с фейдами.
+
+| Файл | Источник |
+| --- | --- |
+| `horror/distant_voice.wav` | techiew, [Ambient horror](https://opengameart.org/content/ambient-horror), фрагмент 3,6 с |
+| `horror/low_pressure.wav` | DaGameKnower, [Creepy ambient noise sound effect](https://opengameart.org/content/creepy-ambient-noise-sound-effect), фрагмент 3,1 с |
+| `horror/static_burst.wav` | xhunterko, [Static](https://opengameart.org/node/22007), фрагмент 0,43 с |
+| `horror/reboot_cut.wav` | psychhead_, [Horror Hit Soundpack 1, Bassy 9](https://opengameart.org/content/horror-hit-soundpack-1), смешан с фрагментом Static |

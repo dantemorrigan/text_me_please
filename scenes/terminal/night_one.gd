@@ -1,0 +1,622 @@
+class_name NightOne
+extends Node
+
+signal presentation_changed
+signal doze
+signal supply_warning(need: String, title: String, detail: String)
+signal supply_used(id: String)
+signal personal_message_due
+
+const REAL_SHIFT_SECONDS := 8 * 60
+const CASE_PAY := 1000
+const COMPLETE_SHIFT_BONUS := 500
+const MINUTE_SECONDS := float(REAL_SHIFT_SECONDS) / DispatchSession.SHIFT_END
+const INTRO_DELAY_SECONDS := 5.0
+const CAT := "n1-cat"
+const FIRST_CASE_MINUTE := 45
+const CAT_GUIDE_END_MINUTE := 135
+const INTRO := "n1-briefing"
+const DEBRIEF := "n1-debrief"
+const DEBRIEF_MINUTE := 326
+const PERSONAL_MESSAGE_MINUTE := 312
+const RESIDENT_RING_MINUTES := 18
+const SUPPLIES_MINUTE := 180
+const EVENTS := [
+	{"id": CAT, "minute": FIRST_CASE_MINUTE, "name": "Лена Уолш", "address": "maple-14", "street": "Мейпл-стрит, 14", "unit": "Первый этаж",
+		"issue": "Кошка под лестницей", "crew": "Plumbing 01",
+		"text": "Здравствуйте. Моя кошка выскочила из квартиры и забилась под лестницу на первом этаже. Шипит, меня тоже не подпускает. Мейпл-стрит, 14. Можете помочь?"},
+	{"id": "n1-light", "minute": CAT_GUIDE_END_MINUTE, "name": "Гарольд Прайс", "address": "ash-6", "street": "Эш-авеню, 6", "unit": "Квартиры 2–4",
+		"issue": "Нет света на этаже", "crew": "Electric 01", "phone": true,
+		"text": "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно.",
+		"done": "Свет на площадке снова горит. Спасибо, теперь можно спуститься."},
+	{"id": "n1-water", "minute": 225, "name": "Марта Кинг", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
+		"issue": "Нет холодной воды", "crew": "Plumbing 01", "priority": "routine", "phone": true, "voice": "female",
+		"text": "Эш-авеню, 27, третья квартира. Из холодного крана ничего, а горячая есть. У соседки на площадке то же самое.",
+		"done": "Холодная вода пошла. Я позвоню соседке, она уже собиралась топить снег."},
+]
+const CAMERA_FAULTS := {180: 1}
+const BRIEFING := [
+	{"line": "Доброй ночи. Ну что, выпросил спокойную работу? Поздравляю. Теперь самые спокойные часы твои. До шести утра.",
+		"app": "Dispatch", "label": "Диспетчерская", "steps": [
+			{"target": "dispatch/queue", "tip": "Здесь появляются заявки из звонков и чатов. Цифра на строке — непрочитанные сообщения."},
+			{"target": "dispatch/chat", "tip": "Когда поступит заявка, открой её слева. Здесь можно читать чат и задавать вопросы."},
+			{"target": "dispatch/card", "tip": "Справа адрес и контакты. Здесь же твоя заметка и кнопка отправки бригады."},
+		]},
+	{"line": "Адрес приходит вместе с обращением. Справочник сначала пустой. Следующая заявка с того же дома уже будет с историей.",
+		"app": "Directory", "label": "Справочник", "steps": [
+			{"target": "directory/addresses", "tip": "Здесь появятся адреса из полученных обращений."},
+			{"target": "directory/history", "tip": "Выбери адрес в результатах слева. Здесь откроются его прошлые заявки."},
+		]},
+	{"line": "У нас дежурят электрики и сантехники. Бригады сами добираются до адреса и возвращаются на базу. Уточнения от жильцов передавай им в чат.",
+		"app": "Crews", "label": "Бригады", "steps": [
+			{"target": "crews/plumber", "tip": "Слева список бригад и их статусы. Выбери «Сантехники 01», чтобы открыть карточку бригады.", "action": "select_plumber"},
+			{"target": "crews/detail", "tip": "Справа заявка и чат. Здесь спрашивай о выезде и передавай детали, которые сообщил жилец."},
+		]},
+	{"line": "Если есть угроза людям, связывайся с полицией. Укажи адрес и объясни, что происходит.",
+		"app": "Police Line", "label": "Линия полиции", "steps": [
+			{"target": "police/chat", "tip": "Здесь переписка с дежурным. Он ответит на вопросы и скажет, какие детали нужны."},
+			{"target": "police/line", "tip": "Справа звонок дежурному, отправка рапорта и статус последнего запроса."},
+		]},
+	{"line": "Теперь камеры. Первая смотрит на улицу. С неё проверяешь, кто у двери, прежде чем открыть.",
+		"app": "Cameras", "label": "Камеры", "steps": [
+			{"target": "camera/1", "tip": "Вкладки переключают изображение и управление. Нажми «Камера 02», чтобы посмотреть коридор.", "action": "select_camera_02"},
+			{"target": "camera/signal", "tip": "Здесь статус выбранной камеры. Если пропал сигнал, ниже есть кнопка её перезагрузки."},
+			{"target": "camera/door", "tip": "Этот блок открывает и запирает дверь выбранного канала. Наружная дверь — на камере 01."},
+		]},
+	{"line": "В магазине есть вода, еда и кофе. Курьера встречаешь через первую камеру. Привезённое складывается в твои запасы.",
+		"app": "Shop", "label": "Магазин", "steps": [
+			{"target": "shop/supplies", "tip": "В «Расходниках» еда и напитки. Сумма рядом с корзиной — деньги, которые у тебя есть."},
+			{"target": "shop/cart", "tip": "В корзине меняешь количество и видишь итог. Деньги спишутся после подтверждения заказа."},
+			{"target": "shop/orders", "tip": "Открой «Мои заказы». Здесь видно, что в пути и что уже ждёт у двери.", "action": "show_orders"},
+			{"target": "desktop/supplies", "tip": "«Запасы» открывают то, что уже у тебя. Здесь можно выпить кофе, воды или перекусить."},
+		]},
+]
+const CAT_QUESTIONS := {
+	"looks": ["Как выглядит кошка?", "Чёрная, на груди белое пятнышко. Зовут Плюша. На голос отзывается, если тихо позвать.",
+		"Передать приметы кошки", "Кошка чёрная с белым пятном на груди. Тихо позовите её по кличке Плюша."],
+	"stay": ["Останьтесь у лестницы до приезда бригады.", "Хорошо, я подожду на первом этаже. Возьму её переноску и не буду лезть под лестницу.",
+		"Передать, где ждёт Лена", "Лена ждёт у лестницы на первом этаже. У неё переноска."],
+}
+const RESIDENT_QUESTIONS := {
+	"n1-light": [
+		["Где именно темно?", "На площадке второго этажа. В квартирах свет есть.",
+			"Передать, где пропал свет", "Света нет на площадке второго этажа. В квартирах электропитание есть."],
+		["Можете встретить электриков?", "Да, подожду бригаду у входа с фонариком.",
+			"Передать, где ждёт Гарольд", "Гарольд ждёт у входа с фонариком."],
+	],
+	"n1-water": [
+		["У соседей тоже нет воды?", "У соседки на площадке тоже. Горячая у обеих идёт как обычно.",
+			"Передать, где нет воды", "Холодной воды нет в двух квартирах на площадке. Горячая идёт как обычно."],
+		["Можете встретить сантехников?", "Могу. Спущусь к двери и покажу, где моя квартира.",
+			"Передать, где ждёт Марта", "Марта встретит вас у двери и покажет, где её квартира."],
+	],
+}
+const NEED_WARNINGS := {
+	"thirst": ["Хочется пить", "Сильная жажда", "Пересохло горло. В «Запасах» можно выпить воды."],
+	"full": ["Голод", "Сильный голод", "Пора перекусить. Проверь еду в «Запасах»."],
+	"awake": ["Клонит в сон", "Почти засыпаешь", "Тяжелеют веки. Кофе из «Запасов» поможет взбодриться."],
+}
+const SUPPLIES := [
+	{"id": "water", "label": "Выпить воду", "need": "thirst", "gain": 42.0},
+	{"id": "coffee", "label": "Выпить кофе", "need": "awake", "gain": 54.0},
+	{"id": "food", "label": "Съесть сэндвич", "need": "full", "gain": 44.0},
+]
+
+var carried_cases: Array[Dictionary] = []
+var session: DispatchSession
+var shop: ShopAccount
+var surveillance: SurveillanceSystem
+var clock: Timer
+var brief_step := -1
+var demo_viewed := false
+var demo_step := 0
+var summary_ready := false
+var summary_wage := 0
+var score := 0
+var stamina := {"awake": 100.0, "thirst": 100.0, "full": 100.0}
+var outcomes: Dictionary[String, bool] = {}
+var _offered: Dictionary[String, bool] = {}
+var _cat_asked: Dictionary[String, bool] = {}
+var _warning_levels: Dictionary[String, int] = {}
+var _finished_briefing := false
+var _debrief_due := false
+var _last_minute := 0
+var _next_doze := 188
+var _boss_callback := ""
+var _intro_due := false
+var _intro_timer: Timer
+var _intro_delay := INTRO_DELAY_SECONDS
+
+
+func briefing() -> Array:
+	return BRIEFING
+
+
+func incidents() -> Array:
+	return EVENTS + carried_cases
+
+
+func first_case_minute() -> int:
+	return FIRST_CASE_MINUTE
+
+
+func resident_questions(source_id: String) -> Array:
+	return RESIDENT_QUESTIONS.get(source_id, [])
+
+
+func handoff_cases() -> Array[Dictionary]:
+	var queued: Array[Dictionary] = []
+	for event: Dictionary in incidents():
+		if event.get("priority") != "routine":
+			continue
+		var id: String = session.incoming.get(event.id, {}).get("case_id", "")
+		var record := session.case_by_id(id)
+		if not record.is_empty() and (record.status != "Closed" or record.get("resolution") == "handoff"):
+			var carry := event.duplicate(true)
+			carry.minute = 65 + queued.size() * 15
+			carry.phone = false
+			carry.carried = true
+			carry.note = record.issue
+			queued.append(carry)
+	return queued
+
+
+func _set_case_priority(event: Dictionary) -> void:
+	var source: Dictionary = session.incoming.get(event.id, {})
+	var record := session.case_by_id(source.get("case_id", ""))
+	if record.is_empty() or not str(record.get("priority", "")).is_empty():
+		return
+	record.priority = event.get("priority", "shift")
+	record.carried = event.get("carried", false)
+	var response_window: int = event.get("window", 0)
+	record.deadline = mini(DispatchSession.SHIFT_END, int(source.minute) + response_window) if response_window > 0 else 0
+
+
+func _expire_urgent(now: int) -> void:
+	for event: Dictionary in incidents():
+		if not event.has("expiry") or outcomes.has(event.id):
+			continue
+		var id: String = session.incoming.get(event.id, {}).get("case_id", "")
+		var record := session.case_by_id(id)
+		if record.is_empty() or record.status == "Closed" or now < int(record.get("deadline", DispatchSession.SHIFT_END)):
+			continue
+		var responding := session.dispatch_actions.any(func(action: Dictionary) -> bool:
+			return action.case_id == id and action.destination == "correct" \
+				and action.responder == event.get("crew") and action.state in ["en_route", "on_site"]
+		)
+		if responding:
+			continue
+		outcomes[event.id] = false
+		session.add_case_message(id, "System", event.expiry)
+		session.settle_case(id, "expired")
+
+
+func referral_reason(case_id: String) -> String:
+	return incident_reason(case_id)
+
+
+func checkpoints() -> Dictionary:
+	return {180: "Поломка камеры 02", PERSONAL_MESSAGE_MINUTE: "Сообщение Джонни"}
+
+
+func _scenario_tick(now: int) -> void:
+	if now == PERSONAL_MESSAGE_MINUTE:
+		personal_message_due.emit()
+	for minute in CAMERA_FAULTS:
+		if _last_minute < minute and now >= minute:
+			surveillance.set_online(CAMERA_FAULTS[minute], false)
+
+
+func snapshot() -> Dictionary:
+	return {
+		"carried_cases": carried_cases, "brief_step": brief_step, "demo_viewed": demo_viewed, "demo_step": demo_step,
+		"summary_ready": summary_ready, "summary_wage": summary_wage, "score": score,
+		"stamina": stamina, "outcomes": outcomes, "offered": _offered, "cat_asked": _cat_asked,
+		"warning_levels": _warning_levels, "finished_briefing": _finished_briefing,
+		"debrief_due": _debrief_due, "next_doze": _next_doze, "boss_callback": _boss_callback,
+		"intro_due": _intro_due, "intro_delay": _intro_timer.time_left if is_instance_valid(_intro_timer) else 0.0,
+	}
+
+
+func restore(data: Dictionary) -> void:
+	carried_cases.assign(data.get("carried_cases", []))
+	for event in carried_cases:
+		event.text = event.text.trim_prefix(DispatchSession.LEGACY_HANDOFF_PREFIX)
+	brief_step = data.brief_step
+	demo_viewed = data.demo_viewed
+	demo_step = data.demo_step
+	summary_ready = data.summary_ready
+	summary_wage = data.summary_wage
+	score = data.score
+	stamina = data.stamina
+	outcomes.assign(data.outcomes)
+	_offered.assign(data.offered)
+	_cat_asked.assign(data.cat_asked)
+	_warning_levels.assign(data.warning_levels)
+	_finished_briefing = data.finished_briefing
+	_debrief_due = data.debrief_due
+	_last_minute = session.minute
+	_next_doze = data.next_doze
+	_boss_callback = data.boss_callback
+	_intro_due = data.intro_due
+	_intro_delay = data.intro_delay
+	for event: Dictionary in incidents():
+		_set_case_priority(event)
+
+
+func begin() -> void:
+	clock.stop()
+	clock.wait_time = MINUTE_SECONDS
+	session.clock_changed.connect(_tick)
+	session.dispatch_resolved.connect(_dispatch_arrived)
+	session.call_changed.connect(_call_changed)
+	session.call_declined.connect(_call_declined)
+	surveillance.changed.connect(func() -> void: presentation_changed.emit())
+	if not session.is_ended():
+		if _intro_delay > 0.0 and not _finished_briefing:
+			_intro_timer = Timer.new()
+			_intro_timer.one_shot = true
+			add_child(_intro_timer)
+			_intro_timer.timeout.connect(func() -> void:
+				_intro_due = true
+				_try_scheduled_call()
+				_intro_timer.queue_free()
+			)
+			_intro_timer.start(_intro_delay)
+		clock.start()
+		_call_changed()
+
+
+func _try_scheduled_call() -> void:
+	if not session.call.is_empty() or session.is_ended():
+		return
+	if _debrief_due:
+		_debrief_due = false
+		_boss_call(DEBRIEF)
+	elif _intro_due and session.minute < first_case_minute():
+		_intro_due = false
+		_boss_call(INTRO)
+
+
+func _boss_call(tag: String) -> void:
+	session.start_call("Incoming", "Начальник", false, tag, {"internal": true, "voice": "boss"})
+
+
+func is_boss_call() -> bool:
+	return session.call.get("tag", "") in [INTRO, DEBRIEF]
+
+
+func _call_declined(call_data: Dictionary) -> void:
+	if call_data.tag not in [INTRO, DEBRIEF]:
+		return
+	_boss_callback = call_data.tag
+	var text := "Не дозвонился. Если нужны подсказки, перезвони до первого обращения." if _boss_callback == INTRO \
+		else "Не дозвонился. Можешь перезвонить, а в шесть откроются итоги смены."
+	session.receive_chat(_boss_callback + "-chat", {"name": "Начальник"}, text)
+	presentation_changed.emit()
+
+
+func can_call_boss(case_id: String) -> bool:
+	return not _boss_callback.is_empty() and session.call.is_empty() \
+		and session.case_by_id(case_id).get("source_id") == _boss_callback + "-chat"
+
+
+func call_boss() -> void:
+	if _boss_callback.is_empty() or not session.call.is_empty():
+		return
+	var tag := _boss_callback
+	if session.start_call("Outgoing", "Начальник", false, tag, {"internal": true, "voice": "boss"}):
+		_boss_callback = ""
+		session.connect_call()
+
+
+func _call_changed() -> void:
+	if (_intro_due or _debrief_due) and session.call.is_empty():
+		_try_scheduled_call.call_deferred()
+	if session.call.get("status") != "Connected" or not session.call.messages.is_empty():
+		return
+	_on_connected.call_deferred(session.call.get("tag", ""))
+
+
+func _on_connected(tag: String) -> void:
+	if session.call.get("tag") != tag or session.call.get("status") != "Connected" or not session.call.messages.is_empty():
+		return
+	match tag:
+		INTRO:
+			_show_brief(0)
+		DEBRIEF:
+			var completed := _count_successes()
+			var line := "Хорошая работа. К этому часу ты обработал все заявки."
+			if completed < incidents().size():
+				line = "К этому часу успешно отработано %d из %d вызовов. Оставшиеся заявки попадут в журнал." % [completed, incidents().size()]
+			_say(line + " Дорабатывай до шести. Итоги и выплата откроются автоматически.")
+		_:
+			for event: Dictionary in incidents():
+				if event.id == tag and event.get("phone", false):
+					session.add_call_line("Resident", event.text)
+					break
+
+
+func _say(line: String) -> void:
+	session.add_call_line("Начальник", line)
+
+
+func _show_brief(step: int) -> void:
+	if step >= briefing().size():
+		skip_briefing()
+		return
+	brief_step = step
+	demo_viewed = false
+	demo_step = 0
+	_say(briefing()[step].line)
+	presentation_changed.emit()
+
+
+func brief_demo() -> Dictionary:
+	if (demo_viewed and brief_step >= 0 and brief_step < briefing().size()
+			and session.call.get("tag") == INTRO and session.call.get("status") == "Connected"):
+		return briefing()[brief_step]
+	return {}
+
+
+func next_demo_step() -> void:
+	var chapter := brief_demo()
+	if chapter.is_empty():
+		return
+	if demo_step + 1 == chapter.steps.size():
+		finish_brief_step()
+	else:
+		demo_step += 1
+		presentation_changed.emit()
+
+
+func finish_brief_step() -> void:
+	if session.call.get("status") == "Connected" and session.call.get("tag") == INTRO:
+		_show_brief(brief_step + 1)
+
+
+func skip_briefing() -> void:
+	if _finished_briefing:
+		return
+	_finished_briefing = true
+	_intro_due = false
+	demo_viewed = false
+	if _boss_callback == INTRO:
+		_boss_callback = ""
+	if session.call.get("tag") == INTRO:
+		session.end_call()
+	presentation_changed.emit()
+
+
+func _offer(event: Dictionary) -> void:
+	var id: String = event.id
+	if _offered.has(id):
+		return
+	var details := {"name": event.name, "unit": event.unit, "voice": event.get("voice", "male"), "fallback": event.text,
+		"missed_after_minutes": RESIDENT_RING_MINUTES,
+		"priority": event.get("priority", "shift"), "window": event.get("window", 0), "carried": event.get("carried", false),
+		"reported_address_id": event.address, "reported_address": event.street, "target_address_id": event.address}
+	var sent := false
+	if event.get("phone", false) and session.call.is_empty():
+		sent = session.start_call("Incoming", event.name, false, id, details)
+	if not sent:
+		sent = session.receive_chat(id, details, event.text)
+	if sent:
+		_offered[id] = true
+		if not str(event.get("note", "")).is_empty():
+			session.set_case_note(session.incoming[id].case_id, event.note)
+
+
+func questions(case_id: String) -> Dictionary:
+	if session.case_by_id(case_id).get("source_id", "") != CAT or outcomes.has(CAT):
+		return {}
+	var available := CAT_QUESTIONS.duplicate()
+	for key in _cat_asked:
+		available.erase(key)
+	return available
+
+
+func ask_cat(case_id: String, key: String) -> void:
+	if not questions(case_id).has(key):
+		return
+	var lines: Array = CAT_QUESTIONS[key]
+	session.add_case_message(case_id, "Dispatcher", lines[0])
+
+
+func cat_answer(case_id: String, key: String) -> String:
+	if not questions(case_id).has(key):
+		return ""
+	_cat_asked[key] = true
+	return CAT_QUESTIONS[key][1]
+
+
+func incident_reason(case_id: String) -> String:
+	var source_id: String = session.case_by_id(case_id).get("source_id", "")
+	for event: Dictionary in incidents():
+		if event.id == source_id:
+			return event.issue
+	return "Обращение жильца"
+
+
+func resident_prompts(case_id: String) -> Array[String]:
+	var record := session.case_by_id(case_id)
+	var prompts: Array[String] = []
+	if record.is_empty() or record.status == "Closed" or session.is_ended():
+		return prompts
+	var used := PackedStringArray()
+	for history in [record.call_transcript, record.messages]:
+		for message: Dictionary in history:
+			if message.role == "Dispatcher":
+				used.append(message.text)
+	for entry: Array in resident_questions(record.source_id):
+		if entry[0] not in used:
+			prompts.append(entry[0])
+	return prompts
+
+
+func ask_resident(case_id: String, text: String, phone: bool = false) -> void:
+	if text not in resident_prompts(case_id):
+		return
+	if not phone:
+		session.add_case_message(case_id, "Dispatcher", text)
+	elif session.call.get("source_id", "") == session.case_by_id(case_id).source_id:
+		session.add_call_line("Dispatcher", text)
+
+
+func resident_answer(case_id: String, line: String) -> String:
+	var source_id: String = session.case_by_id(case_id).get("source_id", "")
+	for entry: Array in resident_questions(source_id):
+		if line == DispatchLanguage.normalize(entry[0]):
+			return entry[1]
+	return ""
+
+
+func crew_updates(crew_id: String, case_id: String) -> Array[Array]:
+	var action := session.active_crew_dispatch(crew_id, case_id)
+	var updates: Array[Array] = []
+	var record := session.case_by_id(case_id)
+	if action.is_empty() or record.get("status") == "Closed" or session.is_ended():
+		return updates
+	var entries: Array = CAT_QUESTIONS.values() if action.source_id == CAT else resident_questions(action.source_id)
+	for entry: Array in entries:
+		if entry.size() < 4 or action.details.has(entry[0]):
+			continue
+		for history in [record.messages, record.call_transcript]:
+			if history.any(func(message: Dictionary) -> bool:
+				return message.role == "Resident" and str(message.text).contains(entry[1])
+			):
+				updates.append(entry)
+				break
+	return updates
+
+
+func forward_crew_update(crew_id: String, case_id: String, question: String) -> void:
+	for entry in crew_updates(crew_id, case_id):
+		if entry[0] == question:
+			session.forward_crew_detail(crew_id, case_id, question, entry[3])
+			return
+
+
+func _dispatch_arrived(action: Dictionary) -> void:
+	if action.service != "crew" or outcomes.has(action.source_id):
+		return
+	for event: Dictionary in incidents():
+		if event.id != action.source_id:
+			continue
+		var case_id: String = action.case_id
+		var crew_id: String = action.responder
+		if action.destination != "correct" or crew_id != event.crew:
+			if action.destination == "correct":
+				_fail_crew_dispatch(action, "Это не по нашей части. Сюда нужна бригада «%s». Возвращаемся на базу." % tr(event.crew))
+			else:
+				session.add_case_message(case_id, "Crew", "По этому адресу вызов не подтвердился. Возвращаемся.")
+				session.return_crew(crew_id)
+			return
+		if event.id == CAT:
+			var prepared: bool = action.details.has(CAT_QUESTIONS.looks[0]) and action.details.has(CAT_QUESTIONS.stay[0])
+			outcomes[CAT] = prepared
+			if prepared:
+				session.add_case_message(case_id, "Crew", "Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке.")
+				session.add_case_message(case_id, "Resident", "Плюша со мной! Спасибо вам огромное.")
+				session.add_case_message(case_id, "Resident", ":smile:")
+			else:
+				session.add_case_message(case_id, "Crew", "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно.")
+				session.add_case_message(case_id, "Resident", "Плюша убежала на улицу…")
+				session.add_case_message(case_id, "Resident", ":cry:")
+		else:
+			outcomes[event.id] = true
+			session.add_case_message(case_id, "Resident", event.done)
+		return
+
+
+func _fail_crew_dispatch(action: Dictionary, explanation: String) -> void:
+	outcomes[action.source_id] = false
+	session.add_case_message(action.case_id, "Crew", explanation)
+	session.settle_case(action.case_id, "wrong_crew")
+
+
+func _tick() -> void:
+	var now := session.minute
+	if session.is_ended():
+		_end_shift()
+		return
+	if now >= first_case_minute() and not _finished_briefing:
+		skip_briefing()
+	var expires: int = session.call.get("expires_minute", 0)
+	if expires > 0 and now >= expires and session.call.get("status") == "Ringing":
+		session.decline_call()
+	var delta := now - _last_minute
+	stamina.thirst = maxf(0.0, stamina.thirst - delta * 0.20)
+	stamina.full = maxf(0.0, stamina.full - delta * 0.17)
+	stamina.awake = maxf(0.0, stamina.awake - delta * (0.18 + (0.05 if stamina.thirst < 30.0 or stamina.full < 30.0 else 0.0)))
+	for event: Dictionary in incidents():
+		if now >= event.minute and not session.dispatch_suspended:
+			_offer(event)
+	_expire_urgent(now)
+	_scenario_tick(now)
+	if now == DEBRIEF_MINUTE:
+		_debrief_due = true
+		_try_scheduled_call()
+	_update_supply_warnings()
+	if now >= _next_doze and stamina.awake < 43.0:
+		_next_doze = now + 17
+		doze.emit()
+	_last_minute = now
+	presentation_changed.emit()
+
+
+func use_supply(index: int) -> void:
+	var supply: Dictionary = SUPPLIES[index]
+	if not session.is_ended() and stamina[supply.need] < 100.0 and shop.consume(supply.id):
+		stamina[supply.need] = minf(100.0, float(stamina[supply.need]) + float(supply.gain))
+		supply_used.emit(supply.id)
+		_update_supply_warnings()
+		presentation_changed.emit()
+
+
+func _update_supply_warnings() -> void:
+	for need in NEED_WARNINGS:
+		var value: float = stamina[need]
+		var previous: int = _warning_levels.get(need, 0)
+		var level := 2 if value <= 18.0 else (1 if value <= 45.0 else 0)
+		if level > previous:
+			_warning_levels[need] = level
+			var warning: Array = NEED_WARNINGS[need]
+			supply_warning.emit(need, warning[level - 1], warning[2])
+		elif value >= 58.0:
+			_warning_levels.erase(need)
+		elif previous == 2 and value >= 29.0:
+			_warning_levels[need] = 1
+
+
+func _count_successes() -> int:
+	var completed := 0
+	for successful in outcomes.values():
+		completed += int(successful)
+	return completed
+
+
+func settle_shift_cases() -> void:
+	for event: Dictionary in incidents():
+		var record := session.case_by_id(session.incoming.get(event.id, {}).get("case_id", ""))
+		if not record.is_empty() and record.status != "Closed":
+			var resolution := "handoff" if event.get("priority") == "routine" else "missed"
+			session.settle_case(record.id, resolution)
+
+
+func _end_shift() -> void:
+	if summary_ready:
+		return
+	clock.stop()
+	settle_shift_cases()
+	_debrief_due = false
+	_boss_callback = ""
+	score = _count_successes()
+	var earned := CASE_PAY * score
+	if score == incidents().size():
+		earned += COMPLETE_SHIFT_BONUS
+	summary_wage = earned if shop.shift > shop.paid_shift else 0
+	summary_ready = true
+	shop.finish_shift(summary_wage)
+	session.end_call()
+	presentation_changed.emit()

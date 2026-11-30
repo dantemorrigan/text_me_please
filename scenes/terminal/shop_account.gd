@@ -4,30 +4,36 @@ extends RefCounted
 signal changed
 signal save_requested
 
-const WAGE := 3500
+const LEGACY_FIXED_WAGE := 3500
+const STARTING_BALANCE := 500
+const LEGACY_STARTING_BALANCE := 12500
 const DELIVERY_MINUTES := 15
 const LIMIT := 99
 const PRODUCTS := {
 	"food": {
-		"name": "Сэндвич с индейкой", "price": 650, "group": "supplies",
+		"name": "Сэндвич с индейкой", "price": 225, "group": "supplies",
 		"unit": "1 сэндвич", "description": "Сытный перекус, когда до конца смены ещё далеко.",
 	},
 	"water": {
-		"name": "Питьевая вода", "price": 225, "group": "supplies",
+		"name": "Питьевая вода", "price": 75, "group": "supplies",
 		"unit": "1 бутылка · 500 мл", "description": "Вода на долгую ночную смену.",
 	},
 	"coffee": {
-		"name": "Крепкий кофе", "price": 450, "group": "supplies",
+		"name": "Крепкий кофе", "price": 150, "group": "supplies",
 		"unit": "1 стакан · 300 мл", "description": "Горячий чёрный кофе. Помогает быстро взбодриться.",
 	},
 	"camera": {
-		"name": "Улучшенная камера", "price": 7800, "group": "equipment",
+		"name": "Улучшенная камера", "price": 2600, "group": "equipment",
 		"description": "Улучшает видимость в темноте на выбранном канале.",
 		"unit": "Дополнительные расходники не нужны.",
-		"targets": {"camera_01": "Камера 01 · Главный вход", "camera_02": "Камера 02 · Коридор"},
+		"targets": {
+			"camera_01": "Камера 01 · Главный вход",
+			"camera_02": "Камера 02 · Коридор",
+			"camera_03": "Камера 03 · Служебная лестница",
+		},
 	},
 	"lock": {
-		"name": "Усиленный замок", "price": 5250, "group": "equipment",
+		"name": "Усиленный замок", "price": 1800, "group": "equipment",
 		"description": "Заменяет штатный замок на выбранной двери.", "unit": "Крепёж входит в комплект.",
 		"targets": {"street": "Наружная дверь · Вход с улицы", "office": "Внутренняя дверь · Диспетчерская"},
 	},
@@ -41,8 +47,8 @@ const PRODUCTS := {
 		"unit": "Нужны молотый кофе, вода и фильтры.",
 	},
 	"generator": {
-		"name": "Резервный генератор", "price": 12900, "group": "equipment",
-		"description": "При отключении света питает одну выбранную систему.", "unit": "Нужен запас топлива.",
+		"name": "Резервный генератор", "price": 3200, "group": "equipment",
+		"description": "При отключении света питает одну выбранную систему.", "unit": "Сокращает время перезапуска основного генератора.",
 		"targets": {"cameras": "Видеонаблюдение", "doors": "Управление дверями", "terminal": "Диспетчерский терминал"},
 	},
 }
@@ -51,8 +57,8 @@ const STATUS_LABELS := {
 	"delayed": "Задерживается", "waiting": "Ожидает установки", "installed": "Установлено",
 }
 
-var balance := 12500
-var inventory := {"food": 1, "water": 2, "coffee": 0}
+var balance := STARTING_BALANCE
+var inventory := {"food": 1, "water": 2, "coffee": 1}
 var orders: Array[Dictionary] = []
 var cart: Dictionary[String, Dictionary] = {}
 var shift := 0
@@ -62,7 +68,8 @@ var next_number := 1
 
 func snapshot() -> Dictionary:
 	return {
-		"balance": balance, "inventory": inventory.duplicate(), "orders": orders.duplicate(true),
+		"balance": balance, "starting_balance": STARTING_BALANCE,
+		"inventory": inventory.duplicate(), "orders": orders.duplicate(true), "cart": cart.duplicate(true),
 		"shift": shift, "paid_shift": paid_shift, "next_number": next_number,
 	}
 
@@ -74,6 +81,7 @@ func restore(data: Variant) -> void:
 	shift = maxi(0, int(data.get("shift", 0)))
 	paid_shift = clampi(int(data.get("paid_shift", 0)), 0, shift)
 	next_number = maxi(1, int(data.get("next_number", 1)))
+	cart.assign(data.get("cart", {}))
 	var saved_inventory: Variant = data.get("inventory")
 	if saved_inventory is Dictionary:
 		for id in inventory:
@@ -84,6 +92,20 @@ func restore(data: Variant) -> void:
 			if entry is Dictionary and entry.get("lines") is Array and STATUS_LABELS.has(entry.get("status")):
 				orders.append(entry.duplicate(true))
 				next_number = maxi(next_number, int(entry.number) + 1)
+	if not data.has("starting_balance"):
+		_migrate_legacy_balance()
+
+
+func _migrate_legacy_balance() -> void:
+	var gross := balance
+	for order in orders:
+		gross += maxi(0, int(order.get("total", 0)))
+	# Older accounts received a fixed wage for every finished shift.
+	if gross >= LEGACY_STARTING_BALANCE and (gross - LEGACY_STARTING_BALANCE) % LEGACY_FIXED_WAGE == 0:
+		if paid_shift == 0:
+			balance = STARTING_BALANCE
+		else:
+			balance = maxi(0, balance - LEGACY_STARTING_BALANCE + STARTING_BALANCE)
 
 
 func start_shift() -> void:
@@ -100,10 +122,10 @@ func start_shift() -> void:
 	_update(true)
 
 
-func finish_shift() -> void:
+func finish_shift(earned: int) -> void:
 	if shift > paid_shift:
 		paid_shift = shift
-		balance += WAGE
+		balance += maxi(0, earned)
 		_update(true)
 
 
@@ -122,7 +144,7 @@ func time_label(minute: int) -> String:
 
 func time_window(order: Dictionary) -> String:
 	if order.group == "equipment":
-		return "Между сменами"
+		return "Уже установлено" if order.status == "installed" else "Между сменами"
 	return "%s – %s" % [time_label(order.arrival), time_label(mini(order.arrival + 15, DispatchSession.SHIFT_END))]
 
 
@@ -212,9 +234,12 @@ func checkout(minute: int) -> Array[int]:
 		var number := next_number
 		next_number += 1
 		numbers.append(number)
+		var status := "placed"
+		if group == "equipment":
+			status = "installed" if shift == 2 else "waiting"
 		orders.push_front({
 			"number": number, "group": group, "lines": lines, "total": sum,
-			"status": "placed" if group == "supplies" else "waiting",
+			"status": status,
 			"placed": minute, "ordered_shift": shift, "delivery_shift": shift,
 			"departure": minute + 5, "arrival": minute + DELIVERY_MINUTES,
 		})
@@ -267,6 +292,14 @@ func collect_order(number: int) -> bool:
 	for line: Dictionary in order.lines:
 		inventory[line.id] += line.quantity
 	order.status = "received"
+	_update(true)
+	return true
+
+
+func consume(id: String) -> bool:
+	if int(inventory.get(id, 0)) <= 0:
+		return false
+	inventory[id] -= 1
 	_update(true)
 	return true
 

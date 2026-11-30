@@ -13,12 +13,30 @@ const CHANNELS := [
 	{"name": "Service Stairs", "location": "Stairwell", "door": &"", "feed": "cam_03_service_stairs.png"},
 ]
 const FEED_PATH := "res://assets/terminal/cameras/feeds/"
+const COURIER_FEED := FEED_PATH + "cam_01_courier"
 
 var selected := 0
+var doors_without_power := false
+var emergency_doors := false
 var _signals: Array[SignalState] = [SignalState.ONLINE, SignalState.ONLINE, SignalState.ONLINE]
 var _restart_generations: Array[int] = [0, 0, 0]
 var _replacement_feeds: Dictionary[int, Texture2D] = {}
+var _replacement_videos: Dictionary[int, VideoStream] = {}
+var _feed_images: Dictionary[String, Texture2D] = {}
+var _feed_videos: Dictionary[String, VideoStream] = {}
 var _doors: Dictionary[StringName, Door] = {&"street": Door.CLOSED, &"office": Door.CLOSED}
+
+
+func snapshot() -> Dictionary:
+	return {"selected": selected, "signals": _signals, "doors": _doors}
+
+
+func restore(data: Dictionary) -> void:
+	selected = clampi(int(data.selected), 0, CHANNELS.size() - 1)
+	for index in range(_signals.size()):
+		# An interrupted restart will be started again after the monitor is bound.
+		_signals[index] = SignalState.OFFLINE if data.signals[index] == SignalState.RESTARTING else data.signals[index]
+	_doors.assign(data.doors)
 
 
 func channel(index: int) -> Dictionary:
@@ -35,26 +53,39 @@ func signal_state(index: int) -> SignalState:
 	return _signals[index]
 
 
-func feed(index: int) -> Texture2D:
+func feed(index: int, courier_waiting: bool = false) -> Texture2D:
 	if _replacement_feeds.has(index):
 		return _replacement_feeds[index]
-	return load(FEED_PATH + CHANNELS[index].feed) as Texture2D
+	var path := _feed_image_path(index, courier_waiting)
+	if not _feed_images.has(path):
+		_feed_images[path] = load(path) as Texture2D
+	return _feed_images[path]
 
 
-func feed_video(index: int) -> VideoStream:
+func feed_video(index: int, courier_waiting: bool = false) -> VideoStream:
 	if _replacement_feeds.has(index):
-		return null
-	var path := FEED_PATH + str(CHANNELS[index].feed).get_basename() + ".ogv"
-	return load(path) as VideoStream if ResourceLoader.exists(path) else null
+		return _replacement_videos.get(index)
+	var path := _feed_image_path(index, courier_waiting).get_basename() + ".ogv"
+	if not _feed_videos.has(path):
+		_feed_videos[path] = load(path) as VideoStream if ResourceLoader.exists(path) else null
+	return _feed_videos[path]
 
 
-func set_feed(index: int, image: Texture2D) -> void:
+func _feed_image_path(index: int, courier_waiting: bool) -> String:
+	if index == 0 and courier_waiting:
+		return COURIER_FEED + ".png"
+	return FEED_PATH + str(CHANNELS[index].feed)
+
+
+func set_feed(index: int, image: Texture2D, video: VideoStream = null) -> void:
 	if index < 0 or index >= CHANNELS.size():
 		return
 	if image == null:
 		_replacement_feeds.erase(index)
+		_replacement_videos.erase(index)
 	else:
 		_replacement_feeds[index] = image
+		_replacement_videos[index] = video
 	changed.emit()
 
 
@@ -81,7 +112,8 @@ func finish_restart(index: int, generation: int, online: bool) -> void:
 
 
 func can_control_door(index: int) -> bool:
-	return CHANNELS[index].door != &"" and _signals[index] == SignalState.ONLINE
+	return CHANNELS[index].door != &"" and not doors_without_power \
+		and (_signals[index] == SignalState.ONLINE or emergency_doors)
 
 
 func door_state(index: int) -> Door:
@@ -101,6 +133,19 @@ func toggle_door(index: int) -> void:
 func toggle_lock(index: int) -> void:
 	if not can_control_door(index):
 		return
+	_toggle_local_lock(index)
+
+
+func close_office_from_inside() -> void:
+	if door_state(1) == Door.OPEN:
+		_set_door(1, Door.CLOSED)
+
+
+func toggle_office_lock_from_inside() -> void:
+	_toggle_local_lock(1)
+
+
+func _toggle_local_lock(index: int) -> void:
 	match door_state(index):
 		Door.CLOSED:
 			_set_door(index, Door.LOCKED)

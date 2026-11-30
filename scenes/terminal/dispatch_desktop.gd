@@ -2,6 +2,7 @@ class_name DispatchDesktop
 extends Control
 
 signal return_to_title
+signal next_night_requested
 signal shutdown_finished
 signal wallpaper_changed(id: String)
 
@@ -9,11 +10,24 @@ const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
 	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "Shop": "shop", "End of Shift": "check",
 }
+const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
+const FALLSBORO_SERVICE_LOGO := preload("res://assets/terminal/branding/fallsboro_emergency_service.png")
 const SOUND_PATH := "res://assets/audio/dispatch/"
+const PERSONAL_AMBIENCE := preload("res://assets/audio/horror/distant_voice.wav")
+const REBOOT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
+const REBOOT_AMBIENCE := preload("res://assets/audio/horror/low_pressure.wav")
+const EMERGENCY_DISPLAY_SECONDS := 3.0
+const COMPUTER_HUM_DB := -9.0
+const CEILING_LIGHT_DB := -12.0
+const OUTSIDE_WIND_DB := -25.0
 const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
+const CALL_WIDTH := 420.0
+const CALL_TOP := 70.0
 const TASKBAR_HEIGHT := 50.0
+const TASKBAR_BUTTON_HEIGHT := 34
+const SIDE_ACTIVITIES := ["generator", "coffee", "office_door"]
 const CLOCK_WIDTH := 171.0
 const DEFAULT_WALLPAPER := "fallsboro_dusk"
 const WALLPAPER_DIR := "res://assets/terminal/wallpapers/"
@@ -33,6 +47,22 @@ const WALLPAPERS := {
 
 var session := DispatchSession.new()
 var shop_account: ShopAccount
+var play_night_one := false
+var johnny_angry := false
+var carried_cases: Array[Dictionary] = []
+var _power_panel: PanelContainer
+var _generator_button: Button
+var _power_text: Label
+var _power_tint: ColorRect
+var _power_was_out := false
+var _activity_audio: AudioStreamPlayer
+var _office_button: Button
+var _workspace_button: Button
+var _taskbar_slots_width := 0.0
+var saving_enabled := false
+var loaded_shift: Dictionary = {}
+var night: NightOne
+var personal_inbox: PersonalInbox
 var surveillance := SurveillanceSystem.new()
 var apps := DispatchApps.new(session)
 var active_app := ""
@@ -41,6 +71,9 @@ var opened: Array[String] = []
 var visible_apps: Array[String] = []
 var modal_kind := ""
 var shutting_down := false
+var rebooting := false
+var _developer_speed := 1
+var _developer_camera_preview := false
 
 var screen_content: Control
 var wallpaper: TextureRect
@@ -71,15 +104,50 @@ var effects: AudioStreamPlayer
 var ui_click: AudioStreamPlayer
 var phone: AudioStreamPlayer
 var wind: AudioStreamPlayer
-var keyboard: AudioStreamPlayer
+var _computer_hum: AudioStreamPlayer
+var _ceiling_light: AudioStreamPlayer
+var _consumption_audio: AudioStreamPlayer
+var _hard_drive_boot: AudioStreamPlayer
+var _courier_knock: AudioStreamPlayer
+var _horror: AudioStreamPlayer
+var _horror_ambience: AudioStreamPlayer
 var clock_timer: Timer
+var _autosave_timer: Timer
 var last_call_status := ""
-var _typing_variant := 0
+var _supplies_button: Button
+var _night_tip: PanelContainer
+var _night_tip_text: Label
+var _continue_brief: Button
+var _skip_brief: Button
+var _eyelids: ColorRect
+var _voice: AudioStreamPlayer
+var _phone_voices: Dictionary[String, AudioStream] = {}
+var _notice_audio: AudioStreamPlayer
+var _notifications: DispatchNotifications
+var _taskbar_apps: Array[String] = []
+var _offline_notified: Dictionary[int, bool] = {}
+var _delivery_notified: Dictionary[int, bool] = {}
+var _last_notice_channel := 0
+var _supply_labels: Dictionary = {}
+var _supply_buttons: Array[Button] = []
+var _guide: DispatchGuide
+var _boss_history_open := false
+var _call_panel: PanelContainer
+var _call_body: VBoxContainer
+var _call_actions: HFlowContainer
 
 
 func _ready() -> void:
+	var restoring := not loaded_shift.is_empty()
+	if restoring:
+		session.restore(loaded_shift.session)
+		surveillance.restore(loaded_shift.cameras)
 	theme = TerminalUI.make_theme()
 	clip_contents = true
+	_notifications = DispatchNotifications.new()
+	add_child(_notifications)
+	_notifications.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	apps.notifications = _notifications
 	var black := ColorRect.new()
 	black.color = Color("#050908")
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -98,6 +166,10 @@ func _ready() -> void:
 	_build_taskbar()
 	_build_system_menu()
 	_build_audio()
+	_build_call_panel()
+	# GUI hit testing follows the sibling order, independently of z_index.
+	move_child(_notifications, -1)
+	move_child(_call_panel, -1)
 	clock_timer = Timer.new()
 	clock_timer.wait_time = GAME_MINUTE_SECONDS
 	add_child(clock_timer)
@@ -105,26 +177,187 @@ func _ready() -> void:
 	clock_timer.start()
 	if shop_account == null:
 		shop_account = ShopAccount.new()
-		shop_account.start_shift()
+		if restoring:
+			shop_account.restore(loaded_shift.shop)
+		else:
+			shop_account.start_shift()
+	personal_inbox = PersonalInbox.new()
+	personal_inbox.session = session
+	apps.personal_inbox = personal_inbox
+	add_child(personal_inbox)
+	if restoring:
+		personal_inbox.restore(loaded_shift.personal)
+	else:
+		personal_inbox.begin_shift(maxi(1, shop_account.shift))
+	personal_inbox.changed.connect(func() -> void:
+		if active_app == "Dispatch":
+			_refresh_page()
+	)
+	personal_inbox.message_received.connect(_receive_personal_message)
+	personal_inbox.thread_deleted.connect(_play_cue.bind("computer_power_off"))
+	personal_inbox.reboot_requested.connect(_reboot_terminal)
+	if play_night_one:
+		_guide = DispatchGuide.new()
+		add_child(_guide)
+		_guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		if shop_account.shift == 2:
+			var second := NightTwo.new()
+			second.johnny_angry = johnny_angry
+			second.power_changed.connect(_on_power_changed)
+			second.visitor_changed.connect(_on_visitor_changed)
+			night = second
+			session.date = "01/18/1999"
+			_build_power_panel()
+		else:
+			night = NightOne.new()
+		night.carried_cases = carried_cases
+		night.session = session
+		night.shop = shop_account
+		night.surveillance = surveillance
+		night.clock = clock_timer
+		apps.night = night
+		add_child(night)
+		if restoring:
+			night.restore(loaded_shift.night)
+		night.presentation_changed.connect(_refresh_night)
+		night.doze.connect(_doze)
+		night.supply_warning.connect(_post_supply_warning)
+		night.supply_used.connect(_play_supply_sound)
+		if night is NightTwo:
+			night.personal_message_due.connect(personal_inbox.offer_crash_photo)
+		else:
+			night.personal_message_due.connect(personal_inbox.offer)
+		session.changed.connect(_refresh_night)
+		shop_account.changed.connect(_refresh_night)
 	session.clock_changed.connect(_update_clock)
 	session.clock_changed.connect(_update_shop)
-	session.shift_ended.connect(shop_account.finish_shift)
 	session.changed.connect(_refresh_page)
 	session.shift_ended.connect(_show_handoff)
-	session.message_received.connect(_play_cue.bind("chat_incoming"))
+	_notifications.bind_calls(session.connect_call, session.decline_call)
+	_notifications.updated.connect(_update_notification_tasks)
+	_notifications.opened.connect(_open_notification)
+	_notifications.chime.connect(_notice_audio.play)
+	session.notice.connect(_post_notification)
 	session.call_changed.connect(_call_changed)
+	session.phone_line_received.connect(_play_phone_voice)
 	apps.open_application.connect(open_app)
 	apps.request_modal.connect(_open_dialog)
 	apps.rendered.connect(_connect_page_audio)
+	if night != null:
+		apps.rendered.connect(func(_page: Control) -> void: _refresh_night.call_deferred())
+	apps.channel_opened.connect(_notifications.mark_read)
+	var replies := DispatchReplies.new()
+	replies.session = session
+	replies.night = night
+	apps.replies = replies
+	add_child(replies)
+	replies.bind()
+	replies.crew_question_unlocked.connect(func(crew_id: String) -> void:
+		if active_app == "Crews" and apps.selected_crew == crew_id:
+			_refresh_page()
+	)
 	surveillance.door_actuated.connect(_on_door_actuated)
+	surveillance.changed.connect(_notify_camera_faults)
+	shop_account.changed.connect(_notify_deliveries)
 	_update_clock()
-	open_app("Dispatch")
+	if restoring:
+		_restore_desktop(loaded_shift.desktop)
+	else:
+		_activate_app("")
+	if night != null:
+		night.begin()
+		if night is NightTwo:
+			_power_was_out = (night as NightTwo).outage
+			_refresh_power()
+		_refresh_night()
+	if restoring:
+		_call_changed()
+		replies.restore(loaded_shift.replies)
+		for index in range(SurveillanceSystem.CHANNELS.size()):
+			if loaded_shift.cameras.signals[index] == SurveillanceSystem.SignalState.RESTARTING:
+				_restart_camera(index)
+		loaded_shift = {}
+	if saving_enabled:
+		_bind_autosave()
+		if not restoring:
+			save_automatically()
+
+
+func _restore_desktop(data: Dictionary) -> void:
+	opened.assign(data.opened)
+	visible_apps.assign(data.visible_apps)
+	apps.selected_case = data.selected_case
+	apps.transcript_case = data.transcript_case
+	apps.showing_personal = data.showing_personal
+	apps.selected_crew = data.selected_crew
+	_notifications.unread.assign(data.unread)
+	_offline_notified.assign(data.offline_notified)
+	_delivery_notified.assign(data.delivery_notified)
+	if session.is_ended():
+		_show_handoff()
+	else:
+		_activate_app(data.active_app if APP_ICONS.has(data.active_app) else "")
+
+
+func _save_data() -> Dictionary:
+	return {
+		"session": session.snapshot(), "shop": shop_account.snapshot(), "night": night.snapshot(),
+		"personal": personal_inbox.snapshot(), "replies": apps.replies.snapshot(), "cameras": surveillance.snapshot(),
+		"desktop": {
+			"active_app": active_app, "opened": opened, "visible_apps": visible_apps,
+			"unread": _notifications.unread, "offline_notified": _offline_notified,
+			"delivery_notified": _delivery_notified, "selected_case": apps.selected_case,
+			"transcript_case": apps.transcript_case, "showing_personal": apps.showing_personal,
+			"selected_crew": apps.selected_crew,
+		},
+	}
+
+
+func _bind_autosave() -> void:
+	_autosave_timer = Timer.new()
+	_autosave_timer.one_shot = true
+	_autosave_timer.wait_time = 0.6
+	_autosave_timer.timeout.connect(save_automatically)
+	add_child(_autosave_timer)
+	session.changed.connect(_queue_autosave)
+	session.call_changed.connect(_queue_autosave)
+	shop_account.changed.connect(_queue_autosave)
+	surveillance.changed.connect(_queue_autosave)
+	personal_inbox.changed.connect(_queue_autosave)
+	session.shift_ended.connect(save_automatically)
+	session.clock_changed.connect(func() -> void:
+		if session.minute % 5 == 0:
+			_queue_autosave()
+	)
+
+
+func _queue_autosave() -> void:
+	if not shutting_down and is_instance_valid(_autosave_timer) and _autosave_timer.is_stopped():
+		_autosave_timer.start()
+
+
+func save_automatically() -> void:
+	if not saving_enabled or night == null:
+		return
+	if is_instance_valid(_autosave_timer):
+		_autosave_timer.stop()
+	var error := ShiftSaves.write(ShiftSaves.AUTO, _save_data())
+	if error != OK:
+		push_warning("Не удалось создать автосохранение: " + error_string(error))
 
 
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree():
 		return
-	if shutting_down:
+	if shutting_down or rebooting:
+		get_viewport().set_input_as_handled()
+		return
+	if event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 \
+			and _developer_available():
+		if modal_kind == "developer":
+			_close_dialog()
+		else:
+			_open_dialog("developer", {})
 		get_viewport().set_input_as_handled()
 		return
 	if active_app == "Cameras" and not is_instance_valid(modal) and not main_popup.visible:
@@ -139,6 +372,8 @@ func _input(event: InputEvent) -> void:
 			_close_dialog()
 		elif main_popup.visible:
 			_toggle_main()
+		elif _call_panel.visible:
+			_hide_call()
 		else:
 			return
 		get_viewport().set_input_as_handled()
@@ -173,7 +408,23 @@ func _activate_app(app_name: String) -> void:
 		window_title.text = tr(active_app)
 		window_icon.texture = TerminalUI.icon(APP_ICONS[active_app])
 	_refresh_page()
+	match app_name:
+		"Dispatch":
+			if apps.showing_personal:
+				_notifications.mark_read("Dispatch", PersonalInbox.TARGET)
+			elif not apps.selected_case.is_empty() and apps.transcript_case != apps.selected_case:
+				_notifications.mark_read("Dispatch", "case/" + apps.selected_case)
+		"Crews":
+			_notifications.mark_read("Crews", apps.selected_crew)
+		"Police Line":
+			_notifications.mark_read("Police Line")
+		"Cameras":
+			_notifications.mark_read("Cameras", "channel/" + str(surveillance.selected))
+		"Shop":
+			_notifications.mark_read("Shop")
 	_refresh_taskbar(true)
+	if night != null:
+		_refresh_night()
 
 
 func _refresh_page() -> void:
@@ -195,9 +446,15 @@ func _refresh_page() -> void:
 				camera_view.system = surveillance
 				camera_view.session = session
 				camera_view.shop_account = shop_account
+				camera_view.preview_upgrade = _developer_camera_preview
+				if night is NightTwo:
+					camera_view.night_two = night as NightTwo
 				camera_view.restart_requested.connect(_restart_camera)
 				camera_view.order_received.connect(_on_order_received)
+				camera_view.office_requested.connect(_open_dialog.bind("office_door", {}))
 				page.add_child(camera_view)
+				for index in range(camera_view.tabs.size()):
+					_notifications.add_badge(camera_view.tabs[index], "Cameras", "channel/" + str(index))
 				_connect_page_audio(camera_view)
 		"Shop":
 			if not is_instance_valid(shop_view):
@@ -213,11 +470,15 @@ func _refresh_page() -> void:
 				shop_view.checkout_requested.connect(_open_dialog.bind("shop_checkout", {}))
 				shop_view.cameras_requested.connect(_open_delivery_camera)
 				shop_view.rendered.connect(_connect_page_audio.bind(shop_view))
+				if night != null:
+					shop_view.rendered.connect(_refresh_night, CONNECT_DEFERRED)
 				page.add_child(shop_view)
 		"":
 			pass
 		_:
 			apps.render(active_app, page)
+	if _guide != null:
+		_refresh_guide.call_deferred()
 
 
 func _update_shop() -> void:
@@ -234,10 +495,244 @@ func _open_delivery_camera() -> void:
 
 
 func _on_order_received() -> void:
+	_notifications.mark_read("Cameras", "channel/0")
 	_play_cue("report_confirmed")
 
 
+func _notification_tasks() -> Array[String]:
+	var tasks := opened.duplicate()
+	for app in _notifications.unread:
+		if APP_ICONS.has(app) and app not in tasks:
+			tasks.append(app)
+	return tasks
+
+
+func _update_notification_tasks() -> void:
+	if _notification_tasks() != _taskbar_apps:
+		_refresh_taskbar()
+		if _guide != null:
+			_refresh_guide.call_deferred()
+
+
+func _post_notification(app: String, target: String, title: String, detail: String) -> void:
+	var reading := false
+	if active_app == app and not is_instance_valid(modal) and not main_popup.visible:
+		match app:
+			"Dispatch":
+				reading = not apps.showing_personal and target == "case/" + apps.selected_case \
+					and apps.transcript_case != apps.selected_case and _at_end(target)
+			"Crews":
+				reading = target == apps.selected_crew and _at_end("crew/" + target)
+			"Police Line":
+				reading = _at_end("police")
+			"Cameras":
+				reading = target == "channel/" + str(surveillance.selected)
+	var preview := detail if detail not in [":cry:", ":sad:", ":smile:"] else "Отправлен смайлик"
+	_notifications.post(app, target, title, preview, TerminalUI.icon(APP_ICONS[app]), reading)
+
+
+func _at_end(channel: String) -> bool:
+	return apps.message_positions.get(channel, {}).get("at_end", true)
+
+
+func _open_notification(app: String, target: String) -> void:
+	if is_instance_valid(modal):
+		if modal_kind != "call" and modal_kind not in SIDE_ACTIVITIES:
+			return
+		_close_dialog(false)
+	match app:
+		"Dispatch":
+			if target == PersonalInbox.TARGET:
+				apps.show_personal()
+			else:
+				apps.show_case(target.trim_prefix("case/"), false)
+		"Запасы":
+			_open_dialog("supplies", {})
+			return
+		"Crews":
+			apps.selected_crew = target
+		"Cameras":
+			surveillance.select(int(target.trim_prefix("channel/")))
+	open_app(app)
+	_notifications.mark_read(app, target)
+
+
+func _receive_personal_message() -> void:
+	var reading := active_app == "Dispatch" and apps.showing_personal and not is_instance_valid(modal) \
+		and not main_popup.visible
+	_notifications.post("Dispatch", PersonalInbox.TARGET, "Личное сообщение", personal_inbox.contact_name(),
+		TerminalUI.icon("chat"), reading)
+	_horror_ambience.stream = PERSONAL_AMBIENCE
+	_horror_ambience.play()
+
+
+func _post_supply_warning(need: String, title: String, detail: String) -> void:
+	_notifications.post("Запасы", need, title, detail, TerminalUI.icon("cart"), modal_kind == "supplies")
+
+
+func _build_power_panel() -> void:
+	_power_tint = ColorRect.new()
+	_power_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_power_tint.color = Color(0.55, 0.03, 0.01, 0.12)
+	_power_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_power_tint.hide()
+	add_child(_power_tint)
+	move_child(_power_tint, _notifications.get_index())
+	_power_panel = TerminalUI.panel(base, "dialog", 5, 8)
+	TerminalUI.place(_power_panel, size.x * 0.5 - 158.0, 36, 316, 90)
+	_power_panel.hide()
+	var lines := TerminalUI.column(_power_panel, 4)
+	_power_text = TerminalUI.wrapped(lines, "")
+	_power_text.add_theme_color_override("font_color", TerminalUI.RED)
+	_generator_button = _button(lines, "Перезапустить генератор", _restart_generator)
+	_generator_button.set_meta("guide_target", "desktop/power")
+	TerminalUI.emphasis(_generator_button, TerminalUI.AMBER)
+
+
+func _restart_generator() -> void:
+	_open_dialog("generator", {})
+
+
+func _build_shift_activity(kind: String) -> void:
+	var activity := ShiftActivity.new()
+	activity.generator = kind == "generator"
+	activity.cue.connect(_activity_cue)
+	activity.motion_changed.connect(_activity_motion.bind(kind))
+	activity.completed.connect(_complete_activity.bind(kind))
+	modal_body.add_child(activity)
+	_button(modal_buttons, "К компьютеру" if activity.generator else "К запасам", _leave_activity.bind(kind))
+
+
+func _leave_activity(kind: String) -> void:
+	if kind == "coffee":
+		_open_dialog("supplies", {})
+	else:
+		_close_dialog()
+
+
+func _complete_activity(kind: String) -> void:
+	if modal_kind != kind or session.is_ended():
+		return
+	if kind == "generator":
+		(night as NightTwo).restart_generator()
+		_close_dialog()
+	else:
+		night.use_supply(1)
+		_open_dialog("supplies", {})
+
+
+func _build_office_view() -> void:
+	_activity_cue("steps")
+	var office := OfficeDoorView.new()
+	office.system = surveillance
+	office.night = night as NightTwo
+	office.cue.connect(_activity_cue)
+	if office.night != null:
+		office.patrol_requested.connect(office.night.request_sleeper_police)
+	modal_body.add_child(office)
+	_button(modal_buttons, "К компьютеру", _close_dialog)
+
+
+func _activity_cue(id: String) -> void:
+	match id:
+		"steps":
+			_activity_audio.stream = load("res://assets/audio/activity/office_steps.wav") as AudioStream
+			_activity_audio.play()
+		"breath":
+			_activity_audio.stream = _cue("operator_breath_a")
+			_activity_audio.play()
+		"latch":
+			_play_cue("light_switch_on")
+		"spill":
+			_play_cue("drink_sip")
+		"relay_tick":
+			effects.stream = preload("res://assets/audio/sfx/relay_tick.wav")
+			effects.play()
+
+
+func _activity_motion(active: bool, kind: String) -> void:
+	if not active:
+		_activity_audio.stop()
+		return
+	var filename := "generator_crank" if kind == "generator" else "coffee_stream"
+	var clip := load("res://assets/audio/activity/" + filename + ".wav").duplicate() as AudioStreamWAV
+	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+	clip.loop_end = roundi(clip.get_length() * clip.mix_rate)
+	_activity_audio.stream = clip
+	_activity_audio.play()
+
+
+func _refresh_power() -> void:
+	var second := night as NightTwo
+	var emergency := second.outage and not session.is_ended()
+	_power_tint.visible = emergency
+	_power_panel.visible = emergency and active_app.is_empty()
+	_ceiling_light.stream_paused = emergency
+	_power_text.text = "АВАРИЙНЫЙ РЕЖИМ · Линия недоступна" if session.dispatch_suspended else "РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна"
+	_generator_button.disabled = second.recovery_at != -1
+	_generator_button.text = "Генератор запускается…" if _generator_button.disabled else "Перезапустить генератор"
+
+
+func _on_power_changed() -> void:
+	_refresh_power()
+	_update_line_status()
+	var outage := (night as NightTwo).outage
+	if outage != _power_was_out:
+		_power_was_out = outage
+		if outage:
+			_close_dialog(false)
+			_hide_call()
+			_play_cue("computer_power_off")
+			_activate_app("")
+		else:
+			if modal_kind == "generator":
+				_close_dialog()
+			_play_cue("light_switch_on")
+	if saving_enabled:
+		_queue_autosave()
+
+
+func _on_visitor_changed(channel: int, present: bool) -> void:
+	if channel == 0 and present:
+		if not is_instance_valid(camera_view) or surveillance.selected != 0:
+			_play_cue("courier_knock_distant")
+	elif channel == 0:
+		_play_cue("crt_static_burst")
+
+
+func _notify_camera_faults() -> void:
+	if night is NightTwo and (night as NightTwo).outage:
+		return
+	if _last_notice_channel != surveillance.selected:
+		_last_notice_channel = surveillance.selected
+		if active_app == "Cameras":
+			_notifications.mark_read("Cameras", "channel/" + str(_last_notice_channel))
+	for index in range(SurveillanceSystem.CHANNELS.size()):
+		var state := surveillance.signal_state(index)
+		if state == SurveillanceSystem.SignalState.OFFLINE and not _offline_notified.has(index):
+			_offline_notified[index] = true
+			_post_notification("Cameras", "channel/" + str(index), "Камера %02d без сигнала" % (index + 1),
+				"Открой канал и перезагрузи камеру.")
+		elif state == SurveillanceSystem.SignalState.ONLINE:
+			_offline_notified.erase(index)
+
+
+func _notify_deliveries() -> void:
+	var courier_arrived := false
+	for order in shop_account.orders:
+		var number: int = order.number
+		if order.status == "arrived" and not _delivery_notified.has(number):
+			_delivery_notified[number] = true
+			courier_arrived = true
+			_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа",
+				"Курьер ждёт у наружной двери.")
+	if courier_arrived:
+		_courier_knock.play()
+
+
 func _restart_camera(index: int) -> void:
+	if night is NightTwo and not (night as NightTwo).can_restart_camera():
+		return
 	var generation := surveillance.begin_restart(index)
 	if generation < 0:
 		return
@@ -276,11 +771,18 @@ func _wallpaper_texture(id: String) -> Texture2D:
 
 
 func _build_launcher() -> void:
+	var service_logo := TextureRect.new()
+	service_logo.texture = FALLSBORO_SERVICE_LOGO
+	service_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	service_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	service_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	base.add_child(service_logo)
+	TerminalUI.place(service_logo, 22, 22, 88, 59)
 	var heading := TerminalUI.label(base, tr("FALLSBORO"), 24, true)
-	TerminalUI.place(heading, 34, 23, 310, 33)
+	TerminalUI.place(heading, 114, 24, 310, 33)
 	var caption := TerminalUI.label(base, tr("Municipal Emergency Services"), 15)
 	caption.modulate = TerminalUI.SOFT
-	TerminalUI.place(caption, 35, 59, 400, 25)
+	TerminalUI.place(caption, 115, 57, 400, 25)
 	launcher = TerminalUI.column(base, 15)
 	TerminalUI.place(launcher, 34, 108, 218, 325)
 	for app: String in APP_ICONS:
@@ -289,6 +791,7 @@ func _build_launcher() -> void:
 		var shortcut := _button(launcher, tr(app), open_app.bind(app), "", APP_ICONS[app], 49, 24)
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
+		_notifications.add_badge(shortcut, app)
 
 
 func _build_window() -> void:
@@ -298,6 +801,7 @@ func _build_window() -> void:
 	window.clip_contents = true
 	var layout := TerminalUI.column(window, 5)
 	var title_bar := TerminalUI.panel(layout, "titlebar", 6, 3)
+	title_bar.add_theme_stylebox_override("panel", TerminalUI.window_chrome())
 	var title_content := TerminalUI.row(title_bar, 5)
 	window_icon = TextureRect.new()
 	window_icon.custom_minimum_size = Vector2(19, 19)
@@ -305,6 +809,7 @@ func _build_window() -> void:
 	title_content.add_child(window_icon)
 	window_title = TerminalUI.label(title_content, "", 17, true)
 	window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	window_title.add_theme_color_override("font_color", Color("#e4f0f2"))
 	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34, 24)
 	minimize.custom_minimum_size.x = 36
 	minimize.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -313,6 +818,16 @@ func _build_window() -> void:
 	close.custom_minimum_size.x = 36
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.tooltip_text = tr("Close window")
+	if play_night_one:
+		_night_tip = TerminalUI.panel(layout, "section_header", 6, 4)
+		var tip_row := TerminalUI.row(_night_tip, 8)
+		_night_tip_text = TerminalUI.wrapped(tip_row, "", 13)
+		_night_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_night_tip_text.add_theme_color_override("font_color", TerminalUI.AMBER)
+		_continue_brief = _button(tip_row, "Дальше", _continue_demo)
+		TerminalUI.emphasis(_continue_brief)
+		_skip_brief = _button(tip_row, "Пропустить обучение", _finish_briefing)
+		_night_tip.hide()
 	page = MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.clip_contents = true
@@ -331,21 +846,41 @@ func _taskbar_top() -> float:
 
 func _build_taskbar() -> void:
 	var top := _taskbar_top()
-	var button_y := top + 8.0
+	var button_y := top + (TASKBAR_HEIGHT - TASKBAR_BUTTON_HEIGHT) * 0.5
 	var clock_left := size.x - DESKTOP_MARGIN - 8.0 - CLOCK_WIDTH
 	var call_left := clock_left - 34.0
 	var bar := TerminalUI.panel(base, "taskbar", 8, 0)
 	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TerminalUI.place(bar, DESKTOP_MARGIN, top, size.x - 2 * DESKTOP_MARGIN, TASKBAR_HEIGHT)
-	main_button = _button(base, tr("Main"), _toggle_main, "", "", 33)
-	TerminalUI.place(main_button, DESKTOP_MARGIN + 8, button_y, 70, 33)
+	main_button = _button(base, tr("Main"), _toggle_main, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+	main_button.icon = TERMINAL_OS_LOGO
+	main_button.add_theme_constant_override("icon_max_width", 18)
+	main_button.add_theme_constant_override("h_separation", 4)
+	main_button.add_theme_font_override("font", TerminalUI.BOLD)
+	TerminalUI.place(main_button, DESKTOP_MARGIN + 8, button_y, 92, TASKBAR_BUTTON_HEIGHT)
 	task_buttons = TerminalUI.row(base, 4)
 	var task_left := main_button.position.x + main_button.size.x + 7.0
-	TerminalUI.place(task_buttons, task_left, button_y, call_left - task_left - 4.0, 33)
-	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", 33)
+	TerminalUI.place(task_buttons, task_left, button_y, call_left - task_left - 4.0, TASKBAR_BUTTON_HEIGHT)
+	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", TASKBAR_BUTTON_HEIGHT)
 	call_button.tooltip_text = tr("Open call")
-	TerminalUI.place(call_button, call_left, button_y, 29, 33)
+	TerminalUI.place(call_button, call_left, button_y, 29, TASKBAR_BUTTON_HEIGHT)
 	call_button.hide()
+	if play_night_one:
+		_supplies_button = _button(base, "Запасы", _open_dialog.bind("supplies", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		_notifications.add_badge(_supplies_button, "Запасы")
+		_supplies_button.set_meta("guide_target", "desktop/supplies")
+		TerminalUI.place(_supplies_button, call_left - 87, button_y, 82, TASKBAR_BUTTON_HEIGHT)
+		_office_button = _button(base, "К двери", _open_dialog.bind("office_door", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		_office_button.tooltip_text = "Подойти к двери диспетчерской и посмотреть в глазок"
+		_office_button.set_meta("guide_target", "desktop/office_door")
+		TerminalUI.place(_office_button, call_left - 173, button_y, 81, TASKBAR_BUTTON_HEIGHT)
+		task_buttons.size.x -= 176.0
+		_eyelids = ColorRect.new()
+		_eyelids.color = Color(0.005, 0.008, 0.006, 0.0)
+		_eyelids.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_eyelids.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		add_child(_eyelids)
+	_taskbar_slots_width = task_buttons.size.x
 	var well := TerminalUI.panel(base, "clock_well", 6, 3)
 	TerminalUI.place(well, clock_left, button_y, CLOCK_WIDTH, 33)
 	clock = TerminalUI.label(well, "", 13)
@@ -356,42 +891,52 @@ func _build_taskbar() -> void:
 func _build_system_menu() -> void:
 	main_popup = TerminalUI.panel(base, "system_menu", 8, 6)
 	var items := TerminalUI.column(main_popup, 3)
-	for app: String in APP_ICONS:
-		if app != "End of Shift":
-			var launch := _button(items, tr(app), open_app.bind(app), "", APP_ICONS[app])
-			launch.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_workspace_button = _button(items, "Рабочий стол", _show_workspace, "", "", 29)
+	_workspace_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_workspace_button.hide()
+	var wallpaper_button := _button(items, tr("Wallpaper…"), _open_dialog.bind("wallpaper", {}))
+	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button = _button(items, tr("End of Shift"), open_app.bind("End of Shift"), "", "check")
 	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button.hide()
-	var wallpaper_button := _button(items, tr("Wallpaper…"), _open_dialog.bind("wallpaper", {}))
-	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if _developer_available():
+		var developer := _button(items, "Режим разработчика…", _open_dialog.bind("developer", {}))
+		developer.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	if saving_enabled:
+		var save := _button(items, "Сохранить смену…", _open_dialog.bind("save_shift", {}), "", "log")
+		save.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var title := _button(items, tr("Return to Title…"), _open_dialog.bind("title", {}))
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var off := _button(items, tr("Shut Down…"), _open_dialog.bind("shutdown", {}), "", "power")
 	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_position_system_menu(false)
+	main_popup.minimum_size_changed.connect(_position_system_menu, CONNECT_DEFERRED)
+	_position_system_menu()
 	main_popup.hide()
 
 
 func _refresh_taskbar(focus_active: bool = false) -> void:
 	TerminalUI.clear(task_buttons)
+	_taskbar_apps = _notification_tasks()
 	var focus: Control = main_button
-	var available_width := task_buttons.size.x - 4.0 * maxi(0, opened.size() - 1)
+	var available_width := _taskbar_slots_width - 4.0 * maxi(0, _taskbar_apps.size() - 1)
 	var preferred_widths: Array[float] = []
 	var total_width := 0.0
-	for app in opened:
+	for app in _taskbar_apps:
 		var font := TerminalUI.BOLD if app == active_app else TerminalUI.SANS
 		var label_width := font.get_string_size(tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var width := maxf(72, ceilf(label_width) + 20.0)
 		preferred_widths.append(width)
 		total_width += width
 	var width_scale := minf(1.0, available_width / maxf(1.0, total_width))
-	for index in range(opened.size()):
-		var app := opened[index]
-		var task := _button(task_buttons, tr(app), open_app.bind(app), "TaskButton")
+	for index in range(_taskbar_apps.size()):
+		var app := _taskbar_apps[index]
+		var task := _button(task_buttons, tr(app), open_app.bind(app), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		if app == "Dispatch":
+			task.set_meta("guide_target", "dispatch")
 		task.custom_minimum_size.x = floorf(preferred_widths[index] * width_scale)
 		task.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		task.tooltip_text = tr(app)
+		_notifications.add_badge(task, app)
 		if app == active_app:
 			TerminalUI.select(task, "task_button")
 			focus = task
@@ -399,24 +944,38 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 		focus.grab_focus()
 
 
-func _position_system_menu(with_handoff: bool) -> void:
-	var height := 412.0 if with_handoff else 377.0
+func _show_workspace() -> void:
+	main_popup.hide()
+	_activate_app("")
+
+
+func _position_system_menu() -> void:
+	var height := main_popup.get_combined_minimum_size().y
 	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
 
 
 func _show_handoff() -> void:
+	if night is NightTwo:
+		_refresh_power()
+	_close_dialog(false)
+	_notifications.dismiss_toasts()
+	if _eyelids != null:
+		_eyelids.hide()
 	handoff_button.show()
-	_position_system_menu(true)
+	_position_system_menu()
 	open_app("End of Shift")
 
 
 func _update_clock() -> void:
-	clock.text = "%s  %s" % [DispatchSession.DATE, session.time_label()]
+	clock.text = "%s  %s" % [session.date, session.time_label()]
 	_update_line_status()
 
 
 func _update_line_status() -> void:
-	if not session.call.is_empty():
+	if session.dispatch_suspended and not session.is_ended():
+		line_status.text = "АВАРИЙНЫЙ РЕЖИМ"
+		line_status.add_theme_color_override("font_color", TerminalUI.RED)
+	elif not session.call.is_empty():
 		line_status.text = tr("LINE IN USE")
 		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
 	elif session.is_ended():
@@ -428,15 +987,38 @@ func _update_line_status() -> void:
 
 
 func _toggle_main() -> void:
+	_workspace_button.visible = not active_app.is_empty()
+	_position_system_menu()
 	main_popup.visible = not main_popup.visible
 	if main_popup.visible:
-		main_popup.get_child(0).get_child(0).grab_focus()
+		for item: Control in main_popup.get_child(0).get_children():
+			if item.visible:
+				item.grab_focus()
+				break
 	else:
 		main_button.grab_focus()
 
 
 func _open_dialog(kind: String, context: Dictionary) -> void:
-	if shutting_down or (kind == "call" and session.call.is_empty()):
+	if kind == "next_night":
+		if night != null and night.summary_ready and shop_account.shift == 1:
+			save_automatically()
+			next_night_requested.emit()
+		return
+	if kind == "call":
+		_show_call()
+		return
+	if kind == "night_return" and night != null and night.summary_ready:
+		_return_title()
+		return
+	if shutting_down or (kind == "developer" and not _developer_available()):
+		return
+	if kind in SIDE_ACTIVITIES and (night == null or session.is_ended()):
+		return
+	if kind == "generator" and (not night is NightTwo or not (night as NightTwo).outage
+			or (night as NightTwo).recovery_at != -1):
+		return
+	if kind == "coffee" and (shop_account.inventory.get("coffee", 0) <= 0 or night.stamina.awake >= 100.0):
 		return
 	var kept_focus := previous_focus if is_instance_valid(modal) else get_viewport().gui_get_focus_owner()
 	_close_dialog(false)
@@ -447,9 +1029,13 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	modal_kind = kind
 	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	modal = ColorRect.new()
+	modal.set_meta("case_context", context.get("id", ""))
 	modal.color = Color(0.012, 0.023, 0.018, 0.76)
+	if kind == "office_door":
+		modal.color = Color(0.008, 0.011, 0.010, 0.96)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(modal)
+	move_child(modal, _notifications.get_index())
 	var center := CenterContainer.new()
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	modal.add_child(center)
@@ -458,10 +1044,16 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	var layout := TerminalUI.column(panel, 9)
 	var heading := TerminalUI.panel(layout, "titlebar", 6, 5)
 	var captions := {
-		"shutdown": "Shut Down", "title": "Return to Title", "new_case": "New Case", "edit_case": "Edit Case",
-		"verify": "Verify Address", "assign": "Send Crew", "report": "Police Report",
-		"close_case": "Close Case", "call": "Telephone", "wallpaper": "Desktop Wallpaper",
+		"shutdown": "Shut Down", "title": "Return to Title", "note": "Заметка диспетчера",
+		"assign": "Send Crew", "report": "Police Report",
+		"close_case": "Close Case", "wallpaper": "Desktop Wallpaper",
 		"shop_checkout": "Confirm Shop Order",
+		"supplies": "Запасы и самочувствие",
+		"generator": "Панель запуска генератора",
+		"coffee": "Кофе на рабочем месте",
+		"office_door": "У двери диспетчерской",
+		"developer": "Режим разработчика",
+		"save_shift": "Ручное сохранение",
 	}
 	TerminalUI.label(heading, tr(captions[kind]), 17, true)
 	modal_body = TerminalUI.column(layout, 6)
@@ -474,23 +1066,111 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			TerminalUI.emphasis(_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power"), TerminalUI.RED)
 			_cancel_button().grab_focus()
 		"title":
-			TerminalUI.muted(modal_body, tr("Return to the title screen and end this shift?"))
+			TerminalUI.muted(modal_body, "Смена сохранится. Продолжить можно из главного меню.")
 			_button(modal_buttons, tr("Return to Title"), _return_title)
 			_cancel_button().grab_focus()
-		"new_case", "edit_case":
-			_case_form(context.get("id", ""))
+		"note":
+			_case_note(context.get("id", ""))
 		"assign":
 			_assignment_form(context)
 		"report":
 			_report_form(context)
-		"verify", "close_case":
-			_case_confirmation(kind, context)
-		"call":
-			_phone_dialog()
+		"close_case":
+			_case_close_confirmation(context)
 		"wallpaper":
 			_wallpaper_dialog()
 		"shop_checkout":
 			_shop_checkout_dialog()
+		"supplies":
+			_supplies_dialog()
+		"generator", "coffee":
+			_build_shift_activity(kind)
+		"office_door":
+			_build_office_view()
+		"developer":
+			_developer_dialog()
+		"save_shift":
+			_save_shift_dialog()
+	if _guide != null:
+		_refresh_guide.call_deferred()
+
+
+func _developer_available() -> bool:
+	return OS.is_debug_build() or OS.get_cmdline_user_args().has("--dev")
+
+
+func _save_shift_dialog() -> void:
+	TerminalUI.label(modal_body, "Ночь 1 · %s" % session.time_label(), 17, true)
+	if ShiftSaves.exists(ShiftSaves.MANUAL):
+		TerminalUI.muted(modal_body, "Это заменит предыдущее ручное сохранение.")
+	var result := TerminalUI.label(modal_body, "", 14)
+	TerminalUI.emphasis(_button(modal_buttons, "Сохранить", func() -> void:
+		var error := ShiftSaves.write(ShiftSaves.MANUAL, _save_data())
+		result.text = "Сохранено." if error == OK else "Не удалось сохранить смену."
+		result.add_theme_color_override("font_color", TerminalUI.GREEN if error == OK else TerminalUI.AMBER)
+	))
+	_button(modal_buttons, "Закрыть", _close_dialog).grab_focus()
+
+
+func _developer_dialog() -> void:
+	var speed_row := TerminalUI.row(modal_body, 10)
+	TerminalUI.label(speed_row, "Ход смены", 14, true)
+	var speed := OptionButton.new()
+	speed_row.add_child(speed)
+	for factor: int in [0, 1, 4, 10]:
+		speed.add_item("Пауза" if factor == 0 else "×%d" % factor, factor)
+	speed.select(speed.get_item_index(_developer_speed))
+	speed.disabled = session.is_ended()
+	speed.item_selected.connect(func(index: int) -> void: _set_developer_speed(speed.get_item_id(index)))
+
+	var checkpoints := {DispatchSession.SHIFT_END: "Итоги смены"}
+	if night != null:
+		for event: Dictionary in night.incidents():
+			checkpoints[event.minute] = event.issue
+		checkpoints.merge(night.checkpoints())
+		checkpoints[NightOne.DEBRIEF_MINUTE] = "Звонок начальника перед концом смены"
+	var minutes := checkpoints.keys()
+	minutes.sort()
+	var jump_row := TerminalUI.row(modal_body, 8)
+	var jump := OptionButton.new()
+	jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	jump_row.add_child(jump)
+	for minute: int in minutes:
+		if minute > session.minute:
+			jump.add_item(checkpoints[minute], minute)
+	if jump.item_count == 0:
+		jump.add_item("Смена завершена")
+		jump.disabled = true
+	var go := _button(jump_row, "Перейти", func() -> void: _developer_advance_to(jump.get_selected_id()))
+	go.disabled = jump.disabled
+	_button(jump_row, "+15 мин", func() -> void: _developer_advance_to(session.minute + 15)).disabled = session.is_ended()
+
+	var preview := CheckBox.new()
+	preview.text = "Предпросмотр улучшенной камеры"
+	preview.button_pressed = _developer_camera_preview
+	preview.toggled.connect(func(value: bool) -> void:
+		_developer_camera_preview = value
+		if is_instance_valid(camera_view):
+			camera_view.preview_upgrade = value
+	)
+	modal_body.add_child(preview)
+	_button(modal_buttons, "Закрыть", _close_dialog).grab_focus()
+
+
+func _set_developer_speed(factor: int) -> void:
+	if session.is_ended():
+		return
+	_developer_speed = factor
+	if factor == 0:
+		clock_timer.stop()
+	else:
+		var normal_step := NightOne.MINUTE_SECONDS if night != null else GAME_MINUTE_SECONDS
+		clock_timer.start(normal_step / float(factor))
+
+
+func _developer_advance_to(minute: int) -> void:
+	_close_dialog(false)
+	session.advance_minutes(minute - session.minute)
 
 
 func _shop_checkout_dialog() -> void:
@@ -569,38 +1249,43 @@ func _apply_wallpaper(preview: TextureRect) -> void:
 	_activate_app("")
 
 
-func _case_form(id: String) -> void:
-	var record := session.case_by_id(id)
-	var fields := {}
-	for entry in [
-		["name", "Caller name"], ["phone", "Contact number"], ["address", "Reported address"],
-		["unit", "Unit / entrance"], ["issue", "Reported issue (required)"],
-	]:
-		var field := _modal_field(tr(entry[1]), 140)
-		field.text = record.get(entry[0], "")
-		fields[entry[0]] = field
-	fields.address.editable = str(record.get("crew", "")).is_empty()
-	if not fields.address.editable:
-		TerminalUI.muted(modal_body, tr("Recall the assigned crew before changing the address."), 13)
-	var save := _button(modal_buttons, tr("Create Case") if id.is_empty() else tr("Save Case"), _save_case.bind(fields, id))
-	save.disabled = fields.issue.text.strip_edges().is_empty()
-	fields.issue.text_changed.connect(func(text: String) -> void: save.disabled = text.strip_edges().is_empty())
+func _case_note(case_id: String) -> void:
+	var record := session.case_by_id(case_id)
+	var address: String = record.get("address", "")
+	if not address.is_empty():
+		var caption := TerminalUI.label(modal_body, address, 15, true)
+		caption.add_theme_color_override("font_color", TerminalUI.BLUE)
+	TerminalUI.label(modal_body, "Причина вызова", 13, true)
+	var note := OptionButton.new()
+	note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	modal_body.add_child(note)
+	var incident := _incident_reason(case_id)
+	var saved: String = record.get("issue", "")
+	var options := PackedStringArray([incident, "Нужно уточнить причину", ""])
+	if not saved.is_empty() and saved not in options:
+		options.append(saved)
+	for text in options:
+		note.add_item(text if not text.is_empty() else "Без заметки")
+		note.set_item_metadata(note.item_count - 1, text)
+	note.select(0 if saved.is_empty() else options.find(saved))
+	var save := _button(modal_buttons, "Сохранить заметку", _save_note.bind(case_id, note))
+	save.set_meta("guide_target", "save_note")
+	TerminalUI.emphasis(save)
 	_cancel_button()
-	fields.name.grab_focus()
+	note.grab_focus()
 
 
-func _save_case(fields: Dictionary, id: String) -> void:
-	var entry := {}
-	for key: String in fields:
-		entry[key] = fields[key].text
-	if id.is_empty():
-		id = session.create_case(entry)
-	elif not session.edit_case(id, entry):
-		return
-	if not id.is_empty():
-		apps.selected_case = id
-		_close_dialog(false)
-		open_app("Dispatch")
+func _save_note(case_id: String, note: OptionButton) -> void:
+	if session.set_case_note(case_id, note.get_selected_metadata()):
+		_close_dialog()
+
+
+func _incident_reason(case_id: String) -> String:
+	return night.incident_reason(case_id) if night != null else "Обращение жильца"
+
+
+func _referral_reason(case_id: String) -> String:
+	return night.referral_reason(case_id) if night != null else _incident_reason(case_id)
 
 
 func _assignment_form(context: Dictionary) -> void:
@@ -608,12 +1293,13 @@ func _assignment_form(context: Dictionary) -> void:
 	record_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	var crew_picker := OptionButton.new()
 	crew_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	TerminalUI.label(modal_body, tr("Confirmed case"), 13, true)
+	crew_picker.set_meta("guide_target", "crew_picker")
+	TerminalUI.label(modal_body, "Заявка с адресом", 13, true)
 	modal_body.add_child(record_picker)
 	TerminalUI.label(modal_body, tr("Available crew"), 13, true)
 	modal_body.add_child(crew_picker)
 	for record in session.cases:
-		if record.verified and record.status != "Closed" and record.crew.is_empty():
+		if session.can_assign_case(record):
 			if not context.has("id") or context.id == record.id:
 				record_picker.add_item(tr("%s · %s") % [record.id, record.address])
 				record_picker.set_item_metadata(record_picker.item_count - 1, record.id)
@@ -624,28 +1310,51 @@ func _assignment_form(context: Dictionary) -> void:
 	record_picker.fit_to_longest_item = false
 	crew_picker.fit_to_longest_item = false
 	if record_picker.item_count == 0:
-		record_picker.add_item(tr("No confirmed unassigned cases"))
+		record_picker.add_item("Нет свободных заявок с адресом")
 		record_picker.disabled = true
 	if crew_picker.item_count == 0:
 		crew_picker.add_item(tr("No crews available"))
 		crew_picker.disabled = true
-	var send := _button(modal_buttons, tr("Assign"), _assign.bind(record_picker, crew_picker))
-	send.disabled = record_picker.disabled or crew_picker.disabled or session.is_ended()
+	var error := TerminalUI.muted(modal_body, "")
+	error.add_theme_color_override("font_color", TerminalUI.AMBER)
+	error.hide()
+	var send := _button(modal_buttons, tr("Assign"), _assign.bind(record_picker, crew_picker, error))
+	send.set_meta("guide_target", "send_crew")
+	if _guide != null:
+		crew_picker.item_selected.connect(func(_index: int) -> void: _refresh_guide())
+	send.disabled = session.dispatch_suspended or record_picker.disabled or crew_picker.disabled or session.is_ended()
 	_cancel_button().grab_focus()
 
 
-func _assign(record: OptionButton, crew: OptionButton) -> void:
+func _assign(record: OptionButton, crew: OptionButton, error: Label) -> void:
 	if session.assign_crew(record.get_selected_metadata(), crew.get_selected_metadata()):
 		_close_dialog()
 		_play_cue("report_confirmed")
+	else:
+		error.text = "Назначение недоступно. Проверьте статус заявки и бригады."
+		error.show()
 
 
 func _report_form(context: Dictionary) -> void:
-	var case_id: String = context.get("id", "")
-	var record := session.case_by_id(case_id)
-	var address := _modal_field(tr("Incident address"), 140)
-	address.text = record.get("address", "")
-	var reason := _modal_field(tr("Reason for referral"), 250)
+	var picker := OptionButton.new()
+	picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	picker.fit_to_longest_item = false
+	TerminalUI.label(modal_body, "Открытая заявка", 13, true)
+	modal_body.add_child(picker)
+	for record in session.cases:
+		if record.status != "Closed" and not str(record.address_id).is_empty():
+			if not context.has("id") or context.id == record.id:
+				picker.add_item("%s · %s" % [record.id, record.address])
+				picker.set_item_metadata(picker.item_count - 1, record.id)
+	if picker.item_count == 0:
+		TerminalUI.muted(modal_body, "Нет открытых заявок с адресом.")
+		_cancel_button().grab_focus()
+		return
+	TerminalUI.label(modal_body, tr("Reason for referral"), 13, true)
+	var reason := TerminalUI.wrapped(modal_body, _referral_reason(picker.get_selected_metadata()))
+	picker.item_selected.connect(func(_index: int) -> void:
+		reason.text = _referral_reason(picker.get_selected_metadata())
+	)
 	TerminalUI.label(modal_body, tr("Priority"), 13, true)
 	var priority := OptionButton.new()
 	priority.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -653,70 +1362,472 @@ func _report_form(context: Dictionary) -> void:
 		priority.add_item(tr(level))
 		priority.set_item_metadata(priority.item_count - 1, level)
 	modal_body.add_child(priority)
-	var send := _button(modal_buttons, tr("Send Report"), _send_report.bind(address, reason, priority, case_id))
-	var update := func(_text: String) -> void:
-		send.disabled = session.is_ended() or address.text.strip_edges().is_empty() or reason.text.strip_edges().is_empty()
-	address.text_changed.connect(update)
-	reason.text_changed.connect(update)
-	update.call("")
+	var error := TerminalUI.muted(modal_body, "")
+	error.add_theme_color_override("font_color", TerminalUI.AMBER)
+	error.hide()
+	var send := _button(modal_buttons, tr("Send Report"), _send_report.bind(picker, priority, error))
+	send.disabled = session.dispatch_suspended or session.is_ended()
 	_cancel_button()
-	address.grab_focus()
+	picker.grab_focus()
 
 
-func _send_report(address: LineEdit, reason: LineEdit, priority: OptionButton, case_id: String) -> void:
-	if session.send_police_report(address.text, reason.text, priority.get_item_metadata(priority.selected), case_id):
+func _send_report(picker: OptionButton, priority: OptionButton, error: Label) -> void:
+	var case_id: String = picker.get_selected_metadata()
+	var record := session.case_by_id(case_id)
+	if session.send_police_report(record.get("address_id", ""), _referral_reason(case_id), priority.get_selected_metadata(), case_id):
 		_close_dialog(false)
 		open_app("Police Line")
 		_play_cue("report_confirmed")
-
-
-func _case_confirmation(kind: String, context: Dictionary) -> void:
-	var record := session.case_by_id(context.get("id", ""))
-	if kind == "verify":
-		TerminalUI.wrapped(modal_body, str(record.get("address", "")), 16, true)
-		TerminalUI.muted(modal_body, tr("Confirm this is the incident address."))
-		_button(modal_buttons, tr("Verify Address"), _apply_case_confirmation.bind(kind, record.id))
 	else:
-		TerminalUI.muted(modal_body, tr("Close %s and keep its messages in the shift log?") % record.id)
-		_button(modal_buttons, tr("Close Case"), _apply_case_confirmation.bind(kind, record.id))
+		error.text = "Нет связи, заявка закрыта или рапорт по ней уже отправлен."
+		error.show()
+
+
+func _case_close_confirmation(context: Dictionary) -> void:
+	var id: String = context.get("id", "")
+	TerminalUI.muted(modal_body, tr("Close %s and keep its messages in the shift log?") % id)
+	_button(modal_buttons, tr("Close Case"), _close_case.bind(id))
 	_cancel_button().grab_focus()
 
 
-func _apply_case_confirmation(kind: String, case_id: String) -> void:
-	if kind == "verify":
-		session.verify_address(case_id)
-	else:
-		session.close_case(case_id)
+func _close_case(case_id: String) -> void:
+	session.close_case(case_id)
 	_close_dialog()
+
+
+func _build_call_panel() -> void:
+	_call_panel = TerminalUI.panel(self, "dialog", 8, 11)
+	_call_panel.z_index = 18
+	_call_panel.custom_minimum_size.x = CALL_WIDTH
+	_call_panel.minimum_size_changed.connect(_fit_call_panel, CONNECT_DEFERRED)
+	var layout := TerminalUI.column(_call_panel, 7)
+	_call_body = TerminalUI.column(layout, 6)
+	_call_actions = HFlowContainer.new()
+	_call_actions.add_theme_constant_override("h_separation", 5)
+	_call_actions.add_theme_constant_override("v_separation", 5)
+	_call_actions.alignment = FlowContainer.ALIGNMENT_END
+	layout.add_child(_call_actions)
+	layout.sort_children.connect(_fit_call_panel, CONNECT_DEFERRED)
+	_call_panel.hide()
+
+
+func _show_call() -> void:
+	if shutting_down or session.call.is_empty():
+		return
+	if session.call.direction == "Incoming" and session.call.status == "Ringing":
+		_notifications.incoming_call(session.call_party_label())
+		return
+	_call_panel.show()
+	_notifications.call_panel_open(true)
+	_render_call()
+
+
+func _hide_call() -> void:
+	_call_panel.hide()
+	_notifications.call_panel_open(false)
+	if _guide != null:
+		_refresh_guide.call_deferred()
+
+
+func _render_call() -> void:
+	TerminalUI.clear(_call_body)
+	TerminalUI.clear(_call_actions)
+	_phone_dialog()
+	_fit_call_panel.call_deferred()
+	if _guide != null:
+		_refresh_guide.call_deferred()
+
+
+func _fit_call_panel() -> void:
+	if not _call_panel.visible:
+		return
+	# Wrapped labels and the button flow update their minimum size after layout.
+	var minimum := _call_panel.get_combined_minimum_size()
+	_call_panel.size = Vector2(CALL_WIDTH, minimum.y)
+	_call_panel.position = Vector2(size.x - CALL_WIDTH - 22, CALL_TOP)
 
 
 func _phone_dialog() -> void:
 	var state := session.call
-	TerminalUI.wrapped(modal_body, tr("%s call · %s") % [tr(state.direction), session.call_party_label()], 17, true)
-	TerminalUI.muted(modal_body, tr(state.status))
-	var list := TerminalUI.scrolling(modal_body)
-	list.get_parent().custom_minimum_size.y = 115
+	if night != null and night.is_boss_call():
+		_boss_phone_dialog(state)
+		return
+	var source: Dictionary = session.incoming.get(state.source_id, {})
+	var record := session.case_by_id(source.get("case_id", state.get("context_case", "")))
+	var heading := TerminalUI.column(TerminalUI.panel(_call_body, "section_header", 5, 8), 2)
+	var title := TerminalUI.row(heading, 6)
+	var caller := TerminalUI.label(title, session.call_party_label(), 20, true)
+	caller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	caller.add_theme_color_override("font_color", TerminalUI.BLUE)
+	var status := TerminalUI.label(title, "На связи" if state.status == "Connected" else tr(state.status), 12, true)
+	status.add_theme_color_override("font_color", TerminalUI.status_color(state.status))
+	var address: String = record.get("address", "")
+	if not address.is_empty():
+		TerminalUI.wrapped(heading, address + (" · " + str(record.unit) if not str(record.unit).is_empty() else ""), 13, true) \
+			.add_theme_color_override("font_color", TerminalUI.AMBER)
+	if record.get("priority") == "urgent" and int(record.get("deadline", 0)) > 0:
+		TerminalUI.label(heading, "Срочная · до " + DispatchSession.format_time(record.deadline), 12, true) \
+			.add_theme_color_override("font_color", TerminalUI.RED)
+	var list := TerminalUI.scrolling(_call_body)
+	list.get_parent().custom_minimum_size.y = 166
+	if state.messages.is_empty():
+		TerminalUI.muted(list, "Ожидаем собеседника…")
 	for message: Dictionary in state.messages:
-		TerminalUI.wrapped(list, tr("%s · %s: %s") % [message.time, tr(message.role), message.text])
+		TerminalUI.phone_entry(list, message, session.call_party_label(), address)
 	if state.status == "Connected":
-		var reply := TerminalUI.field(modal_body, tr("Speak…"))
-		var send := _button(modal_buttons, tr("Send"), _speak.bind(reply))
-		send.disabled = true
-		reply.text_changed.connect(func(text: String) -> void: send.disabled = text.strip_edges().is_empty())
-		reply.text_submitted.connect(func(_text: String) -> void: _speak(reply))
-		reply.grab_focus()
-	if state.status == "Ringing" and state.direction == "Incoming":
-		_button(modal_buttons, tr("Answer"), session.connect_call)
-		_button(modal_buttons, tr("Decline"), session.end_call)
-	else:
-		_button(modal_buttons, tr("End Call"), session.end_call)
-	var hide_call := _button(modal_buttons, tr("Hide"), _close_dialog)
+		if not source.is_empty():
+			if night != null:
+				var prompts := night.resident_prompts(source.case_id)
+				if not prompts.is_empty():
+					var choices := TerminalUI.column(_call_body, 3)
+					TerminalUI.muted(choices, "Что спросить", 12)
+					for text in prompts:
+						var question := _button(choices, text, night.ask_resident.bind(source.case_id, text, true), "", "", 28)
+						question.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			var accept := _button(_call_actions, "Принять заявку", _accept_call_case.bind(source.case_id), "", "check")
+			accept.disabled = session.dispatch_suspended
+			TerminalUI.emphasis(accept)
+		elif state.tag == DispatchReplies.POLICE_TAG:
+			var context_case: String = state.get("context_case", "")
+			if not context_case.is_empty() and session.case_by_id(context_case).get("status") != "Closed":
+				var refer := _button(_call_body, "Объяснить ситуацию и запросить патруль",
+					_refer_from_phone.bind(context_case), "", "", 32)
+				refer.disabled = session.dispatch_suspended
+				TerminalUI.emphasis(refer, TerminalUI.BLUE)
+			for text in apps.replies.police_prompts():
+				var question := _button(_call_body, text, apps.replies.ask_police.bind(text, true), "", "", 28)
+				question.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_button(_call_actions, tr("End Call"), session.end_call)
+	_button(_call_actions, tr("Hide"), _hide_call)
+	_scroll_to_latest_call_line(list.get_parent() as ScrollContainer)
+
+
+func _scroll_to_latest_call_line(scroll: ScrollContainer) -> void:
+	await get_tree().process_frame
+	await get_tree().process_frame
+	if is_instance_valid(scroll) and not scroll.is_queued_for_deletion():
+		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+
+
+func _refer_from_phone(case_id: String) -> void:
+	var address: String = session.case_by_id(case_id).get("address_id", "")
+	if session.send_police_report(address, _referral_reason(case_id), "Urgent", case_id):
+		_hide_call()
+		open_app("Police Line")
+		_play_cue("report_confirmed")
+
+
+func _boss_phone_dialog(state: Dictionary) -> void:
+	_call_body.custom_minimum_size.x = 366
+	var ringing: bool = state.status == "Ringing"
+	var accent := TerminalUI.AMBER if ringing else TerminalUI.GREEN
+	var caller := TerminalUI.row(TerminalUI.panel(_call_body, "section_header", 6, 9), 12)
+	var icon := TextureRect.new()
+	icon.texture = TerminalUI.icon("phone")
+	icon.modulate = accent
+	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	icon.custom_minimum_size = Vector2(36, 36)
+	caller.add_child(icon)
+	var caller_text := TerminalUI.column(caller, 2)
+	caller_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TerminalUI.label(caller_text, "Начальник", 24, true)
+	TerminalUI.muted(caller_text, "Внутренняя линия", 13)
+	var status := TerminalUI.label(caller, "●  Входящий" if ringing else "●  На связи", 14, true)
+	status.add_theme_color_override("font_color", accent)
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	if not ringing:
+		var speech := TerminalUI.column(TerminalUI.panel(_call_body, "text_well", 6, 12), 6)
+		var heading := "Итоги смены" if state.tag == NightOne.DEBRIEF else "Инструктаж"
+		if state.tag == NightOne.INTRO and night.brief_step >= 0 and night.brief_step < night.briefing().size():
+			heading = "%s  ·  %d/%d" % [heading, night.brief_step + 1, night.briefing().size()]
+		var caption := TerminalUI.label(speech, heading, 13, true)
+		caption.add_theme_color_override("font_color", TerminalUI.BLUE)
+		var latest: String = state.messages.back().text if not state.messages.is_empty() else "Соединение…"
+		TerminalUI.wrapped(speech, latest, 19)
+		if state.messages.size() > 1:
+			var history := TerminalUI.button(_call_body, "Скрыть историю" if _boss_history_open else "История звонка",
+				_toggle_boss_history, "", "log", 29)
+			history.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if _boss_history_open:
+				var previous := TerminalUI.scrolling(_call_body)
+				(previous.get_parent() as ScrollContainer).custom_minimum_size.y = 92
+				for message: Dictionary in state.messages.slice(0, state.messages.size() - 1):
+					TerminalUI.wrapped(previous, message.text, 14)
+		if state.tag == NightOne.INTRO and night.brief_step < night.briefing().size():
+			var skip := _button(_call_body, "Пропустить обучение", _finish_briefing, "", "", 29)
+			skip.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	_boss_phone_controls(state)
+
+
+func _toggle_boss_history() -> void:
+	_boss_history_open = not _boss_history_open
+	_show_call()
+
+
+func _boss_phone_controls(state: Dictionary) -> void:
 	if state.status == "Ringing":
-		hide_call.grab_focus()
+		_focus_boss_button(_button(_call_actions, "Ответить", session.connect_call))
+	elif state.tag == NightOne.DEBRIEF:
+		if not state.messages.is_empty():
+			_focus_boss_button(_button(_call_actions, "Закончить разговор", session.end_call))
+	elif night.brief_step >= 0:
+		var step: Dictionary = night.briefing()[night.brief_step]
+		if night.demo_viewed:
+			_focus_boss_button(_button(_call_actions, "К упражнению", _show_brief_app.bind(step.app)))
+		else:
+			_focus_boss_button(_button(_call_actions, "Открыть «%s»" % step.label, _show_brief_app.bind(step.app)))
+	_button(_call_actions, "Свернуть", _hide_call)
 
 
-func _speak(reply: LineEdit) -> void:
-	session.add_call_line("Dispatcher", reply.text)
+func _focus_boss_button(button: Button) -> void:
+	button.set_meta("guide_target", "boss")
+	var hint := "Открой приложение, о котором говорит начальник."
+	match button.text:
+		"Ответить":
+			hint = "Прими звонок начальника."
+		"К упражнению":
+			hint = "Вернись к подсказке в приложении."
+		"Закончить разговор":
+			hint = "В шесть утра итоги откроются сами."
+	button.set_meta("guide_caption", hint)
+	TerminalUI.emphasis(button)
+
+
+func _show_brief_app(app: String) -> void:
+	night.demo_viewed = true
+	_hide_call()
+	if app.is_empty():
+		_activate_app("")
+	else:
+		open_app(app)
+
+
+func _finish_briefing() -> void:
+	night.skip_briefing()
+	open_app("Dispatch")
+
+
+func _continue_demo() -> void:
+	var chapter := night.brief_demo()
+	if chapter.is_empty():
+		return
+	if active_app != chapter.app:
+		_show_brief_app(chapter.app)
+		return
+	var tip: Dictionary = chapter.steps[night.demo_step]
+	if tip.has("action") and not _demo_action_done(tip.action):
+		return
+	var previous := night.brief_step
+	night.next_demo_step()
+	if night.brief_step != previous:
+		_show_call()
+
+
+func _demo_action_done(action: String) -> bool:
+	match action:
+		"select_plumber":
+			return apps.selected_crew == "Plumbing 01"
+		"select_camera_02":
+			return surveillance.selected == 1
+		"select_camera_01":
+			return surveillance.selected == 0
+		"lock_street":
+			return surveillance.door_state(0) == SurveillanceSystem.Door.LOCKED
+		"show_equipment":
+			return is_instance_valid(shop_view) and shop_view.tab == "equipment"
+		"show_orders":
+			return is_instance_valid(shop_view) and shop_view.tab == "orders"
+	return false
+
+
+func _complete_demo_action(chapter_index: int, step_index: int) -> void:
+	if (night.brief_step != chapter_index or night.demo_step != step_index
+			or _call_panel.visible or is_instance_valid(modal)):
+		return
+	var chapter := night.brief_demo()
+	if not chapter.is_empty() and active_app == chapter.app:
+		_continue_demo()
+
+
+func _refresh_night() -> void:
+	if night is NightTwo:
+		_refresh_power()
+	_supplies_button.disabled = session.is_ended()
+	_office_button.disabled = session.is_ended()
+	TerminalUI.emphasis(_supplies_button, TerminalUI.AMBER if night.stamina.values().min() < 47.0 else TerminalUI.SOFT)
+	var chapter := night.brief_demo()
+	var demo := not chapter.is_empty()
+	_continue_brief.visible = demo
+	_skip_brief.visible = demo
+	var alert := ""
+	if demo:
+		var tip: Dictionary = chapter.steps[night.demo_step]
+		var here: bool = active_app == chapter.app
+		alert = "Инструктаж · %s · %d/%d" % [chapter.label, night.demo_step + 1, chapter.steps.size()]
+		_continue_brief.text = "Дальше" if here else "К упражнению"
+		_continue_brief.disabled = here and tip.has("action") and not _demo_action_done(tip.action)
+		if here and tip.has("action") and not _continue_brief.disabled:
+			_complete_demo_action.call_deferred(night.brief_step, night.demo_step)
+	elif not session.is_ended() and not (night is NightTwo and (night as NightTwo).outage) and session.minute >= NightOne.SUPPLIES_MINUTE and night.stamina.values().min() < 46.0:
+		alert = "Тяжелеют веки. В «Запасах» можно выпить кофе, воды или перекусить."
+		if night.stamina.awake >= 46.0:
+			alert = "Проверьте голод и жажду в «Запасах»."
+	if not demo and not session.is_ended():
+		var offline := PackedStringArray()
+		for index in range(SurveillanceSystem.CHANNELS.size()):
+			if surveillance.signal_state(index) == SurveillanceSystem.SignalState.OFFLINE:
+				offline.append("%02d" % (index + 1))
+		if not offline.is_empty():
+			alert = "Камера без сигнала: %s. Выберите канал и перезагрузите его." % ", ".join(offline)
+	_night_tip.visible = not alert.is_empty() and not (active_app == "Dispatch" and apps.showing_personal)
+	_night_tip_text.text = alert
+	if modal_kind == "supplies":
+		_refresh_supplies()
+	_refresh_guide.call_deferred()
+
+
+func _refresh_guide() -> void:
+	if shutting_down or night == null:
+		_guide.point_to(null)
+		return
+	var cat_source: Dictionary = session.incoming.get(NightOne.CAT, {})
+	var case_id: String = cat_source.get("case_id", "")
+	if is_instance_valid(modal):
+		_guide.point_to(null)
+		match modal_kind:
+
+			"note":
+				if not case_id.is_empty() and modal.get_meta("case_context", "") == case_id:
+					_guide.point_to(_guide_target(modal, "save_note"), "Выбери причину вызова из списка и сохрани заметку.")
+			"assign":
+				if not case_id.is_empty() and modal.get_meta("case_context", "") == case_id:
+					var picker := _guide_target(modal, "crew_picker") as OptionButton
+					if picker != null and not picker.disabled and picker.get_selected_metadata() != "Plumbing 01":
+						_guide.point_to(picker, "Открой список и выбери бригаду сантехников.")
+					else:
+						_guide.point_to(_guide_target(modal, "send_crew"), "Отправь бригаду на адрес.")
+		return
+	if night.is_boss_call() and (not night is NightTwo or session.call.tag == NightOne.INTRO):
+		if session.call.status == "Ringing" and session.call.direction == "Incoming":
+			_guide.point_to(_notifications.answer_button, "Прими звонок начальника.")
+		elif _call_panel.visible:
+			var action := _guide_target(_call_panel, "boss") as Button
+			if action != null:
+				_guide.point_to(action, action.get_meta("guide_caption"))
+		else:
+			var chapter := night.brief_demo()
+			if chapter.is_empty():
+				_guide.point_to(call_button, "Открой звонок начальника.")
+			elif active_app != chapter.app:
+				_guide.point_to(_continue_brief, "Вернись в «%s», чтобы продолжить." % chapter.label)
+			else:
+				var tip: Dictionary = chapter.steps[night.demo_step]
+				if tip.target == "desktop/power" and not _power_panel.visible:
+					_guide.point_to(_continue_brief, tip.tip)
+					return
+				var root := base if str(tip.target).begins_with("desktop/") else page
+				_guide.point_to(_guide_target(root, tip.target), tip.tip)
+		return
+	_guide.point_to(null)
+	if night is NightTwo and _power_panel.is_visible_in_tree() and not _generator_button.disabled:
+		_guide.point_to(_generator_button, "Запусти генератор. Входящие появятся после восстановления линии.")
+		return
+	if cat_source.is_empty() or night.outcomes.has(NightOne.CAT) or session.is_ended():
+		return
+	if session.minute >= NightOne.CAT_GUIDE_END_MINUTE and apps.selected_case != case_id:
+		return
+	var record := session.case_by_id(case_id)
+	if record.get("status", "") == "Closed":
+		return
+	var crew_id: String = record.get("crew", "")
+	if not crew_id.is_empty():
+		if not night.crew_updates(crew_id, case_id).is_empty():
+			if active_app == "Dispatch" and apps.selected_case == case_id:
+				_guide.point_to(_guide_target(page, "crew_chat"), "Открой чат бригады, чтобы передать ответы Лены.")
+			elif active_app == "Crews" and apps.selected_crew == crew_id:
+				_guide.point_to(_guide_target(page, "crew/forward"), "Передай бригаде то, что узнал у Лены.")
+		return
+	if active_app != "Dispatch":
+		_guide.point_to(_guide_target(task_buttons, "dispatch"), "Вернись в диспетчерскую к заявке Лены.")
+	elif apps.showing_personal:
+		_guide.point_to(_guide_target(page, "dispatch/work"), "Открой вкладку «Заявки».")
+	elif apps.selected_case != case_id:
+		_guide.point_to(_guide_target(page, "case/" + case_id), "Открой заявку о кошке.")
+	else:
+		var question := _guide_target(page, "question/looks")
+		if question == null:
+			question = _guide_target(page, "question/stay")
+		if question != null:
+			_guide.point_to(question, "Можно уточнить детали у Лены перед выездом.")
+		else:
+			_guide.point_to(_guide_target(page, "assign"), "Отправь сантехников на вызов.")
+
+
+func _guide_target(parent: Node, key: String) -> Control:
+	for item: Control in parent.find_children("*", "Control", true, false):
+		if item.get_meta("guide_target", "") == key and item.is_visible_in_tree():
+			if item is BaseButton and item.disabled:
+				continue
+			return item
+	return null
+
+
+func _supplies_dialog() -> void:
+	_notifications.mark_read("Запасы")
+	_supply_labels.clear()
+	_supply_buttons.clear()
+	for pair in [["Бодрость", "awake"], ["Сытость", "full"], ["Жажда", "thirst"]]:
+		_supply_labels[pair[1]] = TerminalUI.label(modal_body, "", 16, true)
+	var stock := TerminalUI.column(modal_body, 4)
+	for index in range(NightOne.SUPPLIES.size()):
+		var supply_id: String = NightOne.SUPPLIES[index].id
+		var action := _open_dialog.bind("coffee", {}) if supply_id == "coffee" else night.use_supply.bind(index)
+		var button := _button(stock, "", action, "", "", 36)
+		button.icon = load("%sshop/icons/%s_24.png" % [TerminalUI.ASSETS, supply_id]) as Texture2D
+		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		_supply_buttons.append(button)
+	_button(modal_buttons, "В магазин", _open_shop_from_supplies, "", "cart")
+	_button(modal_buttons, "Закрыть", _close_dialog, "", "close").grab_focus()
+	_refresh_supplies()
+
+
+func _refresh_supplies() -> void:
+	for pair in [["Бодрость", "awake"], ["Сытость", "full"], ["Жажда", "thirst"]]:
+		var level: float = night.stamina[pair[1]]
+		var title: String = pair[0]
+		var label: Label = _supply_labels[pair[1]]
+		label.text = "%s · %d%%" % [title, roundi(100.0 - level if pair[1] == "thirst" else level)]
+		var color := TerminalUI.RED if level <= 18.0 else (TerminalUI.AMBER if level <= 45.0 else TerminalUI.GREEN)
+		label.add_theme_color_override("font_color", color)
+	for index in range(NightOne.SUPPLIES.size()):
+		var supply: Dictionary = NightOne.SUPPLIES[index]
+		var stock: int = shop_account.inventory.get(supply.id, 0)
+		var button := _supply_buttons[index]
+		var caption: String = "Налить кофе" if supply.id == "coffee" else supply.label
+		button.text = "%s · %d" % [caption, stock]
+		button.disabled = stock <= 0 or night.stamina[supply.need] >= 100.0 or session.is_ended()
+		button.tooltip_text = "Нет в запасах" if stock <= 0 else ("Потребность уже восполнена" if night.stamina[supply.need] >= 100.0 else "")
+
+
+func _open_shop_from_supplies() -> void:
+	_close_dialog(false)
+	open_app("Shop")
+
+
+func _play_supply_sound(id: String) -> void:
+	_consumption_audio.stream = _cue("food_bite" if id == "food" else "drink_sip")
+	_consumption_audio.play()
+
+
+func _doze() -> void:
+	if night is NightTwo and ((night as NightTwo).outage or session.minute >= NightTwo.PHOTO_MINUTE):
+		return
+	var tween := create_tween()
+	tween.tween_property(_eyelids, "color:a", 0.81, 0.25)
+	tween.tween_property(_eyelids, "color:a", 0.0, 0.46)
 
 
 func _call_changed() -> void:
@@ -724,29 +1835,41 @@ func _call_changed() -> void:
 	call_button.visible = not state.is_empty()
 	_update_line_status()
 	if state.is_empty():
-		if modal_kind == "call":
-			_close_dialog()
+		_boss_history_open = false
+		_notifications.incoming_call()
+		_hide_call()
 		phone.stop()
+		_voice.stop()
 		last_call_status = ""
 		_play_cue("phone_hangup")
 	elif last_call_status != state.status:
 		last_call_status = state.status
 		if state.status == "Connected":
+			if modal_kind in SIDE_ACTIVITIES:
+				_close_dialog(false)
+			_notifications.incoming_call()
 			phone.stop()
 			_play_cue("phone_pickup")
-		else:
-			phone.stream = _cue("phone_incoming_loop" if state.direction == "Incoming" else "phone_ringback_loop")
+			_show_call()
+		elif state.direction == "Incoming":
+			_notifications.incoming_call(session.call_party_label())
+			phone.stream = _cue("phone_incoming_loop")
 			phone.play()
-		if modal_kind.is_empty() or modal_kind == "call":
-			_open_dialog("call", {})
-	elif modal_kind == "call":
-		_open_dialog("call", {})
+		else:
+			phone.stream = _cue("phone_ringback_loop")
+			phone.play()
+			_show_call()
+	elif _call_panel.visible:
+		_render_call()
+	if _guide != null:
+		_refresh_guide.call_deferred()
 	_refresh_page()
 
 
-func _modal_field(caption: String, limit: int) -> LineEdit:
-	TerminalUI.label(modal_body, caption, 13, true)
-	return TerminalUI.field(modal_body, "", limit)
+func _accept_call_case(id: String) -> void:
+	if session.accept_resident_call(id):
+		apps.show_case(id)
+		open_app("Dispatch")
 
 
 func _cancel_button() -> Button:
@@ -754,6 +1877,8 @@ func _cancel_button() -> Button:
 
 
 func _close_dialog(restore_focus: bool = true) -> void:
+	if modal_kind in SIDE_ACTIVITIES and is_instance_valid(_activity_audio):
+		_activity_audio.stop()
 	if is_instance_valid(modal):
 		remove_child(modal)
 		modal.queue_free()
@@ -766,22 +1891,108 @@ func _close_dialog(restore_focus: bool = true) -> void:
 		else:
 			_refresh_taskbar(true)
 	previous_focus = null
+	if _guide != null:
+		_refresh_guide.call_deferred()
 
 
 func _return_title() -> void:
 	_close_dialog(false)
+	save_automatically()
 	stop_audio()
 	return_to_title.emit()
+
+
+func _reboot_terminal() -> void:
+	if rebooting or shutting_down:
+		return
+	rebooting = true
+	_close_dialog(false)
+	main_popup.hide()
+	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	phone.stream_paused = true
+	_voice.stream_paused = true
+	_computer_hum.stop()
+	_horror.stream = REBOOT_CUT
+	_horror.play()
+	var screen := ColorRect.new()
+	screen.color = Color("#713e38")
+	screen.z_index = 40
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(screen)
+	await get_tree().create_timer(0.085).timeout
+	screen.color = Color("#070908")
+	await get_tree().create_timer(0.58).timeout
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(center)
+	var boot := TerminalUI.column(center, 13)
+	var logo := TextureRect.new()
+	logo.texture = TERMINAL_OS_LOGO
+	logo.custom_minimum_size.y = 48
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	boot.add_child(logo)
+	var status := TerminalUI.timestamp(boot, "ВОССТАНОВЛЕНИЕ СЕАНСА…")
+	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	status.add_theme_color_override("font_color", Color("#eaaa9d"))
+	_horror_ambience.stream = REBOOT_AMBIENCE
+	_horror_ambience.play()
+	_hard_drive_boot.play()
+	await get_tree().create_timer(1.0).timeout
+	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	if not session.is_ended():
+		opened.clear()
+		visible_apps.clear()
+		_activate_app("")
+	_show_emergency_mode()
+	phone.stream_paused = false
+	_voice.stream_paused = false
+	_computer_hum.volume_db = -32.0
+	_computer_hum.play()
+	create_tween().tween_property(_computer_hum, "volume_db", COMPUTER_HUM_DB, 0.65)
+	screen.queue_free()
+	rebooting = false
+
+
+func _show_emergency_mode() -> void:
+	var wash := ColorRect.new()
+	wash.name = "EmergencyDisplay"
+	wash.color = Color(0.56, 0.025, 0.015, 0.34)
+	wash.z_index = 12
+	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_content.add_child(wash)
+	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
+	var banner := PanelContainer.new()
+	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("#321715")
+	plate.border_color = Color("#d97060")
+	plate.set_border_width_all(1)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		plate.set_content_margin(side, 6)
+	banner.add_theme_stylebox_override("panel", plate)
+	wash.add_child(banner)
+	TerminalUI.place(banner, (size.x - 236.0) * 0.5, 21, 236, 32)
+	var label := TerminalUI.timestamp(banner, "АВАРИЙНЫЙ РЕЖИМ")
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.add_theme_color_override("font_color", Color("#ffc4b8"))
+
+	var fade := create_tween()
+	fade.tween_interval(EMERGENCY_DISPLAY_SECONDS)
+	fade.tween_property(wash, "modulate:a", 0.0, 0.45)
+	fade.tween_callback(wash.queue_free)
 
 
 func _shutdown() -> void:
 	if shutting_down:
 		return
 	_close_dialog(false)
+	save_automatically()
 	shutting_down = true
 	clock_timer.stop()
 	phone.stop()
-	_play_cue("crt_shutdown")
+	_play_cue("computer_power_off")
 	var tween := create_tween()
 	tween.tween_property(screen_content, "modulate", Color(0.44, 0.62, 0.51), 0.20)
 	tween.tween_property(screen_content, "scale:y", 0.004, 0.24).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -805,19 +2016,62 @@ func _shutdown_line() -> void:
 
 
 func _build_audio() -> void:
+	_voice = _player(&"Effects")
+	_phone_voices["boss"] = _voice_variants([
+		preload("res://assets/audio/dispatch/phone_murmur_boss_a.wav"),
+		preload("res://assets/audio/dispatch/phone_murmur_boss_b.wav"),
+	])
+	_phone_voices["male"] = preload("res://assets/audio/dispatch/phone_murmur_male.wav")
+	_phone_voices["female"] = _voice_variants([
+		preload("res://assets/audio/dispatch/phone_murmur_female_a.wav"),
+		preload("res://assets/audio/dispatch/phone_murmur_female_b.wav"),
+	])
+	_notice_audio = _player(&"Effects", -2.0)
+	_notice_audio.stream = _cue("chat_incoming")
 	effects = _player(&"Effects")
+	_activity_audio = _player(&"Effects", -9.0)
+	_consumption_audio = _player(&"Effects", -5.0)
+	_hard_drive_boot = _player(&"Effects", -10.0)
+	_hard_drive_boot.stream = _cue("hard_drive_boot")
+	_courier_knock = _player(&"Effects", -10.0)
+	_courier_knock.stream = _cue("courier_knock_distant")
+	_horror = _player(&"Effects", -2.0)
+	_horror_ambience = _player(&"Ambience", -5.0)
 	ui_click = _player(&"Effects", -3.0)
 	ui_click.stream = CLICK
 	phone = _player(&"Effects", -3.0)
-	keyboard = _player(&"Effects", -5.0)
-	wind = _player(&"Ambience", -7.0)
+	wind = _player(&"Ambience", OUTSIDE_WIND_DB)
 	wind.stream = _cue("winter_wind_loop")
 	wind.play()
-	get_viewport().gui_focus_changed.connect(_focus_changed)
+	_computer_hum = _player(&"Ambience", -32.0)
+	_computer_hum.stream = _cue("computer_running_loop")
+	_computer_hum.play()
+	_ceiling_light = _player(&"Ambience", -42.0)
+	_ceiling_light.stream = _cue("ceiling_light_loop")
+	_ceiling_light.play()
+	var room_fade := create_tween().set_parallel()
+	room_fade.tween_property(_computer_hum, "volume_db", COMPUTER_HUM_DB, 0.9)
+	room_fade.tween_property(_ceiling_light, "volume_db", CEILING_LIGHT_DB, 0.9)
+
+
+func _voice_variants(clips: Array[AudioStream]) -> AudioStreamRandomizer:
+	var murmurs := AudioStreamRandomizer.new()
+	murmurs.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	for index in range(clips.size()):
+		murmurs.add_stream(index, clips[index])
+	return murmurs
+
+
+func _play_phone_voice() -> void:
+	var clip: AudioStream = _phone_voices.get(session.call.get("voice", "male"), _phone_voices["male"])
+	if _voice.stream != clip or not _voice.playing:
+		_voice.stream = clip
+	_voice.play()
 
 
 func stop_audio() -> void:
-	for player in [effects, ui_click, phone, keyboard, wind]:
+	for player in [effects, ui_click, phone, wind, _computer_hum, _ceiling_light, _consumption_audio,
+			_hard_drive_boot, _courier_knock, _voice, _notice_audio, _horror, _horror_ambience, _activity_audio]:
 		player.stop()
 
 
@@ -843,19 +2097,6 @@ func _connect_page_audio(app_page: Control) -> void:
 
 func _click() -> void:
 	ui_click.play()
-
-
-func _focus_changed(control: Control) -> void:
-	if control is LineEdit and is_ancestor_of(control) and not control.gui_input.is_connected(_play_typing):
-		control.gui_input.connect(_play_typing)
-
-
-func _play_typing(event: InputEvent) -> void:
-	if event is InputEventKey and event.pressed and (event.unicode >= 32 or event.keycode == KEY_BACKSPACE):
-		var variants := ["typing_a", "typing_b", "typing_c"]
-		keyboard.stream = _cue(variants[_typing_variant])
-		_typing_variant = (_typing_variant + 1) % variants.size()
-		keyboard.play()
 
 
 func _cue(filename: String) -> AudioStream:

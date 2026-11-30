@@ -11,7 +11,83 @@ const SOFT := Color("#b1c0b2")
 const AMBER := Color("#e8c383")
 const GREEN := Color("#abe0b2")
 const RED := Color("#f5a19a")
-const BLUE := Color("#add2dd")
+const BLUE := Color("#b6dcef")
+
+
+static func case_priority(record: Dictionary) -> String:
+	match record.get("priority", ""):
+		"urgent":
+			return "Срочная"
+		"routine":
+			return "Обычная"
+		"shift":
+			return "На эту смену"
+	return ""
+
+
+static func case_marker(record: Dictionary) -> Array:
+	match record.get("resolution", ""):
+		"resolved":
+			return ["Выполнено", GREEN]
+		"wrong_crew":
+			return ["Провалена", RED]
+		"expired":
+			return ["Просрочена", RED]
+		"handoff":
+			return ["Перенесена", BLUE]
+		"missed":
+			return ["Не решена", AMBER]
+	var status: String = record.get("status", "")
+	if status == "Closed":
+		return [TranslationServer.translate(status), SOFT]
+	var priority := case_priority(record)
+	if priority.is_empty():
+		return [TranslationServer.translate(status), status_color(status)]
+	match record.get("priority"):
+		"urgent":
+			return [priority, RED]
+		"routine":
+			return [priority, BLUE]
+	return [priority, AMBER]
+
+
+static func phone_entry(parent: Node, entry: Dictionary, party: String, address: String) -> void:
+	var incoming: bool = entry.role != "Dispatcher"
+	var role := str(TranslationServer.translate(entry.role))
+	if entry.role == "Resident" and not party.is_empty():
+		role = party
+	elif not incoming:
+		role = "Вы · диспетчер"
+	var accent := BLUE if incoming else GREEN
+	var card := panel(parent, "message_resident" if incoming else "message_dispatcher", 6, 6)
+	var body := column(card, 3)
+	var meta := row(body, 5)
+	var speaker := label(meta, role, 13, true)
+	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	speaker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	speaker.add_theme_color_override("font_color", accent)
+	timestamp(meta, entry.time)
+	var value: String = entry.text
+	var at := value.findn(address) if not address.is_empty() else -1
+	if at < 0:
+		wrapped(body, value, 16)
+		return
+	var message := RichTextLabel.new()
+	message.fit_content = true
+	message.scroll_active = false
+	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	message.add_theme_font_override("normal_font", SANS)
+	message.add_theme_font_override("bold_font", BOLD)
+	message.add_theme_font_size_override("normal_font_size", 16)
+	message.add_theme_color_override("default_color", INK)
+	body.add_child(message)
+	message.add_text(value.substr(0, at))
+	message.push_color(AMBER)
+	message.push_bold()
+	message.add_text(value.substr(at, address.length()))
+	message.pop()
+	message.pop()
+	message.add_text(value.substr(at + address.length()))
 
 static func make_theme() -> Theme:
 	var theme := Theme.new()
@@ -37,13 +113,8 @@ static func make_theme() -> Theme:
 		theme.set_stylebox("focus", kind, focus_box())
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", INK)
-	theme.set_color("font_disabled_color", "Button", Color("#91a294"))
-	for state in ["normal", "read_only"]:
-		theme.set_stylebox(state, "LineEdit", box("input_normal" if state == "normal" else "input_disabled", 7, 7))
-	theme.set_stylebox("focus", "LineEdit", focus_box())
-	theme.set_color("font_color", "LineEdit", INK)
-	theme.set_color("font_placeholder_color", "LineEdit", SOFT)
-	theme.set_color("caret_color", "LineEdit", INK)
+	theme.set_color("font_hover_color", "Button", Color("#f3f8eb"))
+	theme.set_color("font_disabled_color", "Button", Color("#9ba99d"))
 	return theme
 
 
@@ -61,6 +132,21 @@ static func box(name: String, edge: int = 8, inset: int = 8) -> StyleBoxTexture:
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		style.set_texture_margin(side, edge)
 		style.set_content_margin(side, inset)
+	return style
+
+
+static func window_chrome() -> StyleBoxFlat:
+	var style := StyleBoxFlat.new()
+	style.bg_color = Color("#344b55")
+	style.border_color = Color("#76909a")
+	style.set_border_width_all(1)
+	style.shadow_color = Color("#17292b")
+	style.shadow_size = 1
+	style.shadow_offset = Vector2(0, 1)
+	for side in [SIDE_LEFT, SIDE_RIGHT]:
+		style.set_content_margin(side, 6)
+	for side in [SIDE_TOP, SIDE_BOTTOM]:
+		style.set_content_margin(side, 3)
 	return style
 
 
@@ -130,11 +216,11 @@ static func status_color(status: String) -> Color:
 	match status:
 		"Available", "Verified", "Connected", "Acknowledged", "Unit Dispatched":
 			return GREEN
-		"En Route", "On Site", "Urgent":
+		"En Route", "On Site", "Urgent", "Declined":
 			return RED
 		"Returning", "Open", "Sent", "Ringing", "Unverified":
 			return AMBER
-		"Closed":
+		"Closed", "Cancelled":
 			return SOFT
 		_:
 			return INK
@@ -158,6 +244,7 @@ static func select(button: Button, skin: String, accent: Color = GREEN) -> void:
 		return
 	emphasis(button, accent)
 	var underline := ColorRect.new()
+	underline.name = "SelectionUnderline"
 	underline.color = accent
 	underline.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.add_child(underline)
@@ -195,17 +282,6 @@ static func button(parent: Node, text: String, action: Callable, kind: String = 
 		result.icon = icon(pictogram, icon_size)
 	if action.is_valid():
 		result.pressed.connect(action)
-	parent.add_child(result)
-	return result
-
-
-static func field(parent: Node, hint: String, limit: int = 250) -> LineEdit:
-	var result := LineEdit.new()
-	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	result.placeholder_text = hint
-	result.max_length = limit
-	result.custom_minimum_size.y = 33
-	result.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(result)
 	return result
 

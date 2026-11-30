@@ -76,6 +76,10 @@ msgstr "Назначенная бригада"
 msgid "Available"
 msgstr "Свободен"
 
+msgctxt "crew"
+msgid "Available"
+msgstr "Свободны"
+
 msgid "Available crew"
 msgstr "Свободная бригада"
 
@@ -194,10 +198,10 @@ msgid "Edit Case"
 msgstr "Редактирование заявки"
 
 msgid "Electric 01"
-msgstr "Электрик 01"
+msgstr "Электрики 01"
 
 msgid "Electrician"
-msgstr "Электрик"
+msgstr "Электрики"
 
 msgid "En Route"
 msgstr "В пути"
@@ -317,10 +321,10 @@ msgid "Outgoing"
 msgstr "Исходящий"
 
 msgid "Plumber"
-msgstr "Сантехник"
+msgstr "Сантехники"
 
 msgid "Plumbing 01"
-msgstr "Сантехник 01"
+msgstr "Сантехники 01"
 
 msgid "Police Desk"
 msgstr "Дежурная часть"
@@ -372,6 +376,12 @@ msgstr "Завершить смену и вернуться в главное м
 
 msgid "Returning"
 msgstr "Возвращается"
+
+msgid "Declined"
+msgstr "Отклонён"
+
+msgid "Cancelled"
+msgstr "Отменён"
 
 msgid "Ringing"
 msgstr "Звонок"
