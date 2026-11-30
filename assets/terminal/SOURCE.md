@@ -5,3 +5,5 @@
 В папке `fonts/` находятся DejaVu Sans и DejaVu Sans Bold из архива, наклонный DejaVu Sans Oblique и лицензия семейства DejaVu.
 
 Русские формулировки адаптированы из предоставленного архива `TextMePlease_Dispatch_UI_RU.zip` и прототипа `TextMePlease_Dispatch_Prototype_RU.html`.
+
+Десять обоев в `wallpapers/` взяты из предоставленного архива `TextMePlease_Wallpapers.zip`. Согласно README архива, изображения созданы для игры с помощью OpenAI ImageGen.

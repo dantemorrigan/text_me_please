@@ -474,3 +474,45 @@ msgstr "завершён"
 
 msgid "not connected"
 msgstr "без ответа"
+
+msgid "Wallpaper…"
+msgstr "Обои…"
+
+msgid "Desktop Wallpaper"
+msgstr "Обои рабочего стола"
+
+msgid "Apply Wallpaper"
+msgstr "Применить"
+
+msgid "Fallsboro at Dusk"
+msgstr "Сумерки в Фоллсборо"
+
+msgid "Misty Lake"
+msgstr "Туман над озером"
+
+msgid "Mountains at Sunset"
+msgstr "Горы на закате"
+
+msgid "October Aspen"
+msgstr "Октябрьская осина"
+
+msgid "Cat at the Window"
+msgstr "Кот у окна"
+
+msgid "Bird on a Snowy Branch"
+msgstr "Птица на заснеженной ветке"
+
+msgid "Two Lit Windows"
+msgstr "Два горящих окна"
+
+msgid "Old Steel Bridge"
+msgstr "Старый стальной мост"
+
+msgid "Teal Steps"
+msgstr "Бирюзовые ступени"
+
+msgid "Pixel Moon"
+msgstr "Пиксельная Луна"
+
+msgid "Classic Desktop"
+msgstr "Классический фон"

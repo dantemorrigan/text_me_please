@@ -128,6 +128,8 @@ func _start_shift() -> void:
 	desktop = DESKTOP.instantiate() as DispatchDesktop
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.shutdown_finished.connect(_exit_game)
+	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
+	desktop.wallpaper_changed.connect(_on_wallpaper_changed)
 	_show_gameplay(true)
 	$Gameplay.add_child(desktop)
 	$Gameplay.move_child(desktop, 0)
@@ -193,6 +195,11 @@ func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
 	if event is InputEventPanGesture:
 		slider.value -= event.delta.y * 0.02
 		slider.accept_event()
+
+
+func _on_wallpaper_changed(id: String) -> void:
+	settings_file.set_value("display", "wallpaper", id)
+	_save_settings()
 
 
 func _save_settings() -> void:

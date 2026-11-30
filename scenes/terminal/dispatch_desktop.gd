@@ -3,6 +3,7 @@ extends Control
 
 signal return_to_title
 signal shutdown_finished
+signal wallpaper_changed(id: String)
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
@@ -14,16 +15,33 @@ const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const TASKBAR_HEIGHT := 50.0
 const CLOCK_WIDTH := 171.0
+const DEFAULT_WALLPAPER := "fallsboro_dusk"
+const WALLPAPER_DIR := "res://assets/terminal/wallpapers/"
+const WALLPAPERS := {
+	"fallsboro_dusk": ["Fallsboro at Dusk", "01_fallsboro_dusk.png"],
+	"misty_lake": ["Misty Lake", "02_misty_lake.png"],
+	"ridge_at_dusk": ["Mountains at Sunset", "03_ridge_at_dusk.png"],
+	"october_aspen": ["October Aspen", "04_october_aspen.png"],
+	"cat_at_the_window": ["Cat at the Window", "05_cat_at_the_window.png"],
+	"winter_chickadee": ["Bird on a Snowy Branch", "06_winter_chickadee.png"],
+	"lit_windows": ["Two Lit Windows", "07_lit_windows.png"],
+	"old_steel_bridge": ["Old Steel Bridge", "08_old_steel_bridge.png"],
+	"teal_steps": ["Teal Steps", "09_teal_steps.png"],
+	"pixel_moon": ["Pixel Moon", "10_pixel_moon.png"],
+	"classic": ["Classic Desktop", ""],
+}
 
 var session := DispatchSession.new()
 var apps := DispatchApps.new(session)
 var active_app := ""
+var wallpaper_id := DEFAULT_WALLPAPER
 var opened: Array[String] = []
 var visible_apps: Array[String] = []
 var modal_kind := ""
 var shutting_down := false
 
 var screen_content: Control
+var wallpaper: TextureRect
 var base: Control
 var launcher: VBoxContainer
 var window: PanelContainer
@@ -143,16 +161,26 @@ func _refresh_page() -> void:
 
 
 func _build_wallpaper() -> void:
+	if not WALLPAPERS.has(wallpaper_id):
+		wallpaper_id = DEFAULT_WALLPAPER
+	wallpaper = TextureRect.new()
+	wallpaper.texture = _wallpaper_texture(wallpaper_id)
+	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	wallpaper.size = size
+	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	screen_content.add_child(wallpaper)
+
+
+func _wallpaper_texture(id: String) -> Texture2D:
+	var filename: String = WALLPAPERS[id][1]
+	if not filename.is_empty():
+		return load(WALLPAPER_DIR + filename) as Texture2D
 	var field := AtlasTexture.new()
 	field.atlas = TerminalUI.image("desktop_field")
 	field.region = Rect2(20, 20, 760, 560)
 	field.filter_clip = true
-	var wallpaper := TextureRect.new()
-	wallpaper.texture = field
-	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wallpaper.size = size
-	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen_content.add_child(wallpaper)
+	return field
 
 
 func _build_launcher() -> void:
@@ -243,6 +271,8 @@ func _build_system_menu() -> void:
 	handoff_button = _button(items, tr("End of Shift"), open_app.bind("End of Shift"), "", "check")
 	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button.hide()
+	var wallpaper_button := _button(items, tr("Wallpaper…"), _open_dialog.bind("wallpaper", {}))
+	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var title := _button(items, tr("Return to Title…"), _open_dialog.bind("title", {}))
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var off := _button(items, tr("Shut Down…"), _open_dialog.bind("shutdown", {}), "", "power")
@@ -278,7 +308,7 @@ func _refresh_taskbar(focus_active: bool = false) -> void:
 
 
 func _position_system_menu(with_handoff: bool) -> void:
-	var height := 307.0 if with_handoff else 272.0
+	var height := 342.0 if with_handoff else 307.0
 	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
 
 
@@ -338,7 +368,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	var captions := {
 		"shutdown": "Shut Down", "title": "Return to Title", "new_case": "New Case", "edit_case": "Edit Case",
 		"verify": "Verify Address", "assign": "Send Crew", "report": "Police Report",
-		"close_case": "Close Case", "call": "Telephone",
+		"close_case": "Close Case", "call": "Telephone", "wallpaper": "Desktop Wallpaper",
 	}
 	TerminalUI.label(heading, tr(captions[kind]), 17, true)
 	modal_body = TerminalUI.column(layout, 6)
@@ -364,6 +394,53 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			_case_confirmation(kind, context)
 		"call":
 			_phone_dialog()
+		"wallpaper":
+			_wallpaper_dialog()
+
+
+func _wallpaper_dialog() -> void:
+	var row := TerminalUI.row(modal_body, 12)
+	var choices := TerminalUI.scrolling(row)
+	var list := choices.get_parent() as ScrollContainer
+	list.custom_minimum_size = Vector2(230, 246)
+	var viewer := TerminalUI.panel(row, "text_well", 6, 5)
+	var preview := TextureRect.new()
+	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	preview.custom_minimum_size = Vector2(384, 240)
+	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	viewer.add_child(preview)
+	var apply := _button(modal_buttons, tr("Apply Wallpaper"), _apply_wallpaper.bind(preview))
+	TerminalUI.emphasis(apply)
+	_cancel_button()
+	var group := ButtonGroup.new()
+	for id: String in WALLPAPERS:
+		var choice := _button(choices, tr(WALLPAPERS[id][0]), _preview_wallpaper.bind(id, preview, apply),
+			"QueueButton", "", 34)
+		choice.toggle_mode = true
+		choice.button_group = group
+		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		if id == wallpaper_id:
+			choice.set_pressed_no_signal(true)
+			choice.grab_focus.call_deferred()
+	_preview_wallpaper(wallpaper_id, preview, apply)
+
+
+func _preview_wallpaper(id: String, preview: TextureRect, apply: Button) -> void:
+	preview.texture = _wallpaper_texture(id)
+	preview.set_meta("wallpaper_id", id)
+	apply.disabled = id == wallpaper_id or preview.texture == null
+
+
+func _apply_wallpaper(preview: TextureRect) -> void:
+	if preview.texture == null:
+		return
+	wallpaper_id = preview.get_meta("wallpaper_id")
+	wallpaper.texture = preview.texture
+	wallpaper_changed.emit(wallpaper_id)
+	_close_dialog(false)
+	visible_apps.clear()
+	_activate_app("")
 
 
 func _case_form(id: String) -> void:
