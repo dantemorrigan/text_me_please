@@ -186,11 +186,13 @@ func _build_window() -> void:
 	title_content.add_child(window_icon)
 	window_title = TerminalUI.label(title_content, "", 17, true)
 	window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 27)
-	minimize.custom_minimum_size.x = 30
+	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34)
+	minimize.custom_minimum_size.x = 36
 	minimize.tooltip_text = "Minimize"
-	var close := _button(title_content, "", close_app, "CloseButton", "close", 27)
-	close.custom_minimum_size.x = 30
+	var close := _button(title_content, "", close_app, "CloseButton", "close", 34, 24)
+	close.custom_minimum_size.x = 36
+	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	close.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR
 	close.tooltip_text = "Close window"
 	page = MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
