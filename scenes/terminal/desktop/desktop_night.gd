@@ -28,7 +28,7 @@ func create_night(restoring: bool) -> void:
 	if shop.shift >= 2:
 		var second := _story_night(shop.shift)
 		second.johnny_angry = d.johnny_angry
-		second.lock_load_changed.connect(d._update_line_status)
+		second.lock_load_changed.connect(d.taskbar.update_line_status)
 		if second is NightFour:
 			(second as NightFour).final_message_due.connect(inbox.offer_final_blue_cat_message)
 			(second as NightFour).intercom_changed.connect(d.dialogs.refresh_intercom)
@@ -169,7 +169,7 @@ func refresh_night() -> void:
 		d._room_activity.finish_practice()
 	if d.night is NightTwo:
 		d.room.refresh_power()
-		d._update_line_status()
+		d.taskbar.update_line_status()
 	d._stand_button.disabled = d.session.is_ended()
 	d.room.refresh_status()
 	d.room.update_door_alarm()

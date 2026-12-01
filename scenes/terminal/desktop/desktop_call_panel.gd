@@ -67,7 +67,7 @@ func fit() -> void:
 	if is_instance_valid(transcript):
 		var transcript_scroll := transcript.get_parent() as ScrollContainer
 		var chrome_height := minimum.y - transcript_scroll.get_combined_minimum_size().y
-		var available_height := _desktop._taskbar_top() - CALL_TOP - chrome_height - 6.0
+		var available_height := _desktop.taskbar.taskbar_top() - CALL_TOP - chrome_height - 6.0
 		var limit := clampf(available_height, 26.0, CALL_TRANSCRIPT_MAX_HEIGHT)
 		transcript_scroll.custom_minimum_size.y = minf(transcript.get_combined_minimum_size().y, limit)
 		minimum = panel.get_combined_minimum_size()
@@ -81,7 +81,7 @@ func call_changed() -> void:
 	var state := d.session.call
 	d.room.refresh_status()
 	d.call_button.visible = not state.is_empty()
-	d._update_line_status()
+	d.taskbar.update_line_status()
 	if is_instance_valid(d._scare) and not d._scare.preview:
 		return
 	if state.is_empty():

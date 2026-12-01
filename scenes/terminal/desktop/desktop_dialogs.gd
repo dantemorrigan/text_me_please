@@ -169,7 +169,7 @@ func close(restore_focus: bool = true) -> void:
 		if is_instance_valid(d.previous_focus) and d.previous_focus.is_visible_in_tree() and not d.previous_focus.is_queued_for_deletion():
 			d.previous_focus.grab_focus()
 		else:
-			d._refresh_taskbar(true)
+			d.taskbar.refresh_taskbar(true)
 	d.previous_focus = null
 	if leaving_room:
 		d.room.after_leave()

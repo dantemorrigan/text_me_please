@@ -26,16 +26,13 @@ const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.g
 const DesktopCaseForms := preload("res://scenes/terminal/desktop/desktop_case_forms.gd")
 const DesktopNight := preload("res://scenes/terminal/desktop/desktop_night.gd")
 const DesktopSystem := preload("res://scenes/terminal/desktop/desktop_system.gd")
+const DesktopTaskbar := preload("res://scenes/terminal/desktop/desktop_taskbar.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
 const CALL_TRANSCRIPT_MAX_HEIGHT := DesktopCallPanel.CALL_TRANSCRIPT_MAX_HEIGHT
-const TASKBAR_HEIGHT := 50.0
-const TASKBAR_BUTTON_HEIGHT := 34
-const STAND_BUTTON_WIDTH := 189.0
 const ROOM_VIEWS := ["room", "desk", "generator", "break_room", "office_door"]
 const SIDE_ACTIVITIES := ROOM_VIEWS + ["snake"]
-const CLOCK_WIDTH := 171.0
 const DEFAULT_WALLPAPER := "fallsboro_dusk"
 const WALLPAPER_DIR := "res://assets/terminal/wallpapers/"
 const WALLPAPERS := {
@@ -64,14 +61,12 @@ var dialogs: DesktopDialogs
 var forms: DesktopCaseForms
 var briefing: DesktopNight
 var system: DesktopSystem
+var taskbar: DesktopTaskbar
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
 var carried_cases: Array[Dictionary] = []
-var _snake_button: Button
 var _stand_button: Button
-var _workspace_button: Button
-var _taskbar_slots_width := 0.0
 var saving_enabled := false
 var loaded_shift: Dictionary = {}
 var night: NightOne
@@ -123,7 +118,6 @@ var clock_timer: Timer
 var _fatigue_vision: FatigueVision
 var _microsleep := false
 var _notifications: DispatchNotifications
-var _taskbar_apps: Array[String] = []
 var _guide: DispatchGuide
 var _safe_rect: Rect2
 var _office_knock: AudioStreamPlayer:
@@ -156,6 +150,7 @@ func _init() -> void:
 	forms = DesktopCaseForms.new(self)
 	briefing = DesktopNight.new(self)
 	system = DesktopSystem.new(self)
+	taskbar = DesktopTaskbar.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -182,14 +177,9 @@ func _ready() -> void:
 	screen_content = Control.new()
 	add_child(screen_content)
 	screen_content.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_build_wallpaper()
-	base = Control.new()
-	screen_content.add_child(base)
-	_build_launcher()
-	_build_window()
-	_build_taskbar()
+	taskbar.build()
 	room.build_door_alarm()
-	_build_system_menu()
+	taskbar.build_system_menu()
 	audio.build()
 	calls.build()
 	# GUI hit testing follows the sibling order, independently of z_index.
@@ -225,12 +215,12 @@ func _ready() -> void:
 		briefing.create_night(restoring)
 	if night != null:
 		saves.capture_night_start(loaded_shift)
-	session.clock_changed.connect(_update_clock)
+	session.clock_changed.connect(taskbar.update_clock)
 	session.clock_changed.connect(_update_shop)
 	session.changed.connect(_refresh_page)
 	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
-	_notifications.updated.connect(_update_notification_tasks)
+	_notifications.updated.connect(taskbar.update_notification_tasks)
 	_notifications.opened.connect(notices.open)
 	_notifications.chime.connect(audio.notice.play)
 	if _guide != null:
@@ -260,7 +250,7 @@ func _ready() -> void:
 	shop_account.changed.connect(notices.notify_deliveries)
 	resized.connect(refresh_screen_layout)
 	refresh_screen_layout()
-	_update_clock()
+	taskbar.update_clock()
 	if restoring:
 		_restore_desktop(loaded_shift.desktop)
 	else:
@@ -294,13 +284,7 @@ func refresh_screen_layout() -> void:
 	base.position = _safe_rect.position
 	base.size = _safe_rect.size
 	_fit_to_safe_rect(_notifications)
-	TerminalUI.place(window, DESKTOP_MARGIN, DESKTOP_MARGIN, base.size.x - 2 * DESKTOP_MARGIN,
-		_taskbar_top() - DESKTOP_MARGIN - 6)
-	var old_width := _taskbar_slots_width
-	_layout_taskbar()
-	if not is_equal_approx(old_width, _taskbar_slots_width):
-		_refresh_taskbar()
-	_position_system_menu()
+	taskbar.layout()
 	if is_instance_valid(_modal_center):
 		_fit_to_safe_rect(_modal_center)
 	if modal_kind == "developer":
@@ -376,7 +360,7 @@ func _dismiss_overlay() -> bool:
 	elif is_instance_valid(modal):
 		_close_dialog()
 	elif main_popup.visible:
-		_toggle_main()
+		taskbar.toggle_main()
 	elif _call_panel.visible:
 		calls.hide()
 	else:
@@ -392,7 +376,7 @@ func android_back() -> void:
 	if _dismiss_overlay():
 		return
 	if not active_app.is_empty() and not session.is_ended():
-		_show_workspace()
+		taskbar.show_workspace()
 	else:
 		_open_dialog("title", {})
 
@@ -442,7 +426,7 @@ func _activate_app(app_name: String) -> void:
 			_notifications.mark_read("Cameras", "channel/" + str(surveillance.selected))
 		"Shop":
 			_notifications.mark_read("Shop")
-	_refresh_taskbar(true)
+	taskbar.refresh_taskbar(true)
 	if night != null:
 		briefing.refresh_night()
 
@@ -509,6 +493,18 @@ func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
 
 func _reboot_terminal() -> void:
 	system.reboot_terminal()
+
+
+func _refresh_taskbar(focus_active: bool = false) -> void:
+	taskbar.refresh_taskbar(focus_active)
+
+
+func _show_workspace() -> void:
+	taskbar.show_workspace()
+
+
+func _taskbar_top() -> float:
+	return taskbar.taskbar_top()
 
 
 func _move_in_room(destination: String) -> void:
@@ -588,264 +584,6 @@ func _update_shop() -> void:
 		var problem := shop_account.checkout_problem(session.minute)
 		shop_confirm.disabled = not problem.is_empty()
 		shop_confirmation_error.text = problem
-
-
-func _notification_tasks() -> Array[String]:
-	var tasks := opened.duplicate()
-	for app in _notifications.unread:
-		if APP_ICONS.has(app) and app not in tasks:
-			tasks.append(app)
-	return tasks
-
-
-func _update_notification_tasks() -> void:
-	if _notification_tasks() != _taskbar_apps:
-		_refresh_taskbar()
-		briefing.queue_guide_refresh()
-
-
-func _build_wallpaper() -> void:
-	if not WALLPAPERS.has(wallpaper_id):
-		wallpaper_id = DEFAULT_WALLPAPER
-	wallpaper = TextureRect.new()
-	wallpaper.texture = DesktopDialogs.wallpaper_texture(wallpaper_id)
-	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen_content.add_child(wallpaper)
-	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _build_launcher() -> void:
-	var service_logo := TextureRect.new()
-	service_logo.texture = FALLSBORO_SERVICE_LOGO
-	service_logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	service_logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	service_logo.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	base.add_child(service_logo)
-	TerminalUI.place(service_logo, 22, 22, 88, 59)
-	var heading := TerminalUI.label(base, tr("FALLSBORO"), 24, true)
-	TerminalUI.place(heading, 114, 24, 310, 33)
-	var caption := TerminalUI.label(base, tr("Municipal Emergency Services"), 15)
-	caption.modulate = TerminalUI.SOFT
-	TerminalUI.place(caption, 115, 57, 400, 25)
-	launcher = TerminalUI.column(base, 15)
-	TerminalUI.place(launcher, 34, 108, 218, 325)
-	for app: String in APP_ICONS:
-		if app == "End of Shift":
-			continue
-		var shortcut := _button(launcher, tr(app), open_app.bind(app), "", APP_ICONS[app], 49, 24)
-		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
-		_notifications.add_badge(shortcut, app)
-
-
-func _build_window() -> void:
-	window = TerminalUI.panel(base, "window", 8, 6)
-	window.clip_contents = true
-	var layout := TerminalUI.column(window, 5)
-	var title_bar := TerminalUI.panel(layout, "titlebar", 6, 3)
-	title_bar.add_theme_stylebox_override("panel", TerminalUI.window_chrome())
-	var title_content := TerminalUI.row(title_bar, 5)
-	window_icon = TextureRect.new()
-	window_icon.custom_minimum_size = Vector2(19, 19)
-	window_icon.stretch_mode = TextureRect.STRETCH_KEEP_CENTERED
-	title_content.add_child(window_icon)
-	window_title = TerminalUI.label(title_content, "", 17, true)
-	window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	window_title.add_theme_color_override("font_color", Color("#e4f0f2"))
-	_title_notifications = TerminalUI.row(title_content)
-	var minimize := _button(title_content, "", minimize_app, "MinimizeButton", "minimize", 34, 24)
-	minimize.custom_minimum_size.x = 36
-	minimize.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	minimize.tooltip_text = tr("Minimize")
-	var close := _button(title_content, "", close_app, "CloseButton", "close", 34, 24)
-	close.custom_minimum_size.x = 36
-	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	close.tooltip_text = tr("Close window")
-	if play_night_one:
-		briefing.build_tip(layout)
-	page = MarginContainer.new()
-	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	page.clip_contents = true
-	layout.add_child(page)
-	var footer := TerminalUI.row(TerminalUI.panel(layout, "status_bar", 5, 3))
-	var service := TerminalUI.label(footer, tr("Fallsboro Emergency Services"), 13)
-	service.add_theme_font_override("font", TerminalUI.MONO)
-	service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	line_status = TerminalUI.label(footer, tr("LINE 1 READY"), 13)
-	line_status.add_theme_font_override("font", TerminalUI.MONO)
-
-
-func _taskbar_top() -> float:
-	return base.size.y - DESKTOP_MARGIN - TASKBAR_HEIGHT
-
-
-func _build_taskbar() -> void:
-	_taskbar = TerminalUI.panel(base, "taskbar", 8, 0)
-	_taskbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	main_button = _button(base, tr("Main"), _toggle_main, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
-	main_button.icon = TERMINAL_OS_LOGO
-	main_button.add_theme_constant_override("icon_max_width", 18)
-	main_button.add_theme_constant_override("h_separation", 4)
-	main_button.add_theme_font_override("font", TerminalUI.BOLD)
-	_task_scroll = ScrollContainer.new()
-	_task_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_task_scroll.follow_focus = true
-	base.add_child(_task_scroll)
-	task_buttons = TerminalUI.row(_task_scroll, 4)
-	call_button = _button(base, "", _open_dialog.bind("call", {}), "TaskButton", "phone", TASKBAR_BUTTON_HEIGHT)
-	call_button.tooltip_text = tr("Open call")
-	call_button.hide()
-	if play_night_one:
-		_stand_button = _button(base, "Встать из-за стола", _open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
-		_stand_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		_stand_button.tooltip_text = "Встать из-за стола и осмотреть каморку"
-		_notifications.add_badge(_stand_button, "Запасы")
-		_stand_button.set_meta("guide_target", "desktop/stand")
-		fatigue.build()
-	_clock_well = TerminalUI.panel(base, "clock_well", 6, 3)
-	clock = TerminalUI.label(_clock_well, "", 13)
-	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	clock.add_theme_font_override("font", TerminalUI.MONO)
-
-
-func _layout_taskbar() -> void:
-	var top := _taskbar_top()
-	var button_y := top + (TASKBAR_HEIGHT - TASKBAR_BUTTON_HEIGHT) * 0.5
-	var clock_left := base.size.x - DESKTOP_MARGIN - 8.0 - CLOCK_WIDTH
-	var call_left := clock_left - 34.0
-	TerminalUI.place(_taskbar, DESKTOP_MARGIN, top, base.size.x - 2 * DESKTOP_MARGIN, TASKBAR_HEIGHT)
-	TerminalUI.place(main_button, DESKTOP_MARGIN + 8, button_y, 92, TASKBAR_BUTTON_HEIGHT)
-	TerminalUI.place(call_button, call_left, button_y, 29, TASKBAR_BUTTON_HEIGHT)
-	TerminalUI.place(_clock_well, clock_left, button_y, CLOCK_WIDTH, 33)
-	var task_left := main_button.position.x + main_button.size.x + 7.0
-	var task_right := call_left - 4.0
-	if play_night_one:
-		var stand_left := call_left - STAND_BUTTON_WIDTH - 5.0
-		TerminalUI.place(_stand_button, stand_left, button_y, STAND_BUTTON_WIDTH, TASKBAR_BUTTON_HEIGHT)
-		task_right = stand_left - 3.0
-	_taskbar_slots_width = task_right - task_left
-	TerminalUI.place(_task_scroll, task_left, button_y, _taskbar_slots_width, _taskbar.position.y + TASKBAR_HEIGHT - button_y - 1.0)
-
-
-func _build_system_menu() -> void:
-	main_popup = TerminalUI.panel(base, "system_menu", 8, 6)
-	var items := TerminalUI.column(main_popup, 3)
-	_workspace_button = _button(items, "Рабочий стол", _show_workspace, "", "desktop", 29)
-	_workspace_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_workspace_button.hide()
-	var wallpaper_button := _button(items, tr("Wallpaper…"), _open_dialog.bind("wallpaper", {}), "", "wallpaper")
-	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_snake_button = _button(items, "Змейка", _open_dialog.bind("snake", {}), "", "snake", 29)
-	_snake_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_snake_button.visible = play_night_one
-	handoff_button = _button(items, tr("End of Shift"), open_app.bind("End of Shift"), "", "check")
-	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	handoff_button.hide()
-	if DesktopDeveloper.available():
-		var developer_item := _button(items, "Режим разработчика…", _open_dialog.bind("developer", {}), "", "developer")
-		developer_item.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if saving_enabled:
-		var save := _button(items, "Сохранить смену…", _open_dialog.bind("save_shift", {}), "", "log")
-		save.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var title := _button(items, tr("Return to Title…"), _open_dialog.bind("title", {}), "", "home")
-	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var off := _button(items, tr("Shut Down…"), _open_dialog.bind("shutdown", {}), "", "power")
-	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	main_popup.minimum_size_changed.connect(_position_system_menu, CONNECT_DEFERRED)
-	_position_system_menu()
-	main_popup.hide()
-
-
-func _refresh_taskbar(focus_active: bool = false) -> void:
-	TerminalUI.clear(task_buttons)
-	_taskbar_apps = _notification_tasks()
-	var focus: Control = main_button
-	var available_width := _taskbar_slots_width - 4.0 * maxi(0, _taskbar_apps.size() - 1)
-	var preferred_widths: Array[float] = []
-	var total_width := 0.0
-	for app in _taskbar_apps:
-		var font := TerminalUI.BOLD if app == active_app else TerminalUI.SANS
-		var label_width := font.get_string_size(tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
-		var width := maxf(72, ceilf(label_width) + 20.0) + DispatchNotifications.BADGE_WIDTH
-		if app == "Dispatch":
-			width += DispatchNotifications.BADGE_WIDTH + DispatchNotifications.BADGE_GAP
-		preferred_widths.append(width)
-		total_width += width
-	var compact := total_width > available_width
-	for index in range(_taskbar_apps.size()):
-		var app := _taskbar_apps[index]
-		var caption := tr(app)
-		var task := _button(task_buttons, "" if compact else caption, open_app.bind(app), "TaskButton",
-			APP_ICONS[app] if compact else "", TASKBAR_BUTTON_HEIGHT)
-		if app == "Dispatch":
-			task.set_meta("guide_target", "dispatch")
-		if compact:
-			task.add_theme_constant_override("icon_max_width", 12)
-			task.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		task.custom_minimum_size.x = (76.0 if app == "Dispatch" else 48.0) if compact else preferred_widths[index]
-		task.tooltip_text = caption
-		task.accessibility_name = caption
-		_notifications.add_badge(task, app, "", true, compact)
-		if app == active_app:
-			TerminalUI.select(task, "task_button")
-			focus = task
-	if focus_active and not is_instance_valid(modal) and not rebooting and not is_instance_valid(_scare):
-		focus.grab_focus()
-
-
-func _show_workspace() -> void:
-	main_popup.hide()
-	_activate_app("")
-
-
-func _position_system_menu() -> void:
-	var height := main_popup.get_combined_minimum_size().y
-	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
-
-
-func _update_clock() -> void:
-	clock.text = "%s  %s" % [session.date, session.time_label()]
-	_update_line_status()
-
-
-func _update_line_status() -> void:
-	var power := night as NightTwo
-	if session.dispatch_suspended and not session.is_ended():
-		line_status.text = "АВАРИЙНЫЙ РЕЖИМ"
-		line_status.add_theme_color_override("font_color", TerminalUI.RED)
-	elif not session.is_ended() and power != null and (power.is_lock_hot(0) or power.is_lock_hot(1)):
-		line_status.text = "ПЕРЕГРЕВ ЗАМКА"
-		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
-	elif not session.is_ended() and power != null and not power.outage and power.generator_load() >= NightTwo.GENERATOR_RESET_THRESHOLD:
-		line_status.text = "ГЕНЕРАТОР · %d%%" % power.generator_load()
-		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
-	elif not session.call.is_empty():
-		line_status.text = tr("LINE IN USE")
-		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
-	elif session.is_ended():
-		line_status.text = tr("SHIFT ENDED")
-		line_status.add_theme_color_override("font_color", TerminalUI.SOFT)
-	else:
-		line_status.text = tr("LINE 1 READY")
-		line_status.add_theme_color_override("font_color", TerminalUI.GREEN)
-
-
-func _toggle_main() -> void:
-	_notifications.close_center()
-	_workspace_button.visible = not active_app.is_empty()
-	_snake_button.disabled = _call_panel.visible
-	_snake_button.tooltip_text = "Сверни окно звонка, чтобы открыть игру." if _snake_button.disabled else ""
-	_position_system_menu()
-	main_popup.visible = not main_popup.visible
-	if main_popup.visible:
-		for item: Control in main_popup.get_child(0).get_children():
-			if item.visible:
-				item.grab_focus()
-				break
-	else:
-		main_button.grab_focus()
 
 
 ## Refreshes the tutorial pointer once at the end of the frame, however many changes asked for it.

@@ -237,7 +237,7 @@ func refresh_power() -> void:
 func _on_power_changed() -> void:
 	var d := _desktop
 	refresh_power()
-	d._update_line_status()
+	d.taskbar.update_line_status()
 	var outage := (d.night as NightTwo).outage
 	if outage != _power_was_out:
 		_power_was_out = outage

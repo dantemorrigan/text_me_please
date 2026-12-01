@@ -26,8 +26,8 @@ func show_handoff(animate_failure: bool = true) -> void:
 	d._notifications.close_center()
 	d.fatigue.stop()
 	d.handoff_button.show()
-	d._snake_button.hide()
-	d._position_system_menu()
+	d.taskbar.snake_button.hide()
+	d.taskbar.position_system_menu()
 	d.open_app("End of Shift")
 
 
