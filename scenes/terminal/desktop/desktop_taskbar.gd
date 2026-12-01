@@ -210,6 +210,8 @@ func build_system_menu() -> void:
 	var d := _desktop
 	d.main_popup = TerminalUI.panel(d.base, "system_menu", 8, 6)
 	var items := TerminalUI.column(d.main_popup, 3)
+	var pause := d._button(items, d.tr("Pause"), d.request_pause, "", "pause", 29)
+	pause.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_workspace_button = d._button(items, d.tr("Desktop"), show_workspace, "", "desktop", 29)
 	_workspace_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_workspace_button.hide()

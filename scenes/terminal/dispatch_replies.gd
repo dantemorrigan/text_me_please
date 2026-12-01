@@ -99,7 +99,7 @@ func _on_call() -> void:
 		return
 	_dialing = state.serial
 	var serial := _dialing
-	await get_tree().create_timer(0.9).timeout
+	await get_tree().create_timer(0.9, false).timeout
 	if session.call.get("serial", -1) != serial or session.call.get("status") != "Ringing":
 		return
 	_police_needs_location.erase("phone")
@@ -181,7 +181,7 @@ func _type_chat(thread: String) -> void:
 	while _chat_queues.has(thread):
 		var reply: Dictionary = _chat_queues[thread][0]
 		var duration := clampf(0.72 + str(reply.text).length() * 0.016, 1.1, 2.85)
-		await get_tree().create_timer(float(reply.route.get("delay", duration))).timeout
+		await get_tree().create_timer(float(reply.route.get("delay", duration)), false).timeout
 		if not _chat_queues.has(thread):
 			return
 		var pending := _chat_queues[thread]

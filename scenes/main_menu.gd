@@ -43,6 +43,8 @@ var _starting_shift := false
 var desktop: DispatchDesktop
 var music_fade: Tween
 var save_panel: VBoxContainer
+var pause_menu: PauseMenu
+var _language_switched := false
 
 
 func _ready() -> void:
@@ -64,6 +66,8 @@ func _ready() -> void:
 	ambience_slider.value_changed.connect(_on_volume_changed.bind(&"Ambience", "ambience"))
 	effects_slider.value_changed.connect(_on_volume_changed.bind(&"Effects", "effects"))
 	settings_save_timer.timeout.connect(_save_settings)
+	settings_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_build_pause_menu()
 	_setup_language_button()
 
 	_build_save_panel()
@@ -149,9 +153,12 @@ func _notification(what: int) -> void:
 				if not settings_save_timer.is_stopped():
 					settings_save_timer.stop()
 					_save_settings()
-				get_tree().paused = true
+				# Leaving the app mid-shift lands on the pause menu when the player comes back.
+				if not open_pause():
+					get_tree().paused = true
 			NOTIFICATION_APPLICATION_RESUMED:
-				get_tree().paused = false
+				if not pause_menu.is_open():
+					get_tree().paused = false
 				if MOBILE_LAYOUT.is_expanded(get_window()):
 					_layout_expanded_menu.call_deferred()
 					if is_instance_valid(desktop):
@@ -161,7 +168,9 @@ func _notification(what: int) -> void:
 func _android_back() -> void:
 	if quitting:
 		return
-	if is_instance_valid(desktop):
+	if pause_menu.is_open():
+		pause_menu.back()
+	elif is_instance_valid(desktop):
 		desktop.android_back()
 	elif settings_panel.visible or save_panel.visible:
 		_show_main(settings_button)
@@ -173,6 +182,7 @@ func _exit_game() -> void:
 	if quitting:
 		return
 	quitting = true
+	pause_menu.resume()
 	if is_instance_valid(desktop):
 		desktop.save_automatically()
 		desktop.stop_audio()
@@ -249,6 +259,8 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	desktop.shutdown_finished.connect(_exit_game)
 	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
 	desktop.wallpaper_changed.connect(_on_wallpaper_changed)
+	desktop.pause_requested.connect(open_pause)
+	pause_menu.testing_shift = not lab_settings.is_empty()
 	$Gameplay.add_child(desktop)
 	$Gameplay.move_child(desktop, 0)
 	var reveal := create_tween()
@@ -340,6 +352,7 @@ func _start_developer_night(number: int, automatic: bool, queues: Dictionary) ->
 
 
 func _discard_desktop() -> void:
+	pause_menu.resume()
 	desktop.saving_enabled = false
 	desktop.stop_audio()
 	desktop.hide()
@@ -358,6 +371,7 @@ func _show_gameplay(active: bool) -> void:
 
 
 func _return_from_desktop() -> void:
+	pause_menu.resume()
 	hard_drive_boot.stop()
 	desktop.hide()
 	desktop.queue_free()
@@ -365,6 +379,54 @@ func _return_from_desktop() -> void:
 	_show_gameplay(false)
 	_play_menu_music()
 	_show_main(start_button)
+
+# --- Pause --------------------------------------------------------------------------------------
+
+func _build_pause_menu() -> void:
+	pause_menu = PauseMenu.new()
+	pause_menu.host = self
+	$Gameplay.add_child(pause_menu)
+	pause_menu.title_requested.connect(_return_to_title_from_pause)
+	pause_menu.resumed.connect(_after_pause)
+
+
+## Opens the pause menu over a running shift. Returns false when there is nothing to pause
+## (title screen, night intro) or the shift cannot be paused right now (jump scare, shutdown).
+func open_pause() -> bool:
+	if quitting or _starting_shift or not is_instance_valid(desktop) or not desktop.can_pause():
+		return false
+	return pause_menu.open()
+
+
+func _after_pause() -> void:
+	if _language_switched and is_instance_valid(desktop):
+		desktop.refresh_language()
+	_language_switched = false
+
+
+func _return_to_title_from_pause() -> void:
+	if is_instance_valid(desktop) and not quitting:
+		desktop.system.return_title()
+
+
+func volume(key: String) -> float:
+	var defaults := {"music": DEFAULT_MUSIC, "ambience": DEFAULT_AMBIENCE, "effects": DEFAULT_EFFECTS}
+	return float(settings_file.get_value("audio", key, defaults[key]))
+
+
+func set_volume(key: String, value: float) -> void:
+	var slider: HSlider = {"music": music_slider, "ambience": ambience_slider, "effects": effects_slider}[key]
+	slider.value = value
+
+
+func language_info() -> Dictionary:
+	return GameLocale.info(GameLocale.current())
+
+
+func change_language(step: int) -> void:
+	_change_language(step)
+	_language_switched = true
+
 
 func _move_cursor(control: Control) -> void:
 	cursor.visible = is_instance_valid(control) and control.get_parent() == main_panel and control is Button

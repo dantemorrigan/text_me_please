@@ -147,11 +147,11 @@ func reboot_terminal() -> void:
 	screen.z_index = 18
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	d.add_child(screen)
-	await d.get_tree().create_timer(0.085).timeout
+	await d.get_tree().create_timer(0.085, false).timeout
 	if not is_instance_valid(d):
 		return
 	screen.color = Color("#070908")
-	await d.get_tree().create_timer(0.58).timeout
+	await d.get_tree().create_timer(0.58, false).timeout
 	if not is_instance_valid(d):
 		return
 	var center := CenterContainer.new()
@@ -170,7 +170,7 @@ func reboot_terminal() -> void:
 	d.audio.horror_ambience.stream = DesktopAudio.REBOOT_AMBIENCE
 	d.audio.horror_ambience.play()
 	d.audio.hard_drive_boot.play()
-	await d.get_tree().create_timer(1.0).timeout
+	await d.get_tree().create_timer(1.0, false).timeout
 	if not is_instance_valid(d):
 		return
 	if d.modal_kind not in DispatchDesktop.ROOM_VIEWS:

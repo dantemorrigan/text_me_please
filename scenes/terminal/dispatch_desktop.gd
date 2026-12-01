@@ -7,6 +7,8 @@ signal next_night_requested
 signal shutdown_finished
 signal wallpaper_changed(id: String)
 signal developer_night_requested(number: int, automatic: bool, queues: Dictionary)
+## Esc with nothing to dismiss, Android back on the bare desktop or the system menu item.
+signal pause_requested
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
@@ -334,7 +336,13 @@ func _restore_desktop(data: Dictionary) -> void:
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or is_instance_valid(_scare):
 		return
-	if shutting_down or (rebooting and modal_kind not in ROOM_VIEWS) or _microsleep:
+	var locked := shutting_down or (rebooting and modal_kind not in ROOM_VIEWS) or _microsleep
+	if event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		if locked or not _dismiss_overlay():
+			request_pause()
+		return
+	if locked:
 		get_viewport().set_input_as_handled()
 		return
 	if not rebooting and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 \
@@ -352,8 +360,26 @@ func _input(event: InputEvent) -> void:
 				surveillance.select(index)
 				get_viewport().set_input_as_handled()
 				return
-	if event.is_action_pressed("ui_cancel") and _dismiss_overlay():
-		get_viewport().set_input_as_handled()
+
+
+## Pausing is refused only while the jump scare plays or the computer shuts down for good.
+func can_pause() -> bool:
+	return is_visible_in_tree() and not shutting_down and not is_instance_valid(_scare)
+
+
+func request_pause() -> void:
+	if can_pause():
+		main_popup.hide()
+		pause_requested.emit()
+
+
+## Re-reads translated captions after the language was switched from the pause menu.
+func refresh_language() -> void:
+	if not active_app.is_empty():
+		window_title.text = tr(active_app)
+	taskbar.update_clock()
+	taskbar.refresh_taskbar()
+	pages.refresh()
 
 
 func _dismiss_overlay() -> bool:
@@ -378,16 +404,17 @@ func _dismiss_overlay() -> bool:
 
 
 func android_back() -> void:
-	if is_instance_valid(_scare) or shutting_down or _microsleep:
+	if is_instance_valid(_scare) or shutting_down:
 		return
-	if rebooting and modal_kind not in ROOM_VIEWS:
+	if _microsleep or (rebooting and modal_kind not in ROOM_VIEWS):
+		request_pause()
 		return
 	if _dismiss_overlay():
 		return
 	if not active_app.is_empty() and not session.is_ended():
 		taskbar.show_workspace()
 	else:
-		_open_dialog("title", {})
+		request_pause()
 
 
 func open_app(app_name: String) -> void:

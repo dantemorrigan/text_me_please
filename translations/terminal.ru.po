@@ -1027,3 +1027,19 @@ msgid_plural "%d bottles"
 msgstr[0] "%d бутыль"
 msgstr[1] "%d бутыли"
 msgstr[2] "%d бутылей"
+
+# Pause menu (scenes/pause_menu.gd)
+msgid "PAUSED"
+msgstr "ПАУЗА"
+
+msgid "Pause"
+msgstr "Пауза"
+
+msgid "The shift clock is stopped."
+msgstr "Часы смены остановлены."
+
+msgid "The test shift will end."
+msgstr "Тестовая смена завершится."
+
+msgid "The shift will be saved. You can continue it from the title screen."
+msgstr "Смена сохранится. Продолжить можно из главного меню."
