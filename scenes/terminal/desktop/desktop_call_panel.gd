@@ -79,7 +79,7 @@ func fit() -> void:
 func call_changed() -> void:
 	var d := _desktop
 	var state := d.session.call
-	d._refresh_room_status()
+	d.room.refresh_status()
 	d.call_button.visible = not state.is_empty()
 	d._update_line_status()
 	if is_instance_valid(d._scare) and not d._scare.preview:

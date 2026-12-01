@@ -24,6 +24,7 @@ const EMERGENCY_DISPLAY_SECONDS := 3.0
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 const DesktopCallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
+const DesktopRoom := preload("res://scenes/terminal/desktop/desktop_room.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -53,19 +54,11 @@ const WALLPAPERS := {
 var session := DispatchSession.new()
 var audio: DesktopAudio
 var calls: DesktopCallPanel
+var room: DesktopRoom
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
 var carried_cases: Array[Dictionary] = []
-var _power_panel: PanelContainer
-var _power_text: Label
-var _power_tint: ColorRect
-var _power_was_out := false
-var _door_alarm: PanelContainer
-var _door_alarm_title: Label
-var _door_alarm_hint: Label
-var _door_alarm_progress: ProgressBar
-var _door_alarm_fill: StyleBoxFlat
 var _snake_game: SnakeGame
 var _snake_round: Dictionary = {}
 var _snake_button: Button
@@ -155,18 +148,24 @@ var _call_actions: HFlowContainer:
 	get: return calls.actions
 var _call_transcript: VBoxContainer:
 	get: return calls.transcript
+var _door_alarm: PanelContainer:
+	get: return room.door_alarm
+var _door_alarm_hint: Label:
+	get: return room.door_alarm_hint
+var _door_alarm_progress: ProgressBar:
+	get: return room.door_alarm_progress
 var _guide_refresh_queued := false
 
 
 func _init() -> void:
 	audio = DesktopAudio.new(self)
 	calls = DesktopCallPanel.new(self)
+	room = DesktopRoom.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
 var _scare: AttackerScare
 var _night_start: Dictionary
-var _restore_call_after_room := false
 
 
 func _ready() -> void:
@@ -195,7 +194,7 @@ func _ready() -> void:
 	_build_launcher()
 	_build_window()
 	_build_taskbar()
-	_build_door_alarm()
+	room.build_door_alarm()
 	_build_system_menu()
 	audio.build()
 	calls.build()
@@ -239,17 +238,13 @@ func _ready() -> void:
 				4: second = NightFour.new()
 				_: second = NightTwo.new()
 			second.johnny_angry = johnny_angry
-			second.power_changed.connect(_on_power_changed)
 			second.lock_load_changed.connect(_update_line_status)
-			second.visitor_changed.connect(_on_visitor_changed)
-			if second is NightThree:
-				(second as NightThree).office_knocked.connect(_on_office_knocked)
 			if second is NightFour:
 				(second as NightFour).final_message_due.connect(personal_inbox.offer_final_blue_cat_message)
 				(second as NightFour).intercom_changed.connect(_refresh_intercom)
 			night = second
 			session.date = "01/%02d/1999" % (16 + shop_account.shift)
-			_build_power_panel()
+			room.bind_night(second)
 		else:
 			night = NightOne.new()
 			night.debrief_blocked = func() -> bool:
@@ -317,7 +312,7 @@ func _ready() -> void:
 		if active_app == "Crews" and apps.selected_crew == crew_id:
 			_refresh_page()
 	)
-	surveillance.door_actuated.connect(_on_door_actuated)
+	surveillance.door_actuated.connect(room.on_door_actuated)
 	surveillance.changed.connect(_notify_camera_faults)
 	shop_account.changed.connect(_notify_deliveries)
 	resized.connect(refresh_screen_layout)
@@ -329,9 +324,7 @@ func _ready() -> void:
 		_activate_app("")
 	if night != null:
 		night.begin()
-		if night is NightTwo:
-			_power_was_out = (night as NightTwo).outage
-			_refresh_power()
+		room.begin_night()
 		_refresh_night()
 	if night is NightThree and night.automatic_story:
 		session.clock_changed.connect(personal_inbox.update_blue_cat)
@@ -344,7 +337,7 @@ func _ready() -> void:
 		replies.restore(loaded_shift.replies)
 		for index in range(SurveillanceSystem.CHANNELS.size()):
 			if loaded_shift.cameras.signals[index] == SurveillanceSystem.SignalState.RESTARTING:
-				_restart_camera(index)
+				room.restart_camera(index)
 		loaded_shift = {}
 	if saving_enabled:
 		_bind_autosave()
@@ -365,20 +358,13 @@ func refresh_screen_layout() -> void:
 	if not is_equal_approx(old_width, _taskbar_slots_width):
 		_refresh_taskbar()
 	_position_system_menu()
-	if is_instance_valid(_power_panel):
-		_power_panel.position.x = (base.size.x - _power_panel.size.x) * 0.5
 	if is_instance_valid(_modal_center):
 		_fit_to_safe_rect(_modal_center)
 	if modal_kind == "developer":
 		_developer_lab.fit(_safe_rect.size)
-	if is_instance_valid(_office_view):
-		_office_view.usable_rect = _safe_rect
-	if is_instance_valid(_room_activity):
-		_room_activity.usable_rect = _safe_rect
-	if is_instance_valid(_room_view):
-		_room_view.usable_rect = _safe_rect
+	room.set_usable_rect(_safe_rect)
 	calls.fit()
-	_layout_door_alarm()
+	room.layout_door_alarm()
 	if _guide != null:
 		_guide.usable_rect = _safe_rect
 		queue_guide_refresh()
@@ -493,11 +479,11 @@ func _dismiss_overlay() -> bool:
 		_notifications.close_center(true)
 	elif modal_kind in ROOM_VIEWS:
 		if modal_kind == "room":
-			_return_from_room()
+			room.return_to_desk()
 		elif modal_kind == "break_room":
 			_room_activity.go_back()
 		else:
-			_move_in_room("room")
+			room.move_to("room")
 	elif is_instance_valid(modal):
 		_close_dialog()
 	elif main_popup.visible:
@@ -572,6 +558,18 @@ func _activate_app(app_name: String) -> void:
 		_refresh_night()
 
 
+func _move_in_room(destination: String) -> void:
+	room.move_to(destination)
+
+
+func _return_from_room() -> void:
+	room.return_to_desk()
+
+
+func _restart_camera(index: int) -> void:
+	room.restart_camera(index)
+
+
 func _refresh_page() -> void:
 	if active_app != "Cameras" and is_instance_valid(camera_view):
 		page.remove_child(camera_view)
@@ -594,7 +592,7 @@ func _refresh_page() -> void:
 				camera_view.preview_upgrade = _developer_camera_preview
 				if night is NightTwo:
 					camera_view.night_two = night as NightTwo
-				camera_view.restart_requested.connect(_restart_camera)
+				camera_view.restart_requested.connect(room.restart_camera)
 				camera_view.order_received.connect(_on_order_received)
 				camera_view.intercom_requested.connect(_open_dialog.bind("delivery_intercom", {}))
 				page.add_child(camera_view)
@@ -725,275 +723,6 @@ func _post_supply_warning(need: String, title: String, detail: String) -> void:
 	_notifications.post("Запасы", need, title, detail, modal_kind == "break_room")
 
 
-func _build_power_panel() -> void:
-	_power_tint = ColorRect.new()
-	_power_tint.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_power_tint.color = Color(0.55, 0.03, 0.01, 0.12)
-	_power_tint.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_power_tint.hide()
-	add_child(_power_tint)
-	move_child(_power_tint, _notifications.get_index())
-	_power_panel = TerminalUI.panel(base, "dialog", 5, 8)
-	TerminalUI.place(_power_panel, size.x * 0.5 - 158.0, 36, 316, 90)
-	_power_panel.hide()
-	var lines := TerminalUI.column(_power_panel, 4)
-	_power_text = TerminalUI.wrapped(lines, "")
-	_power_text.add_theme_color_override("font_color", TerminalUI.RED)
-
-
-func _move_in_room(destination: String) -> void:
-	if modal_kind not in ROOM_VIEWS or destination not in ROOM_VIEWS or destination == modal_kind or session.is_ended():
-		return
-	var previous := modal_kind
-	_clear_room_view()
-	modal_kind = destination
-	_show_room_view(previous)
-	queue_guide_refresh()
-
-
-func _show_room_view(previous: String = "") -> void:
-	_fatigue_vision.leave_monitor()
-	audio.activity_cue("steps")
-	match modal_kind:
-		"office_door":
-			_build_office_view()
-		"generator", "break_room":
-			_build_shift_activity(modal_kind)
-			if modal_kind == "break_room":
-				_notifications.mark_read("Запасы")
-		"room", "desk":
-			_room_view = DispatchRoomView.new()
-			_room_view.overhead = modal_kind == "desk"
-			_room_view.session = session
-			_room_view.shift_clock = clock_timer
-			_room_view.shop = shop_account
-			_room_view.surveillance = surveillance
-			_room_view.usable_rect = _safe_rect
-			_room_view.focus_destination = previous if previous in ROOM_VIEWS else "pc"
-			_room_view.travel_requested.connect(_move_in_room)
-			_room_view.sit_requested.connect(_return_from_room)
-			modal.add_child(_room_view)
-			_room_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-			_refresh_room_status()
-	_update_door_alarm()
-
-
-func _clear_room_view() -> void:
-	if modal_kind == "office_door":
-		surveillance.release_office_latch()
-	audio.activity.stop()
-	for view: Node in modal.get_children():
-		modal.remove_child(view)
-		view.queue_free()
-	_room_view = null
-	_room_activity = null
-	_office_view = null
-
-
-func _refresh_room_status() -> void:
-	if not is_instance_valid(_room_view):
-		return
-	var second := night as NightTwo
-	var third := night as NightThree
-	var outage := second != null and second.outage
-	_room_view.update_room_status(outage, outage and second.recovery_at == -1,
-		third != null and third.intruder_in_corridor(),
-		third != null and third.silhouette == NightThree.Silhouette.WAITING,
-		session.call.get("status", "") == "Ringing",
-		second.generator_load() if second != null and not outage else 0)
-
-
-func _build_shift_activity(kind: String) -> void:
-	_room_activity = ShiftActivity.new()
-	_room_activity.night = night
-	_room_activity.generator = kind == "generator"
-	_room_activity.generator_practice = _room_activity.generator and _generator_practice_active()
-	_room_activity.usable_rect = _safe_rect
-	_room_activity.cue.connect(audio.activity_cue)
-	_room_activity.motion_changed.connect(audio.activity_motion.bind(kind))
-	_room_activity.completed.connect(_complete_generator_activity)
-	_room_activity.practice_advanced.connect(_refresh_guide)
-	_room_activity.return_requested.connect(_move_in_room.bind("room"))
-	modal.add_child(_room_activity)
-	_room_activity.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _complete_generator_activity() -> void:
-	var second := night as NightTwo
-	if modal_kind != "generator" or session.is_ended() or second == null:
-		return
-	if _room_activity.generator_practice and _generator_practice_active():
-		_room_activity.finish_practice()
-		night.next_demo_step()
-	elif second.outage and second.recovery_at == -1:
-		second.restart_generator()
-
-
-func _generator_practice_active() -> bool:
-	if not night is NightTwo or (night as NightTwo).outage:
-		return false
-	var chapter := night.brief_demo()
-	return not chapter.is_empty() and chapter.steps[night.demo_step].get("action") == "practice_generator"
-
-
-func _return_from_room() -> void:
-	_close_dialog()
-	audio.activity_cue("steps")
-
-
-func _build_office_view() -> void:
-	_office_view = OfficeDoorView.new()
-	_office_view.system = surveillance
-	_office_view.night = night as NightTwo
-	_office_view.usable_rect = _safe_rect
-	_office_view.cue.connect(audio.activity_cue)
-	_office_view.return_requested.connect(_move_in_room.bind("room"))
-	if _office_view.night != null:
-		_office_view.patrol_requested.connect(_office_view.night.request_sleeper_police)
-	modal.add_child(_office_view)
-	_office_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_fatigue_vision.door_presence_changed.connect(_office_view.set_phantom_visible)
-	_office_view.set_phantom_visible(_fatigue_vision.door_present)
-
-
-func _refresh_power() -> void:
-	var second := night as NightTwo
-	var emergency := second.outage and not session.is_ended()
-	_power_tint.visible = emergency
-	_power_panel.visible = emergency and active_app.is_empty()
-	audio.ceiling_light.stream_paused = emergency
-	_power_text.text = "АВАРИЙНЫЙ РЕЖИМ · Линия недоступна" if session.dispatch_suspended else "РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна"
-	var powered := second.powered_by_reserve()
-	if not powered.is_empty():
-		_power_text.text += "\nНа резерве · " + powered
-	if emergency:
-		var cause: String = second.scene_events.get("outage_cause", "")
-		match cause:
-			"generator": _power_text.text += "\nГенератор потерял стабильность."
-			"queue": _power_text.text += "\nЛинию перегрузили заявки без исполнителя."
-			"lock": _power_text.text += "\nСработала защита электрозамка."
-		_power_text.text += "\nГенератор запускается…" if second.recovery_at != -1 else "\nГенератор внизу. Встань из-за стола."
-
-
-func _on_power_changed() -> void:
-	_refresh_power()
-	_update_line_status()
-	var outage := (night as NightTwo).outage
-	if outage != _power_was_out:
-		_power_was_out = outage
-		if outage:
-			_fatigue_vision.stop()
-			if not modal_kind in ROOM_VIEWS:
-				_close_dialog(false)
-			calls.hide()
-			audio.play_cue("computer_power_off")
-			_activate_app("")
-		else:
-			audio.play_cue("light_switch_on")
-	_refresh_room_status()
-	if saving_enabled:
-		_queue_autosave()
-
-
-func _on_visitor_changed(channel: int, present: bool) -> void:
-	if present:
-		_fatigue_vision.stop()
-	if channel == 0 and present:
-		if night is NightThree or not is_instance_valid(camera_view) or surveillance.selected != 0:
-			audio.play_cue("courier_knock_distant")
-	elif channel == 1 and present and night is NightThree and (night as NightThree).intruder_in_corridor():
-		audio.play_office_knock(-5.0)
-	elif channel == 0:
-		audio.play_cue("crt_static_burst")
-	_update_door_alarm()
-
-
-func _build_door_alarm() -> void:
-	_door_alarm = PanelContainer.new()
-	_door_alarm.z_index = 22
-	_door_alarm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_door_alarm.minimum_size_changed.connect(_layout_door_alarm, CONNECT_DEFERRED)
-	_title_notifications.item_rect_changed.connect(_layout_door_alarm, CONNECT_DEFERRED)
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("#331a17")
-	plate.border_color = TerminalUI.RED
-	plate.set_border_width_all(1)
-	plate.border_width_left = 3
-	for side in [SIDE_TOP, SIDE_LEFT, SIDE_BOTTOM, SIDE_RIGHT]:
-		plate.set_content_margin(side, 7)
-	_door_alarm.add_theme_stylebox_override("panel", plate)
-	add_child(_door_alarm)
-	var contents := TerminalUI.column(_door_alarm, 3)
-	contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_door_alarm_title = TerminalUI.wrapped(contents, "ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ", 15, true)
-	_door_alarm_hint = TerminalUI.wrapped(contents, "", 13)
-	_door_alarm_progress = ProgressBar.new()
-	_door_alarm_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_door_alarm_progress.show_percentage = false
-	_door_alarm_progress.custom_minimum_size.y = 5
-	_door_alarm_progress.max_value = NightThree.OFFICE_MINUTES
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color("#56352c")
-	_door_alarm_fill = StyleBoxFlat.new()
-	_door_alarm_progress.add_theme_stylebox_override("background", track)
-	_door_alarm_progress.add_theme_stylebox_override("fill", _door_alarm_fill)
-	contents.add_child(_door_alarm_progress)
-	_door_alarm.hide()
-
-
-func _update_door_alarm() -> void:
-	var third := night as NightThree
-	_door_alarm.visible = third != null and third.intruder_in_corridor() and not shutting_down
-	if not _door_alarm.visible:
-		return
-	var door := surveillance.door_state(1)
-	var locked := door == SurveillanceSystem.Door.LOCKED
-	var accent := TerminalUI.AMBER if locked else TerminalUI.RED
-	_door_alarm_title.add_theme_color_override("font_color", accent)
-	_door_alarm_fill.bg_color = accent
-	if locked:
-		_door_alarm_hint.text = "Дверь заперта. Держи её закрытой."
-	elif modal_kind == "office_door":
-		_door_alarm_hint.text = "Закрой дверь и удерживай засов." if door == SurveillanceSystem.Door.OPEN else "Удерживай засов изнутри."
-	elif modal_kind in ROOM_VIEWS:
-		_door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
-	elif surveillance.can_control_door(1) and surveillance.can_engage_lock(1):
-		var action := "Закрой и запри" if door == SurveillanceSystem.Door.OPEN else "Запри"
-		_door_alarm_hint.text = "%s дверь на камере 02 или удерживай засов изнутри." % action
-	elif door == SurveillanceSystem.Door.OPEN:
-		_door_alarm_hint.text = "Подойди к двери, закрой её и удерживай засов."
-	else:
-		_door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
-	_door_alarm_progress.value = third.office_until - session.minute
-	_layout_door_alarm()
-
-
-func _layout_door_alarm() -> void:
-	if not _door_alarm.visible or _safe_rect.size.x <= 24.0:
-		return
-	var left := _safe_rect.position.x + 12.0
-	var right := _safe_rect.end.x - 12.0
-	var top := _safe_rect.position.y + 10.0
-	if window.visible and modal_kind not in ROOM_VIEWS:
-		var title_end := window_title.global_position.x - global_position.x + window_title.get_minimum_size().x + 8.0
-		var notifications_start := _title_notifications.global_position.x - global_position.x - 8.0
-		if notifications_start - title_end >= 284.0:
-			left = maxf(left, title_end)
-			right = minf(right, notifications_start)
-		else:
-			top = _safe_rect.position.y + DesktopCallPanel.CALL_TOP
-	var width := minf(414.0, right - left)
-	var x := clampf(_safe_rect.get_center().x - width * 0.5, left, right - width)
-	var height := _door_alarm.get_combined_minimum_size().y
-	TerminalUI.place(_door_alarm, x, top, width, height)
-
-
-func _on_office_knocked() -> void:
-	_fatigue_vision.stop()
-	audio.play_office_knock(-10.0)
-	_queue_autosave()
-
-
 func _notify_camera_faults() -> void:
 	if night is NightTwo and (night as NightTwo).outage:
 		return
@@ -1026,22 +755,6 @@ func _notify_deliveries() -> void:
 				_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа", "Курьер ждёт у наружной двери.")
 	if courier_arrived:
 		audio.courier_knock.play()
-
-
-func _restart_camera(index: int) -> void:
-	if night is NightTwo and not (night as NightTwo).can_restart_camera():
-		return
-	var generation := surveillance.begin_restart(index)
-	if generation < 0:
-		return
-	audio.play_cue("crt_static_burst")
-	await get_tree().create_timer(1.85).timeout
-	if not shutting_down:
-		surveillance.finish_restart(index, generation, true)
-
-
-func _on_door_actuated(_door: StringName, _state: SurveillanceSystem.Door) -> void:
-	audio.activity_cue("relay_tick")
 
 
 func _build_wallpaper() -> void:
@@ -1277,7 +990,7 @@ func _show_handoff(animate_failure: bool = true) -> void:
 		_show_attacker((night as NightThree).attacker_outfit, animate_failure, false)
 		return
 	if night is NightTwo:
-		_refresh_power()
+		room.refresh_power()
 	_close_dialog(false)
 	_notifications.close_center()
 	_stop_fatigue()
@@ -1412,10 +1125,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	if kind in ROOM_VIEWS:
 		modal.color = Color("#030404")
 		modal.z_index = 19
-		_restore_call_after_room = _call_panel.visible
-		calls.hide()
-		_notifications.hide()
-		_show_room_view()
+		room.enter()
 		if _guide != null:
 			_refresh_guide()
 		return
@@ -1889,14 +1599,14 @@ func _complete_demo_action(chapter_index: int, step_index: int) -> void:
 
 
 func _refresh_night() -> void:
-	if is_instance_valid(_room_activity) and _room_activity.generator_practice and not _generator_practice_active():
+	if is_instance_valid(_room_activity) and _room_activity.generator_practice and not room.generator_practice_active():
 		_room_activity.finish_practice()
 	if night is NightTwo:
-		_refresh_power()
+		room.refresh_power()
 		_update_line_status()
 	_stand_button.disabled = session.is_ended()
-	_refresh_room_status()
-	_update_door_alarm()
+	room.refresh_status()
+	room.update_door_alarm()
 	var chapter := night.brief_demo()
 	var demo := not chapter.is_empty()
 	var third := night as NightThree
@@ -1946,7 +1656,7 @@ func _refresh_guide() -> void:
 			"room":
 				if night is NightTwo and (night as NightTwo).outage and (night as NightTwo).recovery_at == -1:
 					_guide.point_to(_guide_target(modal, "room/generator"), "Спустись к генератору, чтобы восстановить питание.")
-				elif _generator_practice_active():
+				elif room.generator_practice_active():
 					_guide.point_to(_guide_target(modal, "room/generator"), "Нажми на лестницу, чтобы спуститься к генератору.")
 			"generator":
 				if _room_activity.generator_practice and not _room_activity.practice_load_reset:
@@ -2143,7 +1853,7 @@ func _cancel_button() -> Button:
 func _close_dialog(restore_focus: bool = true) -> void:
 	var leaving_room := modal_kind in ROOM_VIEWS
 	if leaving_room:
-		_clear_room_view()
+		room.clear_view()
 		_notifications.show()
 	if is_instance_valid(_snake_game):
 		_snake_round = _snake_game.snapshot_round()
@@ -2165,10 +1875,7 @@ func _close_dialog(restore_focus: bool = true) -> void:
 			_refresh_taskbar(true)
 	previous_focus = null
 	if leaving_room:
-		if _restore_call_after_room:
-			calls.show()
-		_restore_call_after_room = false
-		_update_door_alarm()
+		room.after_leave()
 	queue_guide_refresh()
 
 
@@ -2283,7 +1990,7 @@ func _shutdown() -> void:
 	audio.phone.stop()
 	audio.voice.stop()
 	_stop_fatigue()
-	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, _power_tint,
+	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, room.power_tint,
 		screen_content.get_node_or_null("EmergencyDisplay")]
 	var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for layer: CanvasItem in interface:
