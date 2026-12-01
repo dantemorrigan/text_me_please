@@ -8,7 +8,7 @@ const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const STAND_BUTTON_WIDTH := 189.0
 const CLOCK_WIDTH := 171.0
-const NEEDS_WIDTH := 128.0
+const NEEDS_WIDTH := 136.0
 const MARGIN := DispatchDesktop.DESKTOP_MARGIN
 
 var snake_button: Button
@@ -150,7 +150,7 @@ func _build_taskbar() -> void:
 		d._stand_button.tooltip_text = "Встать из-за стола и осмотреть каморку"
 		d._notifications.add_badge(d._stand_button, "Запасы")
 		d._stand_button.set_meta("guide_target", "desktop/stand")
-		needs_tray = d._button(d.base, "", d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
 		needs_gauge = NeedsGauge.new()
 		needs_tray.add_child(needs_gauge)
 		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -273,8 +273,18 @@ func refresh_needs() -> void:
 	needs_tray.disabled = d.session.is_ended()
 	var summary := "Бодрость %d%% · Сытость %d%% · Жажда %d%%" % [
 		roundi(stamina.awake), roundi(stamina.full), roundi(100.0 - stamina.thirst)]
-	needs_tray.tooltip_text = summary + "\nВстать из-за стола и подойти к запасам."
+	needs_tray.tooltip_text = summary + "\nПодойти к столику с запасами."
 	needs_tray.accessibility_name = summary
+
+
+## Walks the operator straight to the supplies table in the break room.
+func open_supplies() -> void:
+	var d := _desktop
+	if d.session.is_ended():
+		return
+	if d.modal_kind not in DispatchDesktop.ROOM_VIEWS:
+		d._open_dialog("room", {})
+	d._move_in_room("break_room")
 
 
 func update_clock() -> void:
