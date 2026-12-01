@@ -49,6 +49,7 @@ func create_night(restoring: bool) -> void:
 	night.can_show_vision = d.fatigue.can_show_vision
 	d.apps.night = night
 	d.add_child(night)
+	d.taskbar.apply_unlocks()
 	if restoring:
 		night.restore(d.loaded_shift.night)
 	night.presentation_changed.connect(refresh_night)

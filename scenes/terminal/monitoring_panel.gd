@@ -455,7 +455,8 @@ func _refresh_locks() -> void:
 		_door_heat_text[index].text = "%d%%" % roundi(100.0 * (1.0 if cooling else heat))
 		_door_tags[index].text = "УСИЛЕН" if power != null and power.reinforced_lock(index) else ""
 		var lamp_color: Color = shown[1]
-		var note := "Норма. Запертый замок греется. Из-за старой проводки заявки без бригад греют его вдвое быстрее."
+		var note := "Норма. Запертый замок греется. Из-за старой проводки заявки без бригад греют его вдвое быстрее." \
+			if power == null or power.locks_overheat() else "Норма."
 		if cooling:
 			lamp_color = TerminalUI.RED
 			note = "Сработала защита. Дверь закрыта, но не заперта. Остывает ещё %d мин." % power.lock_cooldown_remaining(index)

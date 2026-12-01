@@ -183,7 +183,7 @@ func _night_three(ui: DispatchDesktop) -> void:
 	ui._office_view.latch.pressed.emit()
 	_advance(ui, NightThree.COURIER_MINUTE + 1)
 	_require(night.courier_at_door() and night.outage, "False courier must appear even during a power outage")
-	_advance(ui, 225)
+	_advance(ui, NightThree.COURIER_MINUTE + NightThree.VISIT_MINUTES + 1)
 	_require(not night.failed() and not night.intruder_in_corridor(), "Manual latch must repel an intruder during the outage")
 	ui.android_back()
 	ui.android_back()

@@ -13,6 +13,10 @@ const MARGIN := DispatchDesktop.DESKTOP_MARGIN
 
 var snake_button: Button
 var needs_tray: Button
+## Launcher shortcuts by app, so a night can hide apps it has not introduced yet.
+var shortcuts: Dictionary[String, Button] = {}
+## The night each app is introduced in. Apps not listed are there from the first night.
+const APP_FIRST_NIGHT := {"Police Line": 2, "Shop": 2, "Monitoring": 2}
 var needs_gauge: NeedsGauge
 
 var _desktop: DispatchDesktop
@@ -82,6 +86,21 @@ func _build_launcher() -> void:
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
 		d._notifications.add_badge(shortcut, app)
+		shortcuts[app] = shortcut
+
+
+static func app_unlocked(app: String, night: int) -> bool:
+	return night >= int(APP_FIRST_NIGHT.get(app, 1))
+
+
+## Shows only the apps the current night has introduced; the developer lab sees everything.
+func apply_unlocks() -> void:
+	var d := _desktop
+	var night := d.shop_account.shift if d.night == null or d.night.automatic_story else ShopAccount.LAST_CAMPAIGN_SHIFT
+	for app: String in shortcuts:
+		shortcuts[app].visible = app_unlocked(app, night)
+	if d.monitor != null and is_instance_valid(d.monitor.tray):
+		d.monitor.tray.visible = app_unlocked("Monitoring", night)
 
 
 func _build_window() -> void:
@@ -151,6 +170,7 @@ func _build_taskbar() -> void:
 		d._notifications.add_badge(d._stand_button, "Запасы")
 		d._stand_button.set_meta("guide_target", "desktop/stand")
 		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		needs_tray.set_meta("guide_target", "desktop/needs")
 		needs_gauge = NeedsGauge.new()
 		needs_tray.add_child(needs_gauge)
 		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
