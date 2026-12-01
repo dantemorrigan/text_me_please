@@ -941,11 +941,7 @@ msgstr "Замок греется. Отопри дверь, когда буде�
 msgid "The lock is still hot. Let it cool down."
 msgstr "Замок ещё горячий. Дай ему остыть."
 
-msgid "A new shift will replace the autosave."
-msgstr "Новая смена заменит автосохранение."
 
-msgid "Start Shift"
-msgstr "Начать смену"
 
 msgid "Saves"
 msgstr "Сохранения"
@@ -1081,8 +1077,6 @@ msgstr "Очень крупный"
 msgid "Soften scares"
 msgstr "Смягчить скримеры"
 
-msgid "Regular scares"
-msgstr "Обычные скримеры"
 
 msgid "On"
 msgstr "Вкл"
@@ -1141,11 +1135,7 @@ msgstr "В игре есть внезапные скримеры, громкие
 msgid "If you are sensitive to flashes or loud sounds, turn on softened scares. You can change this later in Settings."
 msgstr "Если вы чувствительны к вспышкам или громким звукам, включите смягчённые скримеры. Это можно изменить в Настройках."
 
-msgid "Softened scares: on"
-msgstr "Смягчённые скримеры: вкл"
 
-msgid "Enter: continue"
-msgstr "Enter — продолжить"
 
 msgid "Tap the screen to continue"
 msgstr "Коснитесь экрана, чтобы продолжить"
@@ -1182,3 +1172,24 @@ msgstr "Спасибо! Сейчас откроется почта."
 
 msgid "Could not open a mail app. Write to us: %s"
 msgstr "Не удалось открыть почту. Напишите нам: %s"
+
+msgid "Enter: continue · Space: switch"
+msgstr "Enter — продолжить · Пробел — переключить"
+
+msgid "New Game"
+msgstr "Новая игра"
+
+msgid "A new game will replace the autosave."
+msgstr "Новая игра заменит автосохранение."
+
+msgid "Space"
+msgstr "Пробел"
+
+msgid "Ctrl+1…8: apps · Tab: next window · Ctrl+D: minimise all · Esc: close / pause"
+msgstr "Ctrl+1…8 — программы · Tab — следующее окно · Ctrl+D — свернуть всё · Esc — закрыть / пауза"
+
+msgid "Minimise all windows (Ctrl+D)"
+msgstr "Свернуть все окна (Ctrl+D)"
+
+msgid "Minimise all windows"
+msgstr "Свернуть все окна"

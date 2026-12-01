@@ -22,6 +22,8 @@ const GENERATOR_HIGH := 0.73
 const VISIBLE_STOCK_LIMIT := 3
 const BEIGE := Color("#e3dbca")
 
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
+
 var night: NightOne
 var generator := false
 var generator_practice := false
@@ -113,8 +115,10 @@ func _ready() -> void:
 		_reload_water = OfficeDoorView.room_action(_hotspots, L10n.t("Заменить бутыль"), _refill.bind("water"))
 		_reload_coffee = OfficeDoorView.room_action(_hotspots, L10n.t("Засыпать зёрна"), _refill.bind("coffee"))
 	_action = OfficeDoorView.room_action(_hotspots, "", _operate)
+	DesktopKeys.tag(_action, KEY_SPACE)
 	_drink = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить кофе"), _drink_coffee)
 	_back = OfficeDoorView.room_action(_hotspots, L10n.t("В каморку"), go_back)
+	DesktopKeys.tag(_back, KEY_ESCAPE)
 	if generator:
 		_build_load_panel()
 	resized.connect(_layout)
@@ -281,7 +285,7 @@ func _refresh() -> void:
 	_choices[4].text = L10n.t("Перекусить · %d") % sandwiches
 	if is_instance_valid(_pantry):
 		_refresh_cupboard(counter, machine, cooler)
-	_back.text = L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("В каморку")))
+	DesktopKeys.caption(_back, L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("В каморку"))))
 	_back.disabled = _busy
 	_drink.visible = _in_coffee
 	_drink.disabled = _busy or _moving or not _coffee_ready() or not _usable(1, _local_coffee)
@@ -360,15 +364,15 @@ func _refresh_starter() -> void:
 	match _starter_stage:
 		0:
 			_status.text = L10n.t("Отключи нагрузку перед запуском.")
-			_action.text = L10n.t("Отключить нагрузку")
+			DesktopKeys.caption(_action, L10n.t("Отключить нагрузку"))
 		1:
 			_status.text = _feedback
 			if _status.text.is_empty():
 				_status.text = L10n.t("Зафиксируй обороты в отмеченной зоне.") if _moving else L10n.t("Раскрути стартер.")
-			_action.text = L10n.t("Зафиксировать обороты") if _moving else L10n.t("Запустить стартер")
+			DesktopKeys.caption(_action, L10n.t("Зафиксировать обороты") if _moving else L10n.t("Запустить стартер"))
 		2:
 			_status.text = L10n.t("Обороты стабилизировались.")
-			_action.text = L10n.t("Вернуть нагрузку")
+			DesktopKeys.caption(_action, L10n.t("Вернуть нагрузку"))
 
 
 func finish_practice() -> void:
@@ -409,11 +413,11 @@ func _refresh_coffee(dark: bool) -> void:
 		_status.text = L10n.t("Включи кофемашину.") if _local_coffee else L10n.t("Налей кофе до отметки.")
 	var start := L10n.t("Сварить кофе") if _local_coffee else L10n.t("Налить кофе")
 	if _spilled:
-		_action.text = L10n.t("Вытереть стол") if _overflowed else L10n.t("Вылить кофе")
+		DesktopKeys.caption(_action, L10n.t("Вытереть стол") if _overflowed else L10n.t("Вылить кофе"))
 	elif _local_coffee and _moving:
-		_action.text = L10n.t("Варится…") if _level / MACHINE_FILL < PantryView.POUR_START else L10n.t("Наливает…")
+		DesktopKeys.caption(_action, L10n.t("Варится…") if _level / MACHINE_FILL < PantryView.POUR_START else L10n.t("Наливает…"))
 	else:
-		_action.text = L10n.t("Остановить струю") if _moving else (L10n.t("Кофе налит") if _coffee_ready() else start)
+		DesktopKeys.caption(_action, L10n.t("Остановить струю") if _moving else (L10n.t("Кофе налит") if _coffee_ready() else start))
 	_action.disabled = _busy or (_local_coffee and _moving) \
 		or (not _moving and (_coffee_ready() or not _usable(1, _local_coffee) or (_local_coffee and dark)))
 
@@ -529,6 +533,11 @@ func _use_supply(index: int, local: bool) -> void:
 	)
 	motion.tween_property(_picture, "scale", Vector2.ONE, 0.25)
 	motion.parallel().tween_property(_shade, "color:a", 0.0, 0.25)
+
+
+## True while the cupboard is open or a mug is in hand: Esc puts that away before leaving the room.
+func holding_something() -> bool:
+	return _in_cupboard or _in_coffee
 
 
 func go_back() -> void:

@@ -63,9 +63,9 @@ var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
 
 func _ready() -> void:
+	# No fixed minimum width: a long hint or a wide button must never push the window past the screen.
 	var layout := TerminalUI.column(self, 8)
-	layout.custom_minimum_size.x = 850
-	layout.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
+	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var navigation := TerminalUI.row(layout, 6)
 	for index in range(SurveillanceSystem.CHANNELS.size()):
@@ -74,11 +74,13 @@ func _ready() -> void:
 		tab.custom_minimum_size.x = 132
 		tab.set_meta("guide_target", "camera/" + str(index))
 		tabs.append(tab)
-	var gap := Control.new()
-	gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	navigation.add_child(gap)
 	delivery_hint = TerminalUI.label(navigation, "", 13, true)
 	delivery_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
+	delivery_hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	delivery_hint.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	delivery_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	delivery_hint.custom_minimum_size.x = 24
+	delivery_hint.mouse_filter = Control.MOUSE_FILTER_PASS
 	delivery_button = TerminalUI.button(navigation, L10n.t("Получить заказ"), _receive_order, "", "cart", 34)
 	TerminalUI.emphasis(delivery_button)
 	verify_delivery = TerminalUI.button(navigation, L10n.t("Сверить заказ"), _check_visitor, "", "check", 34)
@@ -105,7 +107,7 @@ func _build_monitor(parent: Node) -> void:
 	var aspect := AspectRatioContainer.new()
 	aspect.ratio = 4.0 / 3.0
 	aspect.stretch_mode = AspectRatioContainer.STRETCH_FIT
-	aspect.alignment_horizontal = AspectRatioContainer.ALIGNMENT_BEGIN
+	aspect.alignment_horizontal = AspectRatioContainer.ALIGNMENT_CENTER
 	aspect.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	parent.add_child(aspect)
 	var screen := Control.new()
@@ -176,12 +178,15 @@ func _build_monitor(parent: Node) -> void:
 func _build_controls(parent: Node) -> void:
 	var side := TerminalUI.column(parent, 8)
 	side.custom_minimum_size.x = 290
+	side.size_flags_horizontal = Control.SIZE_SHRINK_END
 	var signal_panel := _section(side, "signal_panel", tr("Video Signal"), CAMERA_BLUE)
 	signal_panel.set_meta("guide_target", "camera/signal")
 	var signal_row := TerminalUI.row(signal_panel, 6)
 	signal_indicator = _indicator(signal_row)
 	signal_label = TerminalUI.label(signal_row, "", 15, true)
 	location = TerminalUI.label(signal_panel, "", 19, true)
+	location.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	location.custom_minimum_size.x = 40
 	channel_name = TerminalUI.muted(signal_panel, "")
 	quality_label = TerminalUI.label(signal_panel, "", 13, true)
 	var door_panel := _section(side, "door_panel", tr("Door Control"), TerminalUI.AMBER)
@@ -189,6 +194,9 @@ func _build_controls(parent: Node) -> void:
 	var door_row := TerminalUI.row(door_panel, 6)
 	door_indicator = _indicator(door_row)
 	door_label = TerminalUI.label(door_row, "", 15, true)
+	door_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	door_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	door_label.custom_minimum_size.x = 40
 	door_button = TerminalUI.button(door_panel, "", _toggle_door, "", "", 35)
 	lock_button = TerminalUI.button(door_panel, "", _toggle_lock, "", "", 35)
 	lock_button.set_meta("guide_target", "camera/lock")
@@ -402,6 +410,11 @@ func _refresh_door(index: int, online: bool) -> void:
 
 
 func _refresh_delivery() -> void:
+	_fill_delivery()
+	delivery_hint.tooltip_text = delivery_hint.text
+
+
+func _fill_delivery() -> void:
 	if night_two is NightFour:
 		var fourth := night_two as NightFour
 		var at_entrance := system.selected == 0 and fourth.delivery_at_entrance()

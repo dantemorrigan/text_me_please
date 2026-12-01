@@ -5,6 +5,7 @@ signal cue(id: String)
 signal patrol_requested
 signal return_requested
 
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 const CHANNEL := 1
 const ROOM_ASSETS := "res://assets/terminal/room/"
 const FIGURE_LAYER := preload("res://assets/terminal/room/peephole_figure_layer.png")
@@ -68,6 +69,10 @@ func _ready() -> void:
 	confront = _action(L10n.t("Выйти в коридор"), _confront)
 	confront.tooltip_text = L10n.t("Уйдёт 38 пунктов бодрости.")
 	_back = _action(L10n.t("В каморку"), return_requested.emit)
+	DesktopKeys.tag(look, KEY_E)
+	DesktopKeys.tag(latch, KEY_F)
+	DesktopKeys.tag(patrol, KEY_R)
+	DesktopKeys.tag(_back, KEY_ESCAPE)
 	resized.connect(_layout_actions)
 	system.changed.connect(_refresh)
 	if night != null:
@@ -200,10 +205,10 @@ func _refresh() -> void:
 	_lens.set_shader_parameter("room_light", Vector4(0.74, 0.43, 0.21, 0.38) if looking else Vector4(0.24, 0.52, 0.25, 0.50))
 	_lens.set_shader_parameter("occupied", looking and visitor)
 	_lens.set_shader_parameter("dimmed", dark)
-	look.text = L10n.t("Отойти от глазка") if looking else L10n.t("Посмотреть в глазок")
+	DesktopKeys.caption(look, L10n.t("Отойти от глазка") if looking else L10n.t("Посмотреть в глазок"))
 	look.visible = not open
 	look.disabled = open
-	latch.text = L10n.t("Закрыть дверь") if open else (L10n.t("Отпустить защёлку") if system.holding_office_latch else (L10n.t("Отпереть изнутри") if locked else L10n.t("Удерживать защёлку")))
+	DesktopKeys.caption(latch, L10n.t("Закрыть дверь") if open else (L10n.t("Отпустить защёлку") if system.holding_office_latch else (L10n.t("Отпереть изнутри") if locked else L10n.t("Удерживать защёлку"))))
 	latch.tooltip_text = L10n.t("Ручная защёлка работает без света, пока ты остаёшься у двери.")
 	var detail := ""
 	if intruder:

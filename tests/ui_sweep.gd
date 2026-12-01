@@ -121,6 +121,12 @@ func _look(ui: Control, name: String) -> void:
 	await process_frame
 	await process_frame
 	_measure(root, name)
+	# A window whose content asks for more room than its slot grows past the screen edge.
+	var desktop := ui as DispatchDesktop
+	if desktop != null and desktop.window.visible:
+		var slot := desktop.base.size.x - 2.0 * DispatchDesktop.DESKTOP_MARGIN
+		if desktop.window.size.x > slot + 1.0 or desktop.window.get_combined_minimum_size().x > slot + 1.0:
+			_note(desktop.window, name, "window stretched", "%s %d > %d" % [desktop.active_app, desktop.window.get_combined_minimum_size().x, slot])
 	if not _shots.is_empty() and DisplayServer.get_name() != "headless":
 		root.get_texture().get_image().save_png("%s/%s_%s.png" % [_shots, _tag, name])
 

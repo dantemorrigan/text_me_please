@@ -1,6 +1,6 @@
 extends Control
 ## Photosensitivity and jump scare warning: a black terminal screen between the studio logo and
-## the title menu. The player can soften scares here (GameSettings.soften_scares) or go on;
+## the title menu. A switch softens scares (GameSettings.soften_scares), Continue goes on;
 ## Enter, Esc, a click on the empty screen or AUTO_CONTINUE seconds lead to the menu.
 
 const MENU_PATH := "res://scenes/main_menu.tscn"
@@ -65,20 +65,16 @@ func _build() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
 	_layout.add_child(actions)
-	var soft := GameSettings.soften_scares()
-	soften_button = _button(actions, tr("Regular scares") if soft else tr("Soften scares"), _choose.bind(not soft))
-	continue_button = _button(actions, tr("Continue"), _choose.bind(soft))
+	# A switch that shows its state, and one way on: the choice is never hidden in a button caption.
+	soften_button = _button(actions, "", _toggle_soften)
+	soften_button.toggle_mode = true
+	soften_button.button_pressed = GameSettings.soften_scares()
+	continue_button = _button(actions, tr("Continue"), _confirm)
 	soften_button.focus_neighbor_right = continue_button.get_path()
 	continue_button.focus_neighbor_left = soften_button.get_path()
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 12)
-	_layout.add_child(footer)
-	var hint := _label(tr("Tap the screen to continue") if OS.has_feature("mobile") else tr("Enter: continue"), 13, MUTED)
+	_refresh_soften()
+	var hint := _label(tr("Tap the screen to continue") if OS.has_feature("mobile") else tr("Enter: continue · Space: switch"), 13, MUTED)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	if soft:
-		_label(tr("Softened scares: on"), 13, AMBER).reparent(footer)
-	hint.reparent(footer)
-	footer.move_child(hint, 0)
 	var track := Control.new()
 	track.custom_minimum_size.y = 2
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -167,6 +163,16 @@ func _hold_countdown() -> void:
 		_countdown.hide()
 
 
+## Space always flips the switch, whichever button has focus; Enter keeps confirming the focused one.
+func _input(event: InputEvent) -> void:
+	if _leaving or not (event is InputEventKey and event.keycode == KEY_SPACE):
+		return
+	get_viewport().set_input_as_handled()
+	if event.pressed and not event.echo and Time.get_ticks_msec() / 1000.0 - _shown_at >= MIN_SHOW:
+		soften_button.button_pressed = not soften_button.button_pressed
+		_toggle_soften()
+
+
 func _unhandled_input(event: InputEvent) -> void:
 	if _leaving or Time.get_ticks_msec() / 1000.0 - _shown_at < MIN_SHOW:
 		return
@@ -176,16 +182,33 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event.is_action_pressed("ui_cancel") \
 			or (event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT):
 		get_viewport().set_input_as_handled()
-		_choose(GameSettings.soften_scares())
+		_confirm()
 
 
-func _choose(soften: bool) -> void:
+
+func _toggle_soften() -> void:
+	if _leaving:
+		return
+	_hold_countdown()
+	_play(KEY)
+	GameSettings.set_value("accessibility", "soften_scares", soften_button.button_pressed)
+	GameSettings.save()
+	_refresh_soften()
+
+
+func _refresh_soften() -> void:
+	var on := soften_button.button_pressed
+	soften_button.text = "[%s] %s" % ["x" if on else " ", tr("Soften scares")]
+	soften_button.add_theme_color_override("font_color", AMBER if on else INK)
+	soften_button.add_theme_color_override("font_focus_color", AMBER if on else BRIGHT)
+	soften_button.add_theme_color_override("font_hover_color", AMBER if on else BRIGHT)
+	soften_button.add_theme_color_override("font_pressed_color", AMBER if on else BRIGHT)
+
+
+func _confirm() -> void:
 	if _leaving:
 		return
 	_play(KEY)
-	if soften != GameSettings.soften_scares():
-		GameSettings.set_value("accessibility", "soften_scares", soften)
-		GameSettings.save()
 	_open_menu()
 
 

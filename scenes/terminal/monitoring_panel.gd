@@ -3,6 +3,8 @@ extends MarginContainer
 ## "Мониторинг": a 1999 SCADA-style board for the building's power and supplies. It reads the
 ## night, the shop and the doors directly and polls twice a second, so it never owns any state.
 ## Cameras stay in their own application; the operator's needs stay in the taskbar tray.
+## Calm board on purpose: a card shows its explanation, the load lamps, the trend and the reserve
+## wiring only when they matter; in the normal state the long explanations live in tooltips.
 
 signal room_requested(destination: String)
 signal app_requested(app: String)
@@ -66,6 +68,13 @@ var _supplies_lamp: Lamp
 var _supply_pips: Dictionary[String, Pips] = {}
 var _supply_state: Dictionary[String, Label] = {}
 var _supply_notes: Dictionary[String, Label] = {}
+var _load_lamp_row: Control
+var _reserve_wiring: Array[Control] = []
+var _line_row: Control
+var _generator_cell: Control
+var _reserve_cell: Control
+var _locks_cell: Control
+var _supplies_cell: Control
 
 
 func _ready() -> void:
@@ -188,13 +197,15 @@ func _cell(title: String) -> Array:
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	column.add_child(rule)
-	return [column, lamp]
+	frame.mouse_filter = Control.MOUSE_FILTER_PASS
+	return [column, lamp, frame]
 
 
 func _build_generator() -> void:
 	var cell := _cell(tr("MAIN GENERATOR"))
 	var column: VBoxContainer = cell[0]
 	_generator_lamp = cell[1]
+	_generator_cell = cell[2]
 	var top := TerminalUI.row(column, 10)
 	_dial = Dial.new()
 	_dial.custom_minimum_size = Vector2(150, 92)
@@ -207,6 +218,7 @@ func _build_generator() -> void:
 	_readout.custom_minimum_size.x = 78
 	var lamps := TerminalUI.row(readings, 8)
 	lamps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	_load_lamp_row = lamps
 	for caption: String in [tr("NORMAL"), tr("HIGH"), tr("RESET"), tr("FAULT")]:
 		var holder := TerminalUI.column(lamps, 2)
 		var lamp := _lamp(holder, 13)
@@ -236,8 +248,10 @@ func _build_reserve() -> void:
 	var cell := _cell(tr("BACKUP GENERATOR"))
 	var column: VBoxContainer = cell[0]
 	_reserve_lamp = cell[1]
-	_mono(column, tr("CONNECTED SYSTEM"), 12, DIM)
+	_reserve_cell = cell[2]
+	_reserve_wiring.append(_mono(column, tr("CONNECTED SYSTEM"), 12, DIM))
 	var lamps := TerminalUI.row(column, 18)
+	_reserve_wiring.append(lamps)
 	for id: String in RESERVE_TARGETS:
 		var holder := TerminalUI.row(lamps, 6)
 		_reserve_lamps[id] = _lamp(holder, 14)
@@ -257,7 +271,9 @@ func _build_locks() -> void:
 	var cell := _cell(tr("ELECTRIC LOCKS"))
 	var column: VBoxContainer = cell[0]
 	_locks_lamp = cell[1]
+	_locks_cell = cell[2]
 	var line_row := TerminalUI.row(column, 6)
+	_line_row = line_row
 	_mono(line_row, tr("LINE HEAT"), 11, DIM)
 	_line_heat = _mono(line_row, "", 12, TerminalUI.INK)
 	_line_heat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -300,6 +316,7 @@ func _build_supplies() -> void:
 	var cell := _cell(tr("COFFEE MACHINE & COOLER"))
 	var column: VBoxContainer = cell[0]
 	_supplies_lamp = cell[1]
+	_supplies_cell = cell[2]
 	for id: String in SUPPLIES:
 		var head := TerminalUI.row(column, 8)
 		var name_label := TerminalUI.label(head, tr(SUPPLIES[id].title), 14, true)
@@ -396,7 +413,11 @@ func _refresh_generator() -> void:
 		note = tr("Load is approaching %d%%. A reset will become available at the generator.") % NightTwo.GENERATOR_RESET_THRESHOLD
 	_generator_state.text = state
 	_generator_state.add_theme_color_override("font_color", color if power != null else LED)
-	_generator_note.text = note
+	var calm := power == null or (not outage and load < WARN_LOAD and power.overload_remaining() < 0 \
+		and power.generator_relief_remaining() <= 0)
+	_load_lamp_row.visible = not calm
+	_trend.visible = not calm
+	_quiet_note(_generator_note, _generator_cell, note, calm)
 
 
 func _refresh_reserve() -> void:
@@ -411,10 +432,13 @@ func _refresh_reserve() -> void:
 		_set_lamp(_reserve_lamps[id], (LED if outage else TerminalUI.AMBER) if lit else DARK_LAMP, lit and outage and _blink)
 	var system_name := str(ShopAccount.PRODUCTS.generator.targets.get(target, ""))
 	_shop_button.visible = status.is_empty()
+	for control in _reserve_wiring:
+		control.visible = not status.is_empty()
+	_quiet_note(_reserve_note, _reserve_cell, "", false)
 	if status.is_empty():
 		_reserve_state.text = tr("NOT INSTALLED")
 		_reserve_state.add_theme_color_override("font_color", DIM)
-		_reserve_note.text = tr("In a blackout everything loses power. The main generator takes longer to start. A backup can be bought in the shop, Equipment section.")
+		_quiet_note(_reserve_note, _reserve_cell, tr("In a blackout everything loses power. The main generator takes longer to start. A backup can be bought in the shop, Equipment section."), true)
 		_set_lamp(_reserve_lamp, DARK_LAMP)
 	elif not installed:
 		_reserve_state.text = tr("AWAITING INSTALL")
@@ -431,6 +455,8 @@ func _refresh_reserve() -> void:
 		_reserve_state.add_theme_color_override("font_color", TerminalUI.AMBER)
 		_reserve_note.text = tr("Switches on by itself in a blackout and will power: %s. Restarting the main generator will take less time.") % system_name
 		_set_lamp(_reserve_lamp, LED)
+	if not status.is_empty():
+		_reserve_note.visible = true
 
 
 func _refresh_locks() -> void:
@@ -439,6 +465,8 @@ func _refresh_locks() -> void:
 	var queue := power.line_waiting if power != null else 0
 	_line_heat.text = (tr("×2 · %d cases without crews") % queue) if queue >= 2 else (tr("×1 · normal") if queue == 0 else tr("×1 · 1 case without a crew"))
 	_line_heat.add_theme_color_override("font_color", TerminalUI.AMBER if queue >= 2 else TerminalUI.INK)
+	_line_row.visible = queue > 0
+	var calm_tips: Array[String] = []
 	for index in range(2):
 		var door := surveillance.door_state(index) if surveillance != null else SurveillanceSystem.Door.CLOSED
 		var shown: Array = DOOR_STATES[door]
@@ -473,7 +501,13 @@ func _refresh_locks() -> void:
 		elif door == SurveillanceSystem.Door.OPEN:
 			note = tr("Door open.")
 		_set_lamp(_door_lamps[index], lamp_color, cooling or hot)
+		var calm := not cooling and not hot and door != SurveillanceSystem.Door.OPEN \
+			and not (surveillance != null and (surveillance.doors_without_power or surveillance.emergency_doors))
 		_door_notes[index].text = note
+		_door_notes[index].visible = not calm
+		if calm and calm_tips.is_empty():
+			calm_tips.append(note)
+	_locks_cell.tooltip_text = "\n".join(calm_tips)
 	_set_lamp(_locks_lamp, level_color(worst), worst == Level.ALARM)
 
 
@@ -495,7 +529,12 @@ func _refresh_supplies() -> void:
 			state.text = tr("NOT INSTALLED") if status.is_empty() else tr("AWAITING INSTALL")
 			state.add_theme_color_override("font_color", DIM if status.is_empty() else TerminalUI.AMBER)
 			note.text = tr("Available in the shop, Equipment section.") if status.is_empty() else tr("Will be installed between shifts.")
+			# "Not installed" already says it all; the shop hint stays on hover.
+			note.visible = not status.is_empty()
+			state.tooltip_text = note.text
+			state.mouse_filter = Control.MOUSE_FILTER_PASS
 			continue
+		note.visible = true
 		any_installed = true
 		var available := shop.local_available(id)
 		var loaded := int(shop.local_loaded[id])
@@ -527,6 +566,14 @@ func _refresh_supplies() -> void:
 			worst = Level.ALARM
 		note.text = stock_text
 	_set_lamp(_supplies_lamp, level_color(worst) if any_installed else DARK_LAMP)
+
+
+## Long explanations are for when something needs doing; in the calm state they move to the
+## card's tooltip so the board shows only the readings.
+func _quiet_note(note: Label, cell: Control, text: String, calm: bool) -> void:
+	note.text = text
+	note.visible = not calm and not text.is_empty()
+	cell.tooltip_text = text if calm else ""
 
 
 func _incoming_refills(stock_id: String) -> int:

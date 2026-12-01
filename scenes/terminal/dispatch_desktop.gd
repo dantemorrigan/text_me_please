@@ -31,6 +31,7 @@ const DesktopSystem := preload("res://scenes/terminal/desktop/desktop_system.gd"
 const DesktopTaskbar := preload("res://scenes/terminal/desktop/desktop_taskbar.gd")
 const DesktopPages := preload("res://scenes/terminal/desktop/desktop_pages.gd")
 const DesktopMonitor := preload("res://scenes/terminal/desktop/desktop_monitor.gd")
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -69,6 +70,7 @@ var system: DesktopSystem
 var taskbar: DesktopTaskbar
 var pages: DesktopPages
 var monitor: DesktopMonitor
+var keys: DesktopKeys
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -165,6 +167,7 @@ func _init() -> void:
 	taskbar = DesktopTaskbar.new(self)
 	pages = DesktopPages.new(self)
 	monitor = DesktopMonitor.new(self)
+	keys = DesktopKeys.new(self)
 
 
 func _ready() -> void:
@@ -357,6 +360,9 @@ func _input(event: InputEvent) -> void:
 			_open_dialog("developer", {})
 		get_viewport().set_input_as_handled()
 		return
+	if keys.handle(event):
+		get_viewport().set_input_as_handled()
+		return
 	if active_app == "Cameras" and not is_instance_valid(modal) and not main_popup.visible:
 		if event is InputEventKey and event.pressed and not event.echo:
 			var index := int(event.keycode) - int(KEY_1)
@@ -396,12 +402,12 @@ func _dismiss_overlay() -> bool:
 	if _notifications.center_is_open():
 		_notifications.close_center(true)
 	elif modal_kind in ROOM_VIEWS:
-		if modal_kind == "room":
-			room.return_to_desk()
-		elif modal_kind == "break_room":
+		# One Esc from anywhere in the room puts the operator back at the desk (the cupboard or a
+		# mug in hand is put away first).
+		if modal_kind == "break_room" and is_instance_valid(_room_activity) and _room_activity.holding_something():
 			_room_activity.go_back()
 		else:
-			room.move_to("room")
+			room.return_to_desk()
 	elif is_instance_valid(modal):
 		_close_dialog()
 	elif main_popup.visible:
@@ -444,7 +450,10 @@ func minimize_app() -> void:
 
 
 func close_app() -> void:
-	opened.erase(active_app)
+	# The shift summary holds the way to the next night: closing it only minimises it, so its
+	# taskbar button stays.
+	if active_app != "End of Shift":
+		opened.erase(active_app)
 	minimize_app()
 
 

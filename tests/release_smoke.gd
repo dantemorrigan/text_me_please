@@ -64,8 +64,11 @@ func _run() -> void:
 	await process_frame
 	_require(warning.soften_button != null and warning.continue_button != null, "Warning needs both choices")
 	_require(warning.continue_button.has_focus(), "Continue must be focused")
+	_require(warning.soften_button.toggle_mode and warning.soften_button.text.contains("[ ]"), "Soften must be an unticked switch")
+	warning.soften_button.button_pressed = true
 	warning.soften_button.pressed.emit()
 	_require(GameSettings.soften_scares(), "Soften choice must turn on softened scares")
+	_require(warning.soften_button.text.contains("[x]"), "The switch must show its state")
 	GameSettings.load_settings(true)
 	_require(GameSettings.soften_scares(), "Soften choice must be saved")
 	warning.queue_free()

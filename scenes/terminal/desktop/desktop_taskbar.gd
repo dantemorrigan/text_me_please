@@ -4,6 +4,7 @@ extends RefCounted
 
 const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.gd")
 const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_developer.gd")
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const TOUCH_TRAY_EXTRA := 12.0
@@ -12,6 +13,7 @@ const STAND_BUTTON_MAX_WIDTH := 214.0
 const MIN_TILE_WIDTH := 22.0
 const MAX_TILE_WIDTH := 44.0
 const CLOCK_WIDTH := 171.0
+const SHOW_DESKTOP_WIDTH := 30.0
 const NEEDS_WIDTH := 136.0
 const MARGIN := DispatchDesktop.DESKTOP_MARGIN
 
@@ -27,6 +29,12 @@ var _desktop: DispatchDesktop
 var _workspace_button: Button
 var _slots_width := 0.0
 var _apps: Array[String] = []
+## "Show desktop" at the right end of the taskbar; remembers what it hid so a second press restores it.
+var show_desktop_button: Button
+var _hidden_windows: Array[String] = []
+var _hidden_active := ""
+## One line of keyboard help above the taskbar, shown with the launcher.
+var keys_hint: Label
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -52,6 +60,7 @@ func layout() -> void:
 	if not is_equal_approx(old_width, _slots_width):
 		refresh_taskbar()
 	position_system_menu()
+	TerminalUI.place(keys_hint, MARGIN + 16.0, taskbar_top() - 24.0, d.base.size.x - 2.0 * MARGIN - 32.0, 20.0)
 
 
 func _build_wallpaper() -> void:
@@ -90,7 +99,14 @@ func _build_launcher() -> void:
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
 		d._notifications.add_badge(shortcut, app)
+		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
+	keys_hint = TerminalUI.label(d.base, d.tr("Ctrl+1…8: apps · Tab: next window · Ctrl+D: minimise all · Esc: close / pause"), 13)
+	keys_hint.modulate = TerminalUI.SOFT
+	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	keys_hint.add_theme_constant_override("shadow_offset_y", 1)
+	d.launcher.visibility_changed.connect(func() -> void: keys_hint.visible = d.launcher.visible and not OS.has_feature("mobile"))
 
 
 static func app_unlocked(app: String, night: int) -> bool:
@@ -181,6 +197,10 @@ func _build_taskbar() -> void:
 		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		d.monitor.build_tray(d.base)
 		d.fatigue.build()
+	show_desktop_button = d._button(d.base, "", toggle_all_windows, "TaskButton", "desktop", TASKBAR_BUTTON_HEIGHT)
+	show_desktop_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	show_desktop_button.tooltip_text = d.tr("Minimise all windows (Ctrl+D)")
+	show_desktop_button.accessibility_name = d.tr("Minimise all windows")
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
 	d.clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -200,7 +220,8 @@ func _layout_taskbar() -> void:
 	var d := _desktop
 	var top := taskbar_top()
 	var button_y := top + (TASKBAR_HEIGHT - TASKBAR_BUTTON_HEIGHT) * 0.5
-	var clock_left := d.base.size.x - MARGIN - 8.0 - CLOCK_WIDTH
+	var desktop_left := d.base.size.x - MARGIN - 6.0 - SHOW_DESKTOP_WIDTH
+	var clock_left := desktop_left - 4.0 - CLOCK_WIDTH
 	# Touch screens get wider tray buttons: the call and ⚡ buttons are too narrow for a finger.
 	var touch_extra := TOUCH_TRAY_EXTRA if OS.has_feature("mobile") else 0.0
 	var call_left := clock_left - 34.0 - touch_extra
@@ -208,6 +229,7 @@ func _layout_taskbar() -> void:
 	TerminalUI.place(d.main_button, MARGIN + 8, button_y, 92, TASKBAR_BUTTON_HEIGHT)
 	TerminalUI.place(d.call_button, call_left, button_y, 29 + touch_extra, TASKBAR_BUTTON_HEIGHT)
 	TerminalUI.place(d._clock_well, clock_left, button_y, CLOCK_WIDTH, 33)
+	TerminalUI.place(show_desktop_button, desktop_left, button_y, SHOW_DESKTOP_WIDTH, TASKBAR_BUTTON_HEIGHT)
 	var task_left := d.main_button.position.x + d.main_button.size.x + 7.0
 	var task_right := call_left - 4.0
 	if d.play_night_one:
@@ -278,7 +300,7 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 	for index in range(_apps.size()):
 		var app := _apps[index]
 		var caption := d.tr(app)
-		var task := d._button(d.task_buttons, "" if compact else caption, d.open_app.bind(app), "TaskButton",
+		var task := d._button(d.task_buttons, "" if compact else caption, click_task.bind(app), "TaskButton",
 			DispatchDesktop.APP_ICONS[app] if compact else "", TASKBAR_BUTTON_HEIGHT)
 		if app == "Dispatch":
 			task.set_meta("guide_target", "dispatch")
@@ -293,7 +315,8 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 				task.add_theme_stylebox_override(state, box)
 		else:
 			task.custom_minimum_size.x = preferred_widths[index]
-		task.tooltip_text = caption
+		var shortcut := DesktopKeys.app_shortcut(app)
+		task.tooltip_text = caption if shortcut.is_empty() else "%s (%s)" % [caption, shortcut]
 		task.accessibility_name = caption
 		if compact:
 			d._notifications.add_corner_badge(task, app)
@@ -306,6 +329,34 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 			focus = task
 	if focus_active and not is_instance_valid(d.modal) and not d.rebooting and not is_instance_valid(d._scare):
 		focus.grab_focus()
+
+
+## A click on the window in front minimises it; any other task button brings its window forward.
+func click_task(app: String) -> void:
+	var d := _desktop
+	if app == d.active_app and not is_instance_valid(d.modal):
+		d.minimize_app()
+	else:
+		d.open_app(app)
+
+
+## Minimises every window at once; pressed again (with nothing opened since) brings them back.
+func toggle_all_windows() -> void:
+	var d := _desktop
+	d.main_popup.hide()
+	if d.visible_apps.is_empty() and d.active_app.is_empty():
+		var restore := _hidden_windows.filter(func(app: String) -> bool: return app in d.opened)
+		_hidden_windows.clear()
+		if restore.is_empty():
+			return
+		d.visible_apps.assign(restore)
+		var front := _hidden_active if _hidden_active in restore else str(restore.back())
+		d.open_app(front)
+		return
+	_hidden_windows = d.visible_apps.duplicate()
+	_hidden_active = d.active_app
+	d.visible_apps.clear()
+	d._activate_app("")
 
 
 func show_workspace() -> void:

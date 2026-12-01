@@ -66,7 +66,8 @@ func _ready() -> void:
 	continue_button.pressed.connect(_show_saves)
 	settings_button.pressed.connect(_open_settings)
 	exit_button.pressed.connect(_exit_game)
-	_show_main(start_button)
+	_refresh_save_button()
+	_show_main(start_button if continue_button.disabled else continue_button)
 
 	for button in [start_button, continue_button, settings_button, exit_button]:
 		if not OS.has_feature("android"):
@@ -237,7 +238,7 @@ func _request_new_shift() -> void:
 	if not ShiftSaves.exists(ShiftSaves.AUTO):
 		_start_shift()
 	else:
-		_confirm_save_action(tr("A new shift will replace the autosave."), tr("Start Shift"),
+		_confirm_save_action(tr("A new game will replace the autosave."), tr("New Game"),
 			_start_shift, _show_main.bind(start_button))
 
 
@@ -389,7 +390,8 @@ func _return_from_desktop() -> void:
 	desktop = null
 	_show_gameplay(false)
 	_play_menu_music()
-	_show_main(start_button)
+	_refresh_save_button()
+	_show_main(start_button if continue_button.disabled else continue_button)
 
 # --- Pause --------------------------------------------------------------------------------------
 
@@ -442,8 +444,9 @@ func _build_save_panel() -> void:
 func _refresh_save_button() -> void:
 	continue_button.disabled = not ShiftSaves.exists(ShiftSaves.AUTO) and not ShiftSaves.exists(ShiftSaves.MANUAL)
 	no_save.visible = continue_button.disabled
-	start_button.focus_neighbor_bottom = NodePath("../OpenSettings" if continue_button.disabled else "../Continue")
-	settings_button.focus_neighbor_top = NodePath("../Start" if continue_button.disabled else "../Continue")
+	# Continue sits on top; with no save the cursor skips it and the list wraps from New Game.
+	start_button.focus_neighbor_top = NodePath("../Exit" if continue_button.disabled else "../Continue")
+	exit_button.focus_neighbor_bottom = NodePath("../Start" if continue_button.disabled else "../Continue")
 
 
 func _show_saves() -> void:

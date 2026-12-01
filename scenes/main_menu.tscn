@@ -182,32 +182,32 @@ mouse_filter = 2
 [node name="Start" type="Button" parent="Screen/Main"]
 unique_name_in_owner = true
 offset_left = 128.0
-offset_top = 213.0
+offset_top = 285.0
 offset_right = 672.0
-offset_bottom = 272.0
-text = "Start Shift"
+offset_bottom = 344.0
+text = "New Game"
 alignment = 0
-focus_neighbor_top = NodePath("../Exit")
+focus_neighbor_top = NodePath("../Continue")
 focus_neighbor_bottom = NodePath("../OpenSettings")
 
 [node name="Continue" type="Button" parent="Screen/Main"]
 unique_name_in_owner = true
 offset_left = 128.0
-offset_top = 285.0
+offset_top = 213.0
 offset_right = 672.0
-offset_bottom = 344.0
+offset_bottom = 272.0
 text = "Continue"
 alignment = 0
 disabled = true
-focus_neighbor_top = NodePath("../Start")
-focus_neighbor_bottom = NodePath("../OpenSettings")
+focus_neighbor_top = NodePath("../Exit")
+focus_neighbor_bottom = NodePath("../Start")
 
 [node name="NoSave" type="Label" parent="Screen/Main"]
 unique_name_in_owner = true
 offset_left = 496.0
-offset_top = 285.0
+offset_top = 213.0
 offset_right = 652.0
-offset_bottom = 344.0
+offset_bottom = 272.0
 mouse_filter = 2
 text = "NO SAVE"
 vertical_alignment = 1
