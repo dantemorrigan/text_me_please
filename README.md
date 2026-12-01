@@ -46,6 +46,7 @@ godot --headless --path . --editor --import
 godot --headless --path . --script res://tests/developer_regression.gd
 godot --headless --path . --script res://tests/campaign_regression.gd
 godot --path . --script res://tests/desktop_regression.gd
+godot --path . --script res://tests/briefing_regression.gd
 ```
 
 Проверки охватывают запуск сценария разработчика, прохождение четырёх ночей, сюжетные ветки, сохранения, адаптив, переключение окон и уведомления. Проверка отрисовки запускается в окне Godot.
