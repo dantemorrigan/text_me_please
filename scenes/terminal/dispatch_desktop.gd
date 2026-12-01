@@ -14,22 +14,15 @@ const APP_ICONS := {
 }
 const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
 const FALLSBORO_SERVICE_LOGO := preload("res://assets/terminal/branding/fallsboro_emergency_service.png")
-const SOUND_PATH := "res://assets/audio/dispatch/"
-const PERSONAL_AMBIENCE := preload("res://assets/audio/horror/distant_voice.wav")
-const REBOOT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
-const REBOOT_AMBIENCE := preload("res://assets/audio/horror/low_pressure.wav")
 const FATIGUE_SOUNDS := {
 	NightOne.FatigueCue.KNOCK: [preload("res://assets/audio/dispatch/office_door_knock.mp3"), -16.0],
 	NightOne.FatigueCue.SCRATCH: [preload("res://assets/audio/horror/phantom_scratch.wav"), -12.0],
 	NightOne.FatigueCue.BANG: [preload("res://assets/audio/horror/phantom_bang.wav"), -13.0],
-	NightOne.FatigueCue.WHISPER: [PERSONAL_AMBIENCE, -19.0],
+	NightOne.FatigueCue.WHISPER: [DesktopAudio.PERSONAL_AMBIENCE, -19.0],
 }
 const EMERGENCY_DISPLAY_SECONDS := 3.0
-const COMPUTER_HUM_DB := -9.0
-const CEILING_LIGHT_DB := -12.0
-const OUTSIDE_WIND_DB := -25.0
-const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
+const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := 362.0
@@ -39,7 +32,6 @@ const CALL_TRANSCRIPT_MAX_HEIGHT := 154.0
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const STAND_BUTTON_WIDTH := 189.0
-const OFFICE_STEPS := preload("res://assets/audio/activity/office_steps.wav")
 const ROOM_VIEWS := ["room", "desk", "generator", "break_room", "office_door"]
 const SIDE_ACTIVITIES := ROOM_VIEWS + ["snake"]
 const CLOCK_WIDTH := 171.0
@@ -60,6 +52,7 @@ const WALLPAPERS := {
 }
 
 var session := DispatchSession.new()
+var audio: DesktopAudio
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -73,7 +66,6 @@ var _door_alarm_title: Label
 var _door_alarm_hint: Label
 var _door_alarm_progress: ProgressBar
 var _door_alarm_fill: StyleBoxFlat
-var _activity_audio: AudioStreamPlayer
 var _snake_game: SnakeGame
 var _snake_round: Dictionary = {}
 var _snake_button: Button
@@ -130,18 +122,6 @@ var _modal_center: CenterContainer
 var modal_body: VBoxContainer
 var modal_buttons: HBoxContainer
 var previous_focus: Control
-var effects: AudioStreamPlayer
-var ui_click: AudioStreamPlayer
-var phone: AudioStreamPlayer
-var wind: AudioStreamPlayer
-var _computer_hum: AudioStreamPlayer
-var _ceiling_light: AudioStreamPlayer
-var _consumption_audio: AudioStreamPlayer
-var _hard_drive_boot: AudioStreamPlayer
-var _courier_knock: AudioStreamPlayer
-var _office_knock: AudioStreamPlayer
-var _horror: AudioStreamPlayer
-var _horror_ambience: AudioStreamPlayer
 var clock_timer: Timer
 var _autosave_timer: Timer
 var last_call_status := ""
@@ -151,12 +131,8 @@ var _continue_brief: Button
 var _skip_brief: Button
 var _eyelids: ColorRect
 var _fatigue_vision: FatigueVision
-var _fatigue_audio: AudioStreamPlayer
 var _sleep_motion: Tween
 var _microsleep := false
-var _voice: AudioStreamPlayer
-var _phone_voices: Dictionary[String, AudioStream] = {}
-var _notice_audio: AudioStreamPlayer
 var _notifications: DispatchNotifications
 var _taskbar_apps: Array[String] = []
 var _offline_notified: Dictionary[int, bool] = {}
@@ -175,6 +151,14 @@ var _ask_number: Button
 var _ask_contents: Button
 var _dismiss_courier: Button
 var _safe_rect: Rect2
+var _office_knock: AudioStreamPlayer:
+	get: return audio.office_knock
+var _fatigue_audio: AudioStreamPlayer:
+	get: return audio.fatigue
+
+
+func _init() -> void:
+	audio = DesktopAudio.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -211,7 +195,7 @@ func _ready() -> void:
 	_build_taskbar()
 	_build_door_alarm()
 	_build_system_menu()
-	_build_audio()
+	audio.build()
 	_build_call_panel()
 	# GUI hit testing follows the sibling order, independently of z_index.
 	move_child(_notifications, -1)
@@ -240,7 +224,7 @@ func _ready() -> void:
 			_refresh_page()
 	)
 	personal_inbox.message_received.connect(_receive_personal_message)
-	personal_inbox.thread_deleted.connect(_play_cue.bind("computer_power_off"))
+	personal_inbox.thread_deleted.connect(audio.play_cue.bind("computer_power_off"))
 	personal_inbox.reboot_requested.connect(_reboot_terminal)
 	if play_night_one:
 		_guide = DispatchGuide.new()
@@ -283,7 +267,7 @@ func _ready() -> void:
 		night.doze.connect(_doze)
 		night.misperception.connect(_play_misperception)
 		night.supply_warning.connect(_post_supply_warning)
-		night.supply_used.connect(_play_supply_sound)
+		night.supply_used.connect(audio.play_supply_sound)
 		if night is NightTwo:
 			night.personal_message_due.connect(personal_inbox.offer_crash_photo)
 		else:
@@ -308,13 +292,13 @@ func _ready() -> void:
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(_update_notification_tasks)
 	_notifications.opened.connect(_open_notification)
-	_notifications.chime.connect(_notice_audio.play)
+	_notifications.chime.connect(audio.notice.play)
 	if _guide != null:
 		_notifications.center_visibility_changed.connect(_refresh_guide)
 	session.notice.connect(_post_notification)
 	session.case_closed.connect(_clear_case_notification)
 	session.call_changed.connect(_call_changed)
-	session.phone_line_received.connect(_play_phone_voice)
+	session.phone_line_received.connect(audio.play_phone_voice)
 	apps.open_application.connect(open_app)
 	apps.request_modal.connect(_open_dialog)
 	apps.rendered.connect(_connect_page_audio)
@@ -657,7 +641,7 @@ func _open_delivery_camera() -> void:
 
 func _on_order_received() -> void:
 	_notifications.mark_read("Cameras", "channel/0")
-	_play_cue("report_confirmed")
+	audio.play_cue("report_confirmed")
 
 
 func _notification_tasks() -> Array[String]:
@@ -734,8 +718,7 @@ func _receive_personal_message() -> void:
 	_notifications.post("Dispatch", PersonalInbox.TARGET, "Личное сообщение", personal_inbox.contact_name(), reading)
 	if personal_inbox.is_blue_cat() and personal_inbox.messages.size() > 1:
 		return
-	_horror_ambience.stream = PERSONAL_AMBIENCE
-	_horror_ambience.play()
+	audio.play_personal_ambience()
 
 
 func _post_supply_warning(need: String, title: String, detail: String) -> void:
@@ -771,7 +754,7 @@ func _move_in_room(destination: String) -> void:
 
 func _show_room_view(previous: String = "") -> void:
 	_fatigue_vision.leave_monitor()
-	_activity_cue("steps")
+	audio.activity_cue("steps")
 	match modal_kind:
 		"office_door":
 			_build_office_view()
@@ -799,7 +782,7 @@ func _show_room_view(previous: String = "") -> void:
 func _clear_room_view() -> void:
 	if modal_kind == "office_door":
 		surveillance.release_office_latch()
-	_activity_audio.stop()
+	audio.activity.stop()
 	for view: Node in modal.get_children():
 		modal.remove_child(view)
 		view.queue_free()
@@ -827,8 +810,8 @@ func _build_shift_activity(kind: String) -> void:
 	_room_activity.generator = kind == "generator"
 	_room_activity.generator_practice = _room_activity.generator and _generator_practice_active()
 	_room_activity.usable_rect = _safe_rect
-	_room_activity.cue.connect(_activity_cue)
-	_room_activity.motion_changed.connect(_activity_motion.bind(kind))
+	_room_activity.cue.connect(audio.activity_cue)
+	_room_activity.motion_changed.connect(audio.activity_motion.bind(kind))
 	_room_activity.completed.connect(_complete_generator_activity)
 	_room_activity.practice_advanced.connect(_refresh_guide)
 	_room_activity.return_requested.connect(_move_in_room.bind("room"))
@@ -856,7 +839,7 @@ func _generator_practice_active() -> bool:
 
 func _return_from_room() -> void:
 	_close_dialog()
-	_activity_cue("steps")
+	audio.activity_cue("steps")
 
 
 func _build_office_view() -> void:
@@ -864,7 +847,7 @@ func _build_office_view() -> void:
 	_office_view.system = surveillance
 	_office_view.night = night as NightTwo
 	_office_view.usable_rect = _safe_rect
-	_office_view.cue.connect(_activity_cue)
+	_office_view.cue.connect(audio.activity_cue)
 	_office_view.return_requested.connect(_move_in_room.bind("room"))
 	if _office_view.night != null:
 		_office_view.patrol_requested.connect(_office_view.night.request_sleeper_police)
@@ -874,42 +857,12 @@ func _build_office_view() -> void:
 	_office_view.set_phantom_visible(_fatigue_vision.door_present)
 
 
-func _activity_cue(id: String) -> void:
-	match id:
-		"steps":
-			_activity_audio.stream = OFFICE_STEPS
-			_activity_audio.play()
-		"breath":
-			_activity_audio.stream = _cue("operator_breath_a")
-			_activity_audio.play()
-		"latch":
-			_play_cue("light_switch_on")
-		"spill":
-			effects.stream = preload("res://assets/audio/activity/coffee_spill.wav")
-			effects.play()
-		"relay_tick":
-			effects.stream = preload("res://assets/audio/sfx/relay_tick.wav")
-			effects.play()
-
-
-func _activity_motion(active: bool, kind: String) -> void:
-	if not active:
-		_activity_audio.stop()
-		return
-	var filename := "generator_crank" if kind == "generator" else "coffee_stream"
-	var clip := load("res://assets/audio/activity/" + filename + ".wav").duplicate() as AudioStreamWAV
-	clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	clip.loop_end = roundi(clip.get_length() * clip.mix_rate) - 1
-	_activity_audio.stream = clip
-	_activity_audio.play()
-
-
 func _refresh_power() -> void:
 	var second := night as NightTwo
 	var emergency := second.outage and not session.is_ended()
 	_power_tint.visible = emergency
 	_power_panel.visible = emergency and active_app.is_empty()
-	_ceiling_light.stream_paused = emergency
+	audio.ceiling_light.stream_paused = emergency
 	_power_text.text = "АВАРИЙНЫЙ РЕЖИМ · Линия недоступна" if session.dispatch_suspended else "РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна"
 	var powered := second.powered_by_reserve()
 	if not powered.is_empty():
@@ -934,10 +887,10 @@ func _on_power_changed() -> void:
 			if not modal_kind in ROOM_VIEWS:
 				_close_dialog(false)
 			_hide_call()
-			_play_cue("computer_power_off")
+			audio.play_cue("computer_power_off")
 			_activate_app("")
 		else:
-			_play_cue("light_switch_on")
+			audio.play_cue("light_switch_on")
 	_refresh_room_status()
 	if saving_enabled:
 		_queue_autosave()
@@ -948,12 +901,11 @@ func _on_visitor_changed(channel: int, present: bool) -> void:
 		_fatigue_vision.stop()
 	if channel == 0 and present:
 		if night is NightThree or not is_instance_valid(camera_view) or surveillance.selected != 0:
-			_play_cue("courier_knock_distant")
+			audio.play_cue("courier_knock_distant")
 	elif channel == 1 and present and night is NightThree and (night as NightThree).intruder_in_corridor():
-		_office_knock.volume_db = -5.0
-		_office_knock.play()
+		audio.play_office_knock(-5.0)
 	elif channel == 0:
-		_play_cue("crt_static_burst")
+		audio.play_cue("crt_static_burst")
 	_update_door_alarm()
 
 
@@ -1039,8 +991,7 @@ func _layout_door_alarm() -> void:
 
 func _on_office_knocked() -> void:
 	_fatigue_vision.stop()
-	_office_knock.volume_db = -10.0
-	_office_knock.play()
+	audio.play_office_knock(-10.0)
 	_queue_autosave()
 
 
@@ -1075,7 +1026,7 @@ func _notify_deliveries() -> void:
 			else:
 				_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа", "Курьер ждёт у наружной двери.")
 	if courier_arrived:
-		_courier_knock.play()
+		audio.courier_knock.play()
 
 
 func _restart_camera(index: int) -> void:
@@ -1084,15 +1035,14 @@ func _restart_camera(index: int) -> void:
 	var generation := surveillance.begin_restart(index)
 	if generation < 0:
 		return
-	_play_cue("crt_static_burst")
+	audio.play_cue("crt_static_burst")
 	await get_tree().create_timer(1.85).timeout
 	if not shutting_down:
 		surveillance.finish_restart(index, generation, true)
 
 
 func _on_door_actuated(_door: StringName, _state: SurveillanceSystem.Door) -> void:
-	effects.stream = preload("res://assets/audio/sfx/relay_tick.wav")
-	effects.play()
+	audio.activity_cue("relay_tick")
 
 
 func _build_wallpaper() -> void:
@@ -1520,7 +1470,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 		"snake":
 			_snake_game = SnakeGame.new()
 			_snake_game.initial_round = _snake_round
-			_snake_game.food_collected.connect(_play_cue.bind("report_confirmed"))
+			_snake_game.food_collected.connect(audio.play_cue.bind("report_confirmed"))
 			modal_body.add_child(_snake_game)
 			_button(modal_buttons, "К работе", _close_dialog)
 		"developer":
@@ -1669,7 +1619,7 @@ func _confirm_shop_order() -> void:
 		return
 	_close_dialog()
 	shop_view.show_order(numbers[0])
-	_play_cue("report_confirmed")
+	audio.play_cue("report_confirmed")
 
 
 func _wallpaper_dialog() -> void:
@@ -1814,7 +1764,7 @@ func _assign(record: OptionButton, crew: OptionButton, error: Label) -> void:
 	var crew_id := str(crew.get_selected_metadata())
 	if session.assign_crew(case_id, crew_id):
 		_close_dialog()
-		_play_cue("report_confirmed")
+		audio.play_cue("report_confirmed")
 	else:
 		var refusal := session.crew_assignment_refusal(case_id, crew_id)
 		error.text = refusal if not refusal.is_empty() else "Назначение недоступно. Проверьте статус заявки и бригады."
@@ -1863,7 +1813,7 @@ func _send_report(picker: OptionButton, priority: OptionButton, error: Label) ->
 	if session.send_police_report(record.get("address_id", ""), _referral_reason(case_id), priority.get_selected_metadata(), case_id):
 		_close_dialog(false)
 		open_app("Police Line")
-		_play_cue("report_confirmed")
+		audio.play_cue("report_confirmed")
 	else:
 		error.text = "Нет связи, заявка закрыта или рапорт по ней уже отправлен."
 		error.show()
@@ -2019,7 +1969,7 @@ func _refer_from_phone(case_id: String) -> void:
 	if session.send_police_report(address, _referral_reason(case_id), "Urgent", case_id):
 		_hide_call()
 		open_app("Police Line")
-		_play_cue("report_confirmed")
+		audio.play_cue("report_confirmed")
 
 
 func _boss_phone_dialog(state: Dictionary) -> void:
@@ -2313,7 +2263,7 @@ func _build_delivery_intercom() -> void:
 func _ask_courier(question: String) -> void:
 	var fourth := night as NightFour
 	if fourth.intercom_available():
-		_play_cue("phone_pickup")
+		audio.play_cue("phone_pickup")
 		fourth.ask_intercom(question)
 
 
@@ -2338,11 +2288,6 @@ func _open_orders_from_intercom() -> void:
 	open_app("Shop")
 
 
-func _play_supply_sound(id: String) -> void:
-	_consumption_audio.stream = _cue("food_bite" if id == "food" else "drink_sip")
-	_consumption_audio.play()
-
-
 func _doze(deep: bool) -> void:
 	if shutting_down or rebooting or _microsleep or _fatigue_vision.active():
 		return
@@ -2362,7 +2307,7 @@ func _can_show_fatigue_vision(kind: NightOne.FatigueCue) -> bool:
 	if kind == NightOne.FatigueCue.ZOMBIE and is_instance_valid(_office_view) and _office_view.looking:
 		return false
 	return not shutting_down and not rebooting and not _microsleep \
-		and not _office_knock.playing and not _courier_knock.playing and not _fatigue_vision.active() \
+		and not audio.office_knock.playing and not audio.courier_knock.playing and not _fatigue_vision.active() \
 		and (kind != NightOne.FatigueCue.FLOOD or modal_kind not in ROOM_VIEWS)
 
 
@@ -2370,17 +2315,17 @@ func _play_misperception(kind: NightOne.FatigueCue) -> void:
 	if not _can_show_fatigue_vision(kind):
 		return
 	if kind == NightOne.FatigueCue.FLOOD:
-		_fatigue_audio.stop()
+		audio.fatigue.stop()
 		_fatigue_vision.play_flood()
 		return
 	if kind == NightOne.FatigueCue.ZOMBIE:
-		_fatigue_audio.stop()
+		audio.fatigue.stop()
 		_fatigue_vision.play_door_visit()
 		return
 	var sound: Array = FATIGUE_SOUNDS[kind]
-	_fatigue_audio.stream = sound[0]
-	_fatigue_audio.volume_db = sound[1]
-	_fatigue_audio.play()
+	audio.fatigue.stream = sound[0]
+	audio.fatigue.volume_db = sound[1]
+	audio.fatigue.play()
 
 
 func _stop_fatigue() -> void:
@@ -2392,8 +2337,8 @@ func _stop_fatigue() -> void:
 		_eyelids.hide()
 	if _fatigue_vision != null:
 		_fatigue_vision.stop()
-	if _fatigue_audio != null:
-		_fatigue_audio.stop()
+	if audio.fatigue != null:
+		audio.fatigue.stop()
 
 
 func _call_changed() -> void:
@@ -2407,28 +2352,28 @@ func _call_changed() -> void:
 		_boss_history_open = false
 		_notifications.incoming_call()
 		_hide_call()
-		phone.stop()
-		_voice.stop()
+		audio.phone.stop()
+		audio.voice.stop()
 		last_call_status = ""
-		_play_cue("phone_hangup")
+		audio.play_cue("phone_hangup")
 	elif last_call_status != state.status:
 		last_call_status = state.status
 		if state.status == "Connected":
 			if modal_kind in SIDE_ACTIVITIES:
 				_close_dialog(false)
 			_notifications.incoming_call()
-			phone.stop()
-			_play_cue("phone_pickup")
+			audio.phone.stop()
+			audio.play_cue("phone_pickup")
 			_show_call()
 		elif state.direction == "Incoming":
 			if is_instance_valid(_snake_game):
 				_snake_game.pause_round()
 			_notifications.incoming_call(session.call_party_label(), state.get("ring_reminded", false))
-			phone.stream = _cue("phone_incoming_loop")
-			phone.play()
+			audio.phone.stream = DesktopAudio.cue("phone_incoming_loop")
+			audio.phone.play()
 		else:
-			phone.stream = _cue("phone_ringback_loop")
-			phone.play()
+			audio.phone.stream = DesktopAudio.cue("phone_ringback_loop")
+			audio.phone.play()
 			_show_call()
 	elif _call_panel.visible:
 		_render_call()
@@ -2455,9 +2400,8 @@ func _close_dialog(restore_focus: bool = true) -> void:
 	if is_instance_valid(_snake_game):
 		_snake_round = _snake_game.snapshot_round()
 		_snake_game = null
-	if (modal_kind in SIDE_ACTIVITIES and is_instance_valid(_activity_audio)
-			and _activity_audio.stream != OFFICE_STEPS):
-		_activity_audio.stop()
+	if modal_kind in SIDE_ACTIVITIES:
+		audio.stop_activity_loop()
 	if is_instance_valid(modal):
 		remove_child(modal)
 		modal.queue_free()
@@ -2499,11 +2443,11 @@ func _reboot_terminal() -> void:
 		_close_dialog(false)
 	main_popup.hide()
 	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-	phone.stream_paused = true
-	_voice.stream_paused = true
-	_computer_hum.stop()
-	_horror.stream = REBOOT_CUT
-	_horror.play()
+	audio.phone.stream_paused = true
+	audio.voice.stream_paused = true
+	audio.computer_hum.stop()
+	audio.horror.stream = DesktopAudio.REBOOT_CUT
+	audio.horror.play()
 	var screen := ColorRect.new()
 	screen.color = Color("#713e38")
 	screen.z_index = 18
@@ -2525,9 +2469,9 @@ func _reboot_terminal() -> void:
 	var status := TerminalUI.timestamp(boot, "ВОССТАНОВЛЕНИЕ СЕАНСА…")
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_color_override("font_color", Color("#eaaa9d"))
-	_horror_ambience.stream = REBOOT_AMBIENCE
-	_horror_ambience.play()
-	_hard_drive_boot.play()
+	audio.horror_ambience.stream = DesktopAudio.REBOOT_AMBIENCE
+	audio.horror_ambience.play()
+	audio.hard_drive_boot.play()
 	await get_tree().create_timer(1.0).timeout
 	if modal_kind not in ROOM_VIEWS:
 		base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
@@ -2536,9 +2480,9 @@ func _reboot_terminal() -> void:
 		visible_apps.clear()
 		_activate_app("")
 	_show_emergency_mode()
-	_computer_hum.volume_db = -32.0
-	_computer_hum.play()
-	create_tween().tween_property(_computer_hum, "volume_db", COMPUTER_HUM_DB, 0.65)
+	audio.computer_hum.volume_db = -32.0
+	audio.computer_hum.play()
+	create_tween().tween_property(audio.computer_hum, "volume_db", DesktopAudio.COMPUTER_HUM_DB, 0.65)
 	screen.queue_free()
 	rebooting = false
 
@@ -2576,8 +2520,8 @@ func _show_emergency_mode() -> void:
 		_reboot_recovery = false
 		if shutting_down:
 			return
-		phone.stream_paused = false
-		_voice.stream_paused = false
+		audio.phone.stream_paused = false
+		audio.voice.stream_paused = false
 		if night != null:
 			night.try_scheduled_call()
 	)
@@ -2589,8 +2533,8 @@ func _shutdown() -> void:
 	shutting_down = true
 	clock_timer.stop()
 	save_automatically()
-	phone.stop()
-	_voice.stop()
+	audio.phone.stop()
+	audio.voice.stop()
 	_stop_fatigue()
 	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, _power_tint,
 		screen_content.get_node_or_null("EmergencyDisplay")]
@@ -2603,7 +2547,7 @@ func _shutdown() -> void:
 		if is_instance_valid(layer):
 			layer.hide()
 	_close_dialog(false)
-	_play_cue("computer_power_off")
+	audio.play_cue("computer_power_off")
 	var tween := create_tween()
 	tween.tween_property(screen_content, "modulate", Color(0.44, 0.62, 0.51), 0.26)
 	tween.tween_property(screen_content, "scale:y", 0.004, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
@@ -2626,99 +2570,20 @@ func _shutdown_line() -> void:
 	fade.tween_callback(line.queue_free)
 
 
-func _build_audio() -> void:
-	_voice = _player(&"Effects")
-	_phone_voices["boss"] = _voice_variants([
-		preload("res://assets/audio/dispatch/phone_murmur_boss_a.wav"),
-		preload("res://assets/audio/dispatch/phone_murmur_boss_b.wav"),
-	])
-	_phone_voices["male"] = preload("res://assets/audio/dispatch/phone_murmur_male.wav")
-	_phone_voices["female"] = _voice_variants([
-		preload("res://assets/audio/dispatch/phone_murmur_female_a.wav"),
-		preload("res://assets/audio/dispatch/phone_murmur_female_b.wav"),
-	])
-	_notice_audio = _player(&"Effects", -2.0)
-	_notice_audio.stream = _cue("chat_incoming")
-	effects = _player(&"Effects")
-	_activity_audio = _player(&"Effects", -9.0)
-	_consumption_audio = _player(&"Effects", -5.0)
-	_hard_drive_boot = _player(&"Effects", -10.0)
-	_hard_drive_boot.stream = _cue("hard_drive_boot")
-	_courier_knock = _player(&"Effects", -10.0)
-	_courier_knock.stream = _cue("courier_knock_distant")
-	_office_knock = _player(&"Effects", -10.0)
-	_office_knock.stream = preload("res://assets/audio/dispatch/office_door_knock.mp3")
-	_fatigue_audio = _player(&"Effects", -16.0)
-	_horror = _player(&"Effects", -2.0)
-	_horror_ambience = _player(&"Ambience", -5.0)
-	ui_click = _player(&"Effects", -3.0)
-	ui_click.stream = CLICK
-	phone = _player(&"Effects", -3.0)
-	wind = _player(&"Ambience", OUTSIDE_WIND_DB)
-	wind.stream = _cue("winter_wind_loop")
-	wind.play()
-	_computer_hum = _player(&"Ambience", -32.0)
-	_computer_hum.stream = _cue("computer_running_loop")
-	_computer_hum.play()
-	_ceiling_light = _player(&"Ambience", -42.0)
-	_ceiling_light.stream = _cue("ceiling_light_loop")
-	_ceiling_light.play()
-	var room_fade := create_tween().set_parallel()
-	room_fade.tween_property(_computer_hum, "volume_db", COMPUTER_HUM_DB, 0.9)
-	room_fade.tween_property(_ceiling_light, "volume_db", CEILING_LIGHT_DB, 0.9)
-
-
-func _voice_variants(clips: Array[AudioStream]) -> AudioStreamRandomizer:
-	var murmurs := AudioStreamRandomizer.new()
-	murmurs.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
-	for index in range(clips.size()):
-		murmurs.add_stream(index, clips[index])
-	return murmurs
-
-
-func _play_phone_voice() -> void:
-	var clip: AudioStream = _phone_voices.get(session.call.get("voice", "male"), _phone_voices["male"])
-	if _voice.stream != clip or not _voice.playing:
-		_voice.stream = clip
-	_voice.play()
-
-
 func stop_audio() -> void:
 	_stop_fatigue()
-	for player in [effects, ui_click, phone, wind, _computer_hum, _ceiling_light, _consumption_audio,
-			_hard_drive_boot, _courier_knock, _office_knock, _voice, _notice_audio, _horror, _horror_ambience, _activity_audio]:
-		player.stop()
-
-
-func _player(bus: StringName, volume: float = 0.0) -> AudioStreamPlayer:
-	var player := AudioStreamPlayer.new()
-	player.bus = bus
-	player.volume_db = volume
-	add_child(player)
-	return player
+	audio.stop_all()
 
 
 func _button(parent: Node, caption: String, action: Callable, kind: String = "",
 		pictogram: String = "", height: int = 32, icon_size: int = 16) -> Button:
 	var result := TerminalUI.button(parent, caption, action, kind, pictogram, height, icon_size)
-	result.button_down.connect(_click)
+	result.button_down.connect(audio.click)
 	return result
 
 
 func _connect_page_audio(app_page: Control) -> void:
 	for button: Button in app_page.find_children("*", "Button", true, false):
-		if not button.button_down.is_connected(_click):
-			button.button_down.connect(_click)
+		if not button.button_down.is_connected(audio.click):
+			button.button_down.connect(audio.click)
 
-
-func _click() -> void:
-	ui_click.play()
-
-
-func _cue(filename: String) -> AudioStream:
-	return load(SOUND_PATH + filename + ".wav") as AudioStream
-
-
-func _play_cue(filename: String) -> void:
-	effects.stream = _cue(filename)
-	effects.play()

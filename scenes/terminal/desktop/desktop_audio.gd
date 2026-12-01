@@ -1,0 +1,182 @@
+extends RefCounted
+## Every AudioStreamPlayer of the dispatch desktop and the cues played through them.
+
+const SOUND_PATH := "res://assets/audio/dispatch/"
+const PERSONAL_AMBIENCE := preload("res://assets/audio/horror/distant_voice.wav")
+const REBOOT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
+const REBOOT_AMBIENCE := preload("res://assets/audio/horror/low_pressure.wav")
+const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
+const RELAY_TICK := preload("res://assets/audio/sfx/relay_tick.wav")
+const COFFEE_SPILL := preload("res://assets/audio/activity/coffee_spill.wav")
+const OFFICE_STEPS := preload("res://assets/audio/activity/office_steps.wav")
+const OFFICE_KNOCK := preload("res://assets/audio/dispatch/office_door_knock.mp3")
+const COMPUTER_HUM_DB := -9.0
+const CEILING_LIGHT_DB := -12.0
+const OUTSIDE_WIND_DB := -25.0
+
+var effects: AudioStreamPlayer
+var ui_click: AudioStreamPlayer
+var phone: AudioStreamPlayer
+var wind: AudioStreamPlayer
+var computer_hum: AudioStreamPlayer
+var ceiling_light: AudioStreamPlayer
+var consumption: AudioStreamPlayer
+var hard_drive_boot: AudioStreamPlayer
+var courier_knock: AudioStreamPlayer
+var office_knock: AudioStreamPlayer
+var horror: AudioStreamPlayer
+var horror_ambience: AudioStreamPlayer
+var voice: AudioStreamPlayer
+var notice: AudioStreamPlayer
+var activity: AudioStreamPlayer
+var fatigue: AudioStreamPlayer
+
+var _desktop: DispatchDesktop
+var _phone_voices: Dictionary[String, AudioStream] = {}
+var _looped_clips: Dictionary[String, AudioStreamWAV] = {}
+
+
+func _init(desktop: DispatchDesktop) -> void:
+	_desktop = desktop
+
+
+func build() -> void:
+	voice = _player(&"Effects")
+	_phone_voices["boss"] = _voice_variants([
+		preload("res://assets/audio/dispatch/phone_murmur_boss_a.wav"),
+		preload("res://assets/audio/dispatch/phone_murmur_boss_b.wav"),
+	])
+	_phone_voices["male"] = preload("res://assets/audio/dispatch/phone_murmur_male.wav")
+	_phone_voices["female"] = _voice_variants([
+		preload("res://assets/audio/dispatch/phone_murmur_female_a.wav"),
+		preload("res://assets/audio/dispatch/phone_murmur_female_b.wav"),
+	])
+	notice = _player(&"Effects", -2.0)
+	notice.stream = cue("chat_incoming")
+	effects = _player(&"Effects")
+	activity = _player(&"Effects", -9.0)
+	consumption = _player(&"Effects", -5.0)
+	hard_drive_boot = _player(&"Effects", -10.0)
+	hard_drive_boot.stream = cue("hard_drive_boot")
+	courier_knock = _player(&"Effects", -10.0)
+	courier_knock.stream = cue("courier_knock_distant")
+	office_knock = _player(&"Effects", -10.0)
+	office_knock.stream = OFFICE_KNOCK
+	fatigue = _player(&"Effects", -16.0)
+	horror = _player(&"Effects", -2.0)
+	horror_ambience = _player(&"Ambience", -5.0)
+	ui_click = _player(&"Effects", -3.0)
+	ui_click.stream = CLICK
+	phone = _player(&"Effects", -3.0)
+	wind = _player(&"Ambience", OUTSIDE_WIND_DB)
+	wind.stream = cue("winter_wind_loop")
+	wind.play()
+	computer_hum = _player(&"Ambience", -32.0)
+	computer_hum.stream = cue("computer_running_loop")
+	computer_hum.play()
+	ceiling_light = _player(&"Ambience", -42.0)
+	ceiling_light.stream = cue("ceiling_light_loop")
+	ceiling_light.play()
+	var room_fade := _desktop.create_tween().set_parallel()
+	room_fade.tween_property(computer_hum, "volume_db", COMPUTER_HUM_DB, 0.9)
+	room_fade.tween_property(ceiling_light, "volume_db", CEILING_LIGHT_DB, 0.9)
+
+
+func stop_all() -> void:
+	for player in [effects, ui_click, phone, wind, computer_hum, ceiling_light, consumption,
+			hard_drive_boot, courier_knock, office_knock, voice, notice, horror, horror_ambience, activity]:
+		player.stop()
+
+
+static func cue(filename: String) -> AudioStream:
+	return load(SOUND_PATH + filename + ".wav") as AudioStream
+
+
+func play_cue(filename: String) -> void:
+	_play_effect(cue(filename))
+
+
+func click() -> void:
+	ui_click.play()
+
+
+func play_phone_voice() -> void:
+	var clip: AudioStream = _phone_voices.get(_desktop.session.call.get("voice", "male"), _phone_voices["male"])
+	if voice.stream != clip or not voice.playing:
+		voice.stream = clip
+	voice.play()
+
+
+func play_personal_ambience() -> void:
+	horror_ambience.stream = PERSONAL_AMBIENCE
+	horror_ambience.play()
+
+
+func play_office_knock(volume: float) -> void:
+	office_knock.volume_db = volume
+	office_knock.play()
+
+
+func play_supply_sound(id: String) -> void:
+	consumption.stream = cue("food_bite" if id == "food" else "drink_sip")
+	consumption.play()
+
+
+func activity_cue(id: String) -> void:
+	match id:
+		"steps":
+			activity.stream = OFFICE_STEPS
+			activity.play()
+		"breath":
+			activity.stream = cue("operator_breath_a")
+			activity.play()
+		"latch":
+			play_cue("light_switch_on")
+		"spill":
+			_play_effect(COFFEE_SPILL)
+		"relay_tick":
+			_play_effect(RELAY_TICK)
+
+
+func activity_motion(active: bool, kind: String) -> void:
+	if not active:
+		activity.stop()
+		return
+	activity.stream = _looped_clip("generator_crank" if kind == "generator" else "coffee_stream")
+	activity.play()
+
+
+## Stops looping activity sounds, but lets the footsteps of leaving the room finish.
+func stop_activity_loop() -> void:
+	if is_instance_valid(activity) and activity.stream != OFFICE_STEPS:
+		activity.stop()
+
+
+func _looped_clip(filename: String) -> AudioStreamWAV:
+	if not _looped_clips.has(filename):
+		var clip := load("res://assets/audio/activity/" + filename + ".wav").duplicate() as AudioStreamWAV
+		clip.loop_mode = AudioStreamWAV.LOOP_FORWARD
+		clip.loop_end = roundi(clip.get_length() * clip.mix_rate) - 1
+		_looped_clips[filename] = clip
+	return _looped_clips[filename]
+
+
+func _play_effect(stream: AudioStream) -> void:
+	effects.stream = stream
+	effects.play()
+
+
+func _voice_variants(clips: Array[AudioStream]) -> AudioStreamRandomizer:
+	var murmurs := AudioStreamRandomizer.new()
+	murmurs.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	for index in range(clips.size()):
+		murmurs.add_stream(index, clips[index])
+	return murmurs
+
+
+func _player(bus: StringName, volume: float = 0.0) -> AudioStreamPlayer:
+	var player := AudioStreamPlayer.new()
+	player.bus = bus
+	player.volume_db = volume
+	_desktop.add_child(player)
+	return player
