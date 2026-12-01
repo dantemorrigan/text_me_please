@@ -515,7 +515,7 @@ func _log() -> void:
 		var entry := session.journal[index]
 		if log_filter != "All" and entry.kind != log_filter:
 			continue
-		var button := TerminalUI.button(list, tr("%s · %s\n%s") % [entry.time, tr(entry.kind), entry.title],
+		var button := TerminalUI.button(list, tr("%s · %s\n%s") % [entry.time, tr(entry.kind), L10n.t(entry.title)],
 			_select_log.bind(entry), "QueueButton", "", 51)
 		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -529,7 +529,7 @@ func _log() -> void:
 		TerminalUI.muted(detail, tr("Select an entry."))
 		return
 	var body := TerminalUI.scrolling(detail)
-	TerminalUI.wrapped(body, selected.title, 17, true)
+	TerminalUI.wrapped(body, L10n.t(selected.title), 17, true)
 	TerminalUI.muted(body, tr("%s · %s") % [selected.time, tr(selected.kind)])
 	if not str(selected.detail).is_empty():
 		TerminalUI.wrapped(body, selected.detail)

@@ -896,7 +896,7 @@ msgstr "НЕ УСТАНОВЛЕН"
 msgid "AWAITING INSTALL"
 msgstr "ОЖИДАЕТ УСТАНОВКИ"
 
-msgid "Get up from the desk"
+msgid "Leave the desk"
 msgstr "Встать из-за стола"
 
 msgid "Get up from the desk and look around the room"

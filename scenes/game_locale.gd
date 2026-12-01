@@ -30,6 +30,9 @@ static func info(code: String) -> Dictionary:
 ## Reads the saved language (falls back to DEFAULT) and makes it current.
 static func load_from(settings: ConfigFile) -> String:
 	var code := str(settings.get_value(SECTION, KEY, DEFAULT))
+	var forced := OS.get_environment("GAME_LOCALE")  # QA: GAME_LOCALE=en godot --script tests/...
+	if not forced.is_empty():
+		code = forced
 	if code not in codes():
 		code = DEFAULT
 	apply(code)

@@ -7,7 +7,10 @@ const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_develop
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const TOUCH_TRAY_EXTRA := 12.0
-const STAND_BUTTON_WIDTH := 189.0
+const STAND_BUTTON_MIN_WIDTH := 150.0
+const STAND_BUTTON_MAX_WIDTH := 214.0
+const MIN_TILE_WIDTH := 22.0
+const MAX_TILE_WIDTH := 44.0
 const CLOCK_WIDTH := 171.0
 const NEEDS_WIDTH := 136.0
 const MARGIN := DispatchDesktop.DESKTOP_MARGIN
@@ -159,13 +162,14 @@ func _build_taskbar() -> void:
 	d._task_scroll = ScrollContainer.new()
 	d._task_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	d._task_scroll.follow_focus = true
+	d._task_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	d.base.add_child(d._task_scroll)
 	d.task_buttons = TerminalUI.row(d._task_scroll, 4)
 	d.call_button = d._button(d.base, "", d._open_dialog.bind("call", {}), "TaskButton", "phone", TASKBAR_BUTTON_HEIGHT)
 	d.call_button.tooltip_text = d.tr("Open call")
 	d.call_button.hide()
 	if d.play_night_one:
-		d._stand_button = d._button(d.base, d.tr("Get up from the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		d._stand_button = d._button(d.base, d.tr("Leave the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
 		d._stand_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		d._stand_button.tooltip_text = d.tr("Get up from the desk and look around the room")
 		d._notifications.add_badge(d._stand_button, L10n.t("Запасы"))
@@ -181,6 +185,15 @@ func _build_taskbar() -> void:
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
 	d.clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	d.clock.add_theme_font_override("font", TerminalUI.MONO)
+
+
+## The "Leave the desk" button is as wide as its caption plus the supplies badge, in either language.
+func stand_button_width() -> float:
+	var d := _desktop
+	var caption_width := TerminalUI.BOLD.get_string_size(d._stand_button.text, HORIZONTAL_ALIGNMENT_LEFT, -1,
+		d._stand_button.get_theme_font_size("font_size")).x
+	return clampf(ceilf(caption_width) + 20.0 + DispatchNotifications.BADGE_WIDTH + DispatchNotifications.BADGE_GAP + 8.0,
+		STAND_BUTTON_MIN_WIDTH, STAND_BUTTON_MAX_WIDTH)
 
 
 func _layout_taskbar() -> void:
@@ -201,10 +214,11 @@ func _layout_taskbar() -> void:
 		var needs_left := call_left - NEEDS_WIDTH - 5.0
 		var power_width: float = d.monitor.TRAY_WIDTH + touch_extra
 		var power_left := needs_left - power_width - 4.0
-		var stand_left := power_left - STAND_BUTTON_WIDTH - 4.0
+		var stand_width := stand_button_width()
+		var stand_left := power_left - stand_width - 4.0
 		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		TerminalUI.place(d.monitor.tray, power_left, button_y, power_width, TASKBAR_BUTTON_HEIGHT)
-		TerminalUI.place(d._stand_button, stand_left, button_y, STAND_BUTTON_WIDTH, TASKBAR_BUTTON_HEIGHT)
+		TerminalUI.place(d._stand_button, stand_left, button_y, stand_width, TASKBAR_BUTTON_HEIGHT)
 		task_right = stand_left - 3.0
 	_slots_width = task_right - task_left
 	TerminalUI.place(d._task_scroll, task_left, button_y, _slots_width, d._taskbar.position.y + TASKBAR_HEIGHT - button_y - 1.0)
@@ -258,7 +272,9 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 			width += DispatchNotifications.BADGE_WIDTH + DispatchNotifications.BADGE_GAP
 		preferred_widths.append(width)
 		total_width += width
+	# Few apps: full names. Too many for the slot: equal-width icon tiles that always fit.
 	var compact := total_width > available_width
+	var tile := clampf(floorf(available_width / maxf(1.0, _apps.size())), MIN_TILE_WIDTH, MAX_TILE_WIDTH)
 	for index in range(_apps.size()):
 		var app := _apps[index]
 		var caption := d.tr(app)
@@ -267,14 +283,26 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 		if app == "Dispatch":
 			task.set_meta("guide_target", "dispatch")
 		if compact:
-			task.add_theme_constant_override("icon_max_width", 12)
-			task.icon_alignment = HORIZONTAL_ALIGNMENT_LEFT
-		task.custom_minimum_size.x = (76.0 if app == "Dispatch" else 48.0) if compact else preferred_widths[index]
+			task.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			task.expand_icon = false
+			task.custom_minimum_size.x = tile
+			for state in ["normal", "hover", "pressed", "focus", "disabled"]:
+				var box := task.get_theme_stylebox(state).duplicate() as StyleBox
+				box.content_margin_left = 2.0
+				box.content_margin_right = 2.0
+				task.add_theme_stylebox_override(state, box)
+		else:
+			task.custom_minimum_size.x = preferred_widths[index]
 		task.tooltip_text = caption
 		task.accessibility_name = caption
-		d._notifications.add_badge(task, app, "", true, compact)
+		if compact:
+			d._notifications.add_corner_badge(task, app)
+		else:
+			d._notifications.add_badge(task, app, "", true, false)
 		if app == d.active_app:
 			TerminalUI.select(task, "task_button")
+			if compact:
+				task.add_theme_constant_override("h_separation", 0)
 			focus = task
 	if focus_active and not is_instance_valid(d.modal) and not d.rebooting and not is_instance_valid(d._scare):
 		focus.grab_focus()

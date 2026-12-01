@@ -38,8 +38,7 @@ window/size/min_height=400
 
 [internationalization]
 
-locale/fallback="ru"
-locale/translations=PackedStringArray("res://translations/terminal.ru.po", "res://translations/terminal.en.po")
+locale/translations=PackedStringArray("res://translations/terminal.ru.po", "res://translations/terminal.en.po", "res://translations/story.ru.po")
 
 [rendering]
 

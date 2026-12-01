@@ -18,7 +18,7 @@ func _run() -> void:
 		ui.clock_timer.stop()
 		var night := ui.night
 		night._finished_briefing = false
-		ui.session.start_call("Incoming", "Начальник", false, NightOne.INTRO, {"internal": true})
+		ui.session.start_call("Incoming", L10n.t("Начальник"), false, NightOne.INTRO, {"internal": true})
 		ui.session.connect_call()
 		night._show_brief(0)
 		var guard := 0
@@ -36,7 +36,7 @@ func _run() -> void:
 			await process_frame
 			ui.briefing.refresh_night()
 			var tip: Dictionary = chapter.steps[night.demo_step]
-			var label := "N%d «%s» шаг %d" % [number, chapter.label, night.demo_step + 1]
+			var label := L10n.t("N%d «%s» шаг %d") % [number, chapter.label, night.demo_step + 1]
 			if tip.get("action", "") == "practice_generator":
 				print("OK ", label, " (practice, ends tutorial)")
 				night.skip_briefing()
@@ -51,7 +51,7 @@ func _run() -> void:
 			ui.briefing.refresh_night()
 			var btn: Button = ui.briefing._continue_brief
 			if not tip.has("action") and not btn.is_visible_in_tree():
-				print("STUCK ", label, " — «Дальше» не виден")
+				print("STUCK ", label, L10n.t(" — «Дальше» не виден"))
 				ok = false
 				night.next_demo_step()
 				continue
@@ -59,7 +59,7 @@ func _run() -> void:
 			ui.briefing.continue_demo()
 			await process_frame
 			if [night.brief_step, night.demo_step] == before and not night._finished_briefing:
-				print("STUCK ", label, " — не продвинулся")
+				print("STUCK ", label, L10n.t(" — не продвинулся"))
 				ok = false
 				night.next_demo_step()
 			else:

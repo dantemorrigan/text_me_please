@@ -21,9 +21,26 @@ func _require(condition: bool, detail: String) -> void:
 		assert(condition, detail)
 
 
+var _russian_left := {}
+var _frames := 0
+
+
+## In English mode no visible control may still show Cyrillic text.
+func _scan_cyrillic(node: Node) -> void:
+	if GameLocale.current() != "en":
+		return
+	if node is Control and node.is_visible_in_tree():
+		for text: String in [node.get("text") if "text" in node else "", node.tooltip_text]:
+			if L10n._has_cyrillic(text):
+				_russian_left[text.substr(0, 90)] = str(node.get_path()).get_slice("/", 3)
+	for child in node.get_children():
+		_scan_cyrillic(child)
+
+
 func _advance(ui: DispatchDesktop, minute: int) -> void:
 	_require(minute >= ui.session.minute, "Test clock cannot go backwards")
 	ui.session.advance_minutes(minute - ui.session.minute)
+	_scan_cyrillic(root)
 
 
 func _case(ui: DispatchDesktop, source: String) -> Dictionary:
@@ -43,7 +60,7 @@ func _patrol(ui: DispatchDesktop, source: String) -> void:
 	_require(ui.session.send_police_report("", reason, "Urgent", id), "Police request failed for " + source)
 	_require(not ui.session.send_police_report("", reason, "Urgent", id), "Duplicate patrol request must be rejected")
 	var report: Dictionary = ui.session.police_reports[0]
-	ui.session.deliver_police_reply(report.id, "Unit Dispatched", "Патруль выехал.")
+	ui.session.deliver_police_reply(report.id, "Unit Dispatched", L10n.t("Патруль выехал."))
 
 
 func _button(parent: Node, caption: String) -> Button:
@@ -55,7 +72,7 @@ func _button(parent: Node, caption: String) -> Button:
 
 func _opening(number: int) -> DispatchDesktop:
 	await create_timer(0.45).timeout
-	_require(_menu.night_number.is_visible_in_tree() and _menu.night_number.text == "Ночь %d" % number, "Missing title card")
+	_require(_menu.night_number.is_visible_in_tree() and _menu.night_number.text == L10n.t("Ночь %d") % number, "Missing title card")
 	await create_timer(1.40).timeout
 	_require(_menu.get_node("Shift/Boot").is_visible_in_tree() and not _menu.night_number.is_visible_in_tree(), "Missing boot screen")
 	await create_timer(1.10).timeout
@@ -76,9 +93,9 @@ func _finish(ui: DispatchDesktop, next: int) -> void:
 	ui.session.finish_shift()
 	_require(ui.shop_account.balance == balance, "Shift must pay only once")
 	if next > ShopAccount.LAST_CAMPAIGN_SHIFT:
-		_require(_button(ui.page, "Начать ночь %d" % next) == null, "The demo must end after the fourth shift")
+		_require(_button(ui.page, L10n.t("Начать ночь %d") % next) == null, "The demo must end after the fourth shift")
 		return
-	var button := _button(ui.page, "Начать ночь %d" % next)
+	var button := _button(ui.page, L10n.t("Начать ночь %d") % next)
 	_require(button != null and button.get_global_rect().size.y >= 48, "Missing primary next-night button")
 	button.pressed.emit()
 
@@ -103,7 +120,7 @@ func _night_one(ui: DispatchDesktop) -> void:
 	_advance(ui, 225)
 	_crew(ui, "n1-water", "Plumbing 01")
 	_advance(ui, NightOne.PERSONAL_MESSAGE_MINUTE)
-	_require(ui.personal_inbox.contact_name() == "Джонни", "Johnny must appear near shift end")
+	_require(ui.personal_inbox.contact_name() == L10n.t("Джонни"), "Johnny must appear near shift end")
 	ui.personal_inbox.answer(true)
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
@@ -131,7 +148,7 @@ func _night_two(ui: DispatchDesktop) -> void:
 	_advance(ui, 145)
 	_patrol(ui, NightTwo.SUBSTATION)
 	_advance(ui, 170)
-	var success := ["Выполнено", TerminalUI.GREEN]
+	var success := [L10n.t("Выполнено"), TerminalUI.GREEN]
 	_require(TerminalUI.case_marker(_case(ui, NightTwo.ROOF)) == success
 		and TerminalUI.case_marker(_case(ui, NightTwo.PIZZA)) == success,
 		"Successful crew and police calls must share the same result in the queue")
@@ -149,12 +166,12 @@ func _night_two(ui: DispatchDesktop) -> void:
 	_advance(ui, 235)
 	ui.session.close_case(_case(ui, NightTwo.FALSE_CALL).id)
 	_require(_case(ui, NightTwo.FALSE_CALL).resolution == "false_call_declined", "Correct whiskey refusal must not count as a failure")
-	_require(TerminalUI.case_marker(_case(ui, NightTwo.FALSE_CALL)) == ["Отклонён", TerminalUI.RED]
+	_require(TerminalUI.case_marker(_case(ui, NightTwo.FALSE_CALL)) == [L10n.t("Отклонён"), TerminalUI.RED]
 		and night.outcomes.get(NightTwo.FALSE_CALL, false), "Whiskey refusal gets a short red label and counts toward pay")
 	_advance(ui, 274)
 	night.request_sleeper_police()
 	_advance(ui, NightTwo.PHOTO_MINUTE)
-	_require(night.sleeper_until == -1 and ui.personal_inbox.contact_name() != "Джонни", "Sleeper patrol and crash-photo branch")
+	_require(night.sleeper_until == -1 and ui.personal_inbox.contact_name() != L10n.t("Джонни"), "Sleeper patrol and crash-photo branch")
 	_require(ui.personal_inbox.messages.size() == 1, "Angry Johnny branch must unlock the crash photo")
 	ui.personal_inbox.open_photo()
 	_require(ui.personal_inbox.photo_opened, "Crash photo must be viewable")
@@ -175,7 +192,7 @@ func _night_three(ui: DispatchDesktop) -> void:
 		"Police follow-up must stay in the police channel")
 	var party_case := _case(ui, NightThree.PARTY)
 	_require(ui.session.police_messages.any(func(message: Dictionary) -> bool:
-		return message.text.contains("подростки") and message.get("case_id") == party_case.id
+		return message.text.contains("teenagers" if GameLocale.current() == "en" else "подростки") and message.get("case_id") == party_case.id
 	), "Police follow-up must link to the party case")
 	_require(ui.personal_inbox.is_blue_cat(), "Blue Cat must appear in Personal")
 	ui._stand_button.pressed.emit()
@@ -240,7 +257,7 @@ func _night_four(ui: DispatchDesktop) -> void:
 	var ditch_case := _case(ui, NightFour.DITCH)
 	_require(night.outcomes.get(NightFour.DITCH, false) and night.scene_events.has("final_message"), "Ditch call and final story beat")
 	var patrol_result := ui.session.police_messages.any(func(message: Dictionary) -> bool:
-		return message.text.contains("ограждение") and message.get("case_id") == ditch_case.id
+		return message.text.contains("barrier" if GameLocale.current() == "en" else "ограждение") and message.get("case_id") == ditch_case.id
 	)
 	_require(ui.session.police_reports[0].status == "Closed" and patrol_result,
 		"The fourth-night result must arrive before the case closes and link to the case from the police chat")
@@ -251,7 +268,7 @@ func _developer_completion(ui: DispatchDesktop) -> void:
 	var shift := ui.shop_account.shift
 	var balance := ui.shop_account.balance
 	ui._open_dialog("developer", {})
-	var complete := _button(ui.modal_body, "Завершить ночь со всеми заявками")
+	var complete := _button(ui.modal_body, L10n.t("Завершить ночь со всеми заявками"))
 	_require(complete != null and not complete.disabled, "A running campaign night must offer developer completion")
 	complete.pressed.emit()
 	await process_frame
@@ -275,29 +292,33 @@ func _developer_completion(ui: DispatchDesktop) -> void:
 	_require(saved.night.score == events.size() and saved.shop.balance == balance + full_pay,
 		"Autosave must capture the completed score and balance")
 	ui._open_dialog("developer", {})
-	_require(_button(ui.modal_body, "Завершить ночь со всеми заявками").disabled,
+	_require(_button(ui.modal_body, L10n.t("Завершить ночь со всеми заявками")).disabled,
 		"A finished night must disable developer completion")
 	ui._developer_finish_shift()
 	_require(ui.shop_account.balance == balance + full_pay, "Developer completion must not pay twice")
 	ui._close_dialog()
-	var next := _button(ui.page, "Начать ночь %d" % (shift + 1))
+	var next := _button(ui.page, L10n.t("Начать ночь %d") % (shift + 1))
 	if shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
 		_require(next != null, "Developer completion must unlock the next night")
 		next.pressed.emit()
 	else:
 		_require(next == null, "Developer completion must retain the demo ending")
-		var finale := _button(ui.page, "Конец демо")
+		var finale := _button(ui.page, L10n.t("Конец демо"))
 		_require(finale != null, "The fourth night's summary must offer the demo ending")
 		finale.pressed.emit()
 		var ending := ui.get_node_or_null("DemoEnd")
-		_require(ending != null and _button(ending, "В главное меню") != null, "The demo ending must lead back to the title")
-		_button(ending, "Итоги смены").pressed.emit()
+		_require(ending != null and _button(ending, L10n.t("В главное меню")) != null, "The demo ending must lead back to the title")
+		_button(ending, L10n.t("Итоги смены")).pressed.emit()
 
 
 func _run() -> void:
 	_require(OS.get_user_data_dir().contains(TEST_DIRECTORY), "QA must run with isolated save data")
-	TranslationServer.set_locale("ru")
+	GameLocale.apply(OS.get_environment("GAME_LOCALE") if not OS.get_environment("GAME_LOCALE").is_empty() else "ru")
 	seed(31)
+	process_frame.connect(func() -> void:
+		_frames += 1
+		if _frames % 20 == 0:
+			_scan_cyrillic(root))
 	Engine.time_scale = 3.0
 	_menu = MENU.instantiate()
 	root.add_child(_menu)
@@ -311,9 +332,9 @@ func _run() -> void:
 	_require(saved.shop.shift == 4 and saved.session.minute == DispatchSession.SHIFT_END, "Final autosave must preserve the completed demo")
 	var ui: DispatchDesktop = _menu.desktop
 	ui._open_dialog("save_shift", {})
-	_require(_button(ui.modal_buttons, "Сохранить") != null, "Manual save button is available")
-	_require(ui.modal_body.get_child(0).text.begins_with("Ночь 4"), "Manual save must show the actual night")
-	_button(ui.modal_buttons, "Сохранить").pressed.emit()
+	_require(_button(ui.modal_buttons, L10n.t("Сохранить")) != null, "Manual save button is available")
+	_require(ui.modal_body.get_child(0).text.begins_with(L10n.t("Ночь %d") % 4), "Manual save must show the actual night")
+	_button(ui.modal_buttons, L10n.t("Сохранить")).pressed.emit()
 	_require(ShiftSaves.read(ShiftSaves.MANUAL).shop.shift == 4, "Manual save must preserve the completed demo")
 	_menu._return_from_desktop()
 	_menu._load_shift(ShiftSaves.MANUAL)
@@ -344,5 +365,8 @@ func _run() -> void:
 	_menu._delete_save(ShiftSaves.AUTO)
 	_menu.queue_free()
 	await create_timer(4.0).timeout
+	for text: String in _russian_left:
+		print("RUSSIAN LEFT [", _russian_left[text], "]: ", text)
+	_require(_russian_left.is_empty(), "English mode must not show Russian text")
 	print("PASS: four consecutive playable nights, branching story, dispatch, deliveries, survival, payout, autosave and developer completion")
 	quit()

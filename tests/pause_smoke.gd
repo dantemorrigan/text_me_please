@@ -34,7 +34,7 @@ func _escape() -> void:
 
 func _run() -> void:
 	_require(OS.get_user_data_dir().contains(TEST_DIRECTORY), "QA must run with isolated save data")
-	TranslationServer.set_locale("ru")
+	GameLocale.apply(OS.get_environment("GAME_LOCALE") if not OS.get_environment("GAME_LOCALE").is_empty() else "ru")
 	_menu = MENU.instantiate()
 	root.add_child(_menu)
 	var pause: PauseMenu = _menu.pause_menu

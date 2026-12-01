@@ -264,7 +264,7 @@ func _render_center() -> void:
 		TerminalUI.label(header, tr(entry.app), 12, true).add_theme_color_override("font_color", accent)
 		var counter := _make_counter(header, accent)
 		_set_count(counter, int(unread[entry.app][entry.target]), 99)
-		TerminalUI.wrapped(content, entry.title, 14, true)
+		TerminalUI.wrapped(content, L10n.t(entry.title), 14, true)
 		if not entry.detail.is_empty():
 			TerminalUI.wrapped(content, entry.detail, 12)
 		padding.minimum_size_changed.connect(func() -> void:
@@ -300,6 +300,37 @@ func add_badge(button: BaseButton, app: String, target: String = "", include_per
 	layout.call()
 
 
+## Compact taskbar tiles: small counters pinned over the top-right corner, so the icon stays centred.
+func add_corner_badge(button: BaseButton, app: String) -> void:
+	var counters := VBoxContainer.new()
+	counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	counters.add_theme_constant_override("separation", 1)
+	button.add_child(counters)
+	var targets: Array[String] = [""]
+	if app == "Dispatch":
+		targets.append(PersonalInbox.TARGET)
+	for target in targets:
+		_add_counter(counters, app, target)
+	for badge: Label in counters.get_children():
+		badge.custom_minimum_size = Vector2(15, 12)
+		badge.add_theme_font_size_override("font_size", 9)
+		var style := badge.get_theme_stylebox("normal").duplicate() as StyleBoxFlat
+		style.content_margin_left = 1
+		style.content_margin_right = 1
+		style.content_margin_top = 0
+		style.content_margin_bottom = 0
+		badge.add_theme_stylebox_override("normal", style)
+	var place := func() -> void:
+		if is_instance_valid(counters) and is_instance_valid(button):
+			counters.size = counters.get_minimum_size()
+			counters.position = Vector2(button.size.x - counters.size.x, 0.0)
+	button.resized.connect(place)
+	counters.minimum_size_changed.connect(place, CONNECT_DEFERRED)
+	for badge: Label in counters.get_children():
+		badge.visibility_changed.connect(place, CONNECT_DEFERRED)
+	place.call_deferred()
+
+
 func _position_badges(button: BaseButton, counters: HBoxContainer, edge: int) -> void:
 	var span := counters.get_minimum_size()
 	counters.size = span
@@ -320,14 +351,14 @@ func add_inline_badge(parent: HBoxContainer, app: String, target: String) -> voi
 	_add_counter(parent, app, target)
 
 
-func _add_counter(parent: HBoxContainer, app: String, target: String) -> void:
+func _add_counter(parent: BoxContainer, app: String, target: String) -> void:
 	var badge := _make_counter(parent, _notification_color(app, target))
 	_badges[badge] = [app, target]
 	badge.tree_exiting.connect(func() -> void: _badges.erase(badge))
 	_set_badge(badge, app, target)
 
 
-func _make_counter(parent: HBoxContainer, accent: Color) -> Label:
+func _make_counter(parent: BoxContainer, accent: Color) -> Label:
 	var badge := Label.new()
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER

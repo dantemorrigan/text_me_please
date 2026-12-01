@@ -1266,7 +1266,7 @@ msgid "Три значка внизу: жажда, голод и сон. Ког�
 msgstr "Three icons at the bottom: thirst, hunger and sleep. When a bar turns red, it's time for a break."
 
 msgid "Нажми «Встать из-за стола» и в каморке подойди к запасам. Там можно выпить кофе, воды или перекусить."
-msgstr "Click “Get up from the desk” and walk to the supplies in the back room. You can have coffee, water or a snack there."
+msgstr "Click “Leave the desk” and walk to the supplies in the back room. You can have coffee, water or a snack there."
 
 msgid "Как выглядит кошка?"
 msgstr "What does the cat look like?"

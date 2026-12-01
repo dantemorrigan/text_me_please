@@ -33,8 +33,8 @@ func _start(number: int, saved: Dictionary = {}) -> DispatchDesktop:
 func _layout(ui: DispatchDesktop) -> void:
 	ui.opened.assign(DispatchDesktop.APP_ICONS.keys())
 	for app: String in ui.opened:
-		ui._notifications.post(app, "qa", "Новая заявка", "Проверка счётчиков панели задач", false)
-	ui._notifications.post("Dispatch", PersonalInbox.TARGET, "Личное", "Проверка личного счётчика", false)
+		ui._notifications.post(app, "qa", L10n.t("Новая заявка"), L10n.t("Проверка счётчиков панели задач"), false)
+	ui._notifications.post("Dispatch", PersonalInbox.TARGET, L10n.t("Личное"), L10n.t("Проверка личного счётчика"), false)
 	ui._refresh_taskbar()
 	for dimensions in [Vector2(840, 630), Vector2(1008, 630), Vector2(1120, 630), Vector2(1400, 630)]:
 		ui.size = dimensions
@@ -116,7 +116,7 @@ func _stress(ui: DispatchDesktop) -> void:
 	for index in 240:
 		var start := Time.get_ticks_usec()
 		ui.open_app(apps[index % apps.size()])
-		ui._notifications.post("Crews", "Electric 01", "Проверка нагрузки", "Сообщение %d" % index)
+		ui._notifications.post("Crews", "Electric 01", L10n.t("Проверка нагрузки"), L10n.t("Сообщение %d") % index)
 		await process_frame
 		durations.append((Time.get_ticks_usec() - start) / 1000.0)
 	durations.sort()
@@ -267,7 +267,7 @@ func _generator_reset() -> void:
 		ui.session.settle_case(record.id, "test_resolved")
 	ui.session.advance_minutes(NightTwo.GENERATOR_WARNING_MINUTE - ui.session.minute - 1)
 	ui._stand_button.pressed.emit()
-	_require(not ui._room_view._status.text.contains("Генератор"), "No critical generator warning below 90%")
+	_require(not ui._room_view._status.text.contains(L10n.t("Генератор")), "No critical generator warning below 90%")
 	ui._move_in_room("generator")
 	var panel := ui._room_activity
 	_require(panel._load_bar.value < 90 and panel._load_reset.disabled and not power.reset_generator_load(),
@@ -375,10 +375,10 @@ func _police_links() -> void:
 	for number in [17, 19]:
 		var source := "qa-police-%d" % number
 		_require(session.receive_chat(source, {"name": source, "reported_address_id": source,
-			"reported_address": "Эш-авеню, %d" % number}, "Мне угрожают."), "Fixture must create a caller case")
+			"reported_address": L10n.t("Эш-авеню, %d") % number}, L10n.t("Мне угрожают.")), "Fixture must create a caller case")
 		var case_id: String = session.incoming[source].case_id
 		ids.append(case_id)
-		_require(session.send_police_report("", "Угрожают ножом.", "Urgent", case_id), "Police report must be accepted")
+		_require(session.send_police_report("", L10n.t("Угрожают ножом."), "Urgent", case_id), "Police report must be accepted")
 		if number == 17:
 			ui.apps.replies.ask_police(DispatchReplies.POLICE_PROMPTS[1])
 	var speed := Engine.time_scale
@@ -386,7 +386,7 @@ func _police_links() -> void:
 	await create_timer(8.4).timeout
 	Engine.time_scale = speed
 	var status_reply := session.police_messages.filter(func(message: Dictionary) -> bool:
-		return message.text.begins_with("Рапорт PL-001.")
+		return message.text.begins_with(L10n.t("Рапорт PL-001."))
 	)
 	_require(status_reply.size() == 1 and status_reply[0].get("case_id") == ids[0],
 		"A queued status answer must keep its earlier case when a second report arrives")
@@ -416,7 +416,7 @@ func _call_layout_and_reminders() -> void:
 	var ui := _start(3)
 	var session := ui.session
 	session.advance_minutes(61 + DispatchSession.RING_REMINDER_MINUTES)
-	_require(session.call.get("ring_reminded", false) and ui._notifications._call_heading.text == "Абонент ждёт ответа",
+	_require(session.call.get("ring_reminded", false) and ui._notifications._call_heading.text == L10n.t("Абонент ждёт ответа"),
 		"An unanswered incoming call must remind the player before it expires")
 	ui._notifications.answer_button.pressed.emit()
 	await process_frame
@@ -427,11 +427,11 @@ func _call_layout_and_reminders() -> void:
 		and transcript.size.y < DispatchDesktop.CALL_TRANSCRIPT_MAX_HEIGHT,
 		"A short call must fit the text and buttons without a fixed gap")
 	session.advance_minutes(DispatchSession.CALL_REMINDER_MINUTES)
-	_require(session.call.messages.back().text == "Алло? Вы ещё на линии?", "A caller must speak again after unanswered silence")
+	_require(session.call.messages.back().text == L10n.t("Алло? Вы ещё на линии?"), "A caller must speak again after unanswered silence")
 	session.advance_minutes(DispatchSession.CALL_REMINDER_MINUTES)
 	_require(session.call.messages.size() == 2, "Unanswered call reminder should not repeat")
 	for line in 6:
-		session.add_call_line("Resident", "Дополнительные сведения %d. Протечку заметили несколько жильцов, я жду у подъезда." % line)
+		session.add_call_line("Resident", L10n.t("Дополнительные сведения %d. Протечку заметили несколько жильцов, я жду у подъезда.") % line)
 	ui.size = Vector2(640, 400)
 	await process_frame
 	await process_frame
@@ -464,7 +464,7 @@ func _personal_scroll() -> void:
 	var inbox := ui.personal_inbox
 	ui.session.advance_minutes(PersonalInbox.BLUE_CAT_MINUTES[0])
 	for line in 14:
-		inbox._append("Предыдущая реплика %d. Когда вспоминаешь прошлое, детали меняются." % line)
+		inbox._append(L10n.t("Предыдущая реплика %d. Когда вспоминаешь прошлое, детали меняются.") % line)
 	ui.apps.show_personal()
 	ui.open_app("Dispatch")
 	await process_frame
@@ -482,7 +482,7 @@ func _personal_scroll() -> void:
 	_require(scroll.scroll_vertical >= bottom and log.get_child_count() == inbox.messages.size(),
 		"Both the reply and Blue Cat's answer must stay in the same thread at its latest messages")
 	scroll.scroll_vertical = 24
-	inbox._append("Можешь дочитать предыдущие сообщения.")
+	inbox._append(L10n.t("Можешь дочитать предыдущие сообщения."))
 	await process_frame
 	await process_frame
 	_require(scroll.scroll_vertical == 24, "A new message must not interrupt someone reading older messages")
@@ -561,17 +561,17 @@ func _camera_upgrades_and_door_alarm() -> void:
 	lock_click = lock_click.duplicate()
 	lock_click.pressed = false
 	root.push_input(lock_click, true)
-	_require(ui.surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED and ui._door_alarm_hint.text.contains("Дверь заперта"),
+	_require(ui.surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED and ui._door_alarm_hint.text.contains(L10n.t("Дверь заперта")),
 		"The camera lock must remain clickable while the warning is visible")
 	ui.camera_view.lock_button.pressed.emit()
 	night._start_outage()
-	_require(not ui._door_alarm_hint.text.contains("камере"), "A blackout must direct the player to the manual latch")
+	_require(not ui._door_alarm_hint.text.contains(L10n.t("камере")), "A blackout must direct the player to the manual latch")
 	ui.session.advance_minutes(2)
 	_require(ui._door_alarm_progress.value == NightThree.OFFICE_MINUTES - 2, "The warning bar must show the remaining reaction time")
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
 	ui._office_view.latch.pressed.emit()
-	_require(ui._door_alarm_hint.text.contains("Дверь заперта"), "Alarm should acknowledge the manual lock")
+	_require(ui._door_alarm_hint.text.contains(L10n.t("Дверь заперта")), "Alarm should acknowledge the manual lock")
 	ui.session.advance_minutes(NightThree.OFFICE_MINUTES)
 	_require(not night.failed() and not ui._door_alarm.visible, "The alarm must clear when the intruder gives up")
 	ui.stop_audio()
@@ -584,7 +584,7 @@ func _generator_practice_and_chat_reminders() -> void:
 	var night := ui.night as NightTwo
 	var session := ui.session
 	night._finished_briefing = false
-	session.start_call("Incoming", "Начальник", false, NightOne.INTRO, {"internal": true})
+	session.start_call("Incoming", L10n.t("Начальник"), false, NightOne.INTRO, {"internal": true})
 	session.connect_call()
 	night._show_brief(NightTwo.TRAINING.size() - 1)
 	ui._show_brief_app("")
@@ -604,8 +604,8 @@ func _generator_practice_and_chat_reminders() -> void:
 	_require(night._finished_briefing and not activity.generator_practice and not night.scene_events.has("outage"),
 		"Completing the exercise must end the tutorial and leave the real outage available")
 	var service := "qa-service"
-	session.open_service_case(service, {"name": "Проверка", "reported_address_id": "birch-24",
-		"reported_address": "Бёрч-стрит, 24"}, "Проверка генератора")
+	session.open_service_case(service, {"name": L10n.t("Проверка"), "reported_address_id": "birch-24",
+		"reported_address": L10n.t("Бёрч-стрит, 24")}, L10n.t("Проверка генератора"))
 	var service_id: String = session.incoming[service].case_id
 	session.advance_minutes(NightOne.ROUTINE_CHAT_REMINDER)
 	_require(session.police_messages.back().get("case_id") == service_id, "A waiting police follow-up should remind with a link")
@@ -616,8 +616,8 @@ func _generator_practice_and_chat_reminders() -> void:
 	ui = _start(1)
 	session = ui.session
 	var source := "qa-waiting-caller"
-	session.receive_chat(source, {"name": "Жилец", "reported_address_id": "maple-14", "reported_address": "Мейпл-стрит, 14",
-		"priority": "urgent"}, "Нужна помощь.")
+	session.receive_chat(source, {"name": L10n.t("Жилец"), "reported_address_id": "maple-14", "reported_address": L10n.t("Мейпл-стрит, 14"),
+		"priority": "urgent"}, L10n.t("Нужна помощь."))
 	var record := session.case_by_id(session.incoming[source].case_id)
 	ui.personal_inbox.offer()
 	session.advance_minutes(NightOne.URGENT_CHAT_REMINDER)
@@ -775,7 +775,7 @@ func _balance_reaction_windows() -> void:
 
 
 func _run() -> void:
-	TranslationServer.set_locale("ru")
+	GameLocale.apply(OS.get_environment("GAME_LOCALE") if not OS.get_environment("GAME_LOCALE").is_empty() else "ru")
 	seed(37)
 	root.mode = Window.MODE_WINDOWED
 	root.size = Vector2i(1008, 630)
