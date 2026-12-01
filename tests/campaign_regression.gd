@@ -286,6 +286,12 @@ func _developer_completion(ui: DispatchDesktop) -> void:
 		next.pressed.emit()
 	else:
 		_require(next == null, "Developer completion must retain the demo ending")
+		var finale := _button(ui.page, "Конец демо")
+		_require(finale != null, "The fourth night's summary must offer the demo ending")
+		finale.pressed.emit()
+		var ending := ui.get_node_or_null("DemoEnd")
+		_require(ending != null and _button(ending, "В главное меню") != null, "The demo ending must lead back to the title")
+		_button(ending, "Итоги смены").pressed.emit()
 
 
 func _run() -> void:

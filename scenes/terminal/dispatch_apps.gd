@@ -573,8 +573,6 @@ func _end_of_shift() -> void:
 		var end_time := DispatchSession.format_time(third.death_minute) if interrupted else "06:00 AM"
 		TerminalUI.label(heading, title, 28, true)
 		TerminalUI.muted(heading, session.date + "   12:00 AM – " + end_time, 13)
-		if not interrupted and night.shop.shift == ShopAccount.LAST_CAMPAIGN_SHIFT:
-			TerminalUI.label(heading, "Конец демо", 14, true)
 		var pay := TerminalUI.column(summary, 3)
 		TerminalUI.label(pay, "Выплата за смену", 14, true)
 		var wage := TerminalUI.status_label(pay, night.shop.money(night.summary_wage),
@@ -638,6 +636,12 @@ func _end_of_shift() -> void:
 			next.add_theme_font_size_override("font_size", 17)
 			next.set_meta("focus_key", "next_night")
 			TerminalUI.select(next, "tab", TerminalUI.GREEN)
+		elif not interrupted:
+			var finale := TerminalUI.button(actions, "Конец демо", _modal.bind("demo_end", {}), "TabButton", "", 48)
+			finale.custom_minimum_size.x = 216
+			finale.add_theme_font_size_override("font_size", 17)
+			finale.set_meta("focus_key", "demo_end")
+			TerminalUI.select(finale, "tab", TerminalUI.GREEN)
 		return
 	var layout := _section(_page, tr("Shift Handoff"))
 	TerminalUI.label(layout, tr("06:00 AM"), 22, true)

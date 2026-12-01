@@ -31,6 +31,60 @@ func show_handoff(animate_failure: bool = true) -> void:
 	d.open_app("End of Shift")
 
 
+## The closing card of the demo: shown from the fourth night's summary, leads back to the title.
+func show_demo_end() -> void:
+	var d := _desktop
+	if d.night == null or not d.night.summary_ready or d.night.failed() \
+			or d.shop_account.shift < ShopAccount.LAST_CAMPAIGN_SHIFT or is_instance_valid(d.get_node_or_null("DemoEnd")):
+		return
+	d._close_dialog(false)
+	d._notifications.close_center()
+	d.saves.save_automatically()
+	var screen := ColorRect.new()
+	screen.name = "DemoEnd"
+	screen.color = Color("#070908")
+	screen.z_index = 18
+	screen.modulate.a = 0.0
+	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	d.add_child(screen)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	screen.add_child(center)
+	d._fit_to_safe_rect(center)
+	var card := TerminalUI.column(center, 12)
+	card.custom_minimum_size.x = minf(520.0, d.size.x - 48.0)
+	var logo := TextureRect.new()
+	logo.texture = DispatchDesktop.TERMINAL_OS_LOGO
+	logo.custom_minimum_size.y = 40
+	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	card.add_child(logo)
+	var stamp := TerminalUI.timestamp(card, "СЕАНС ЗАКРЫТ · 06:00 AM · СМЕНА 4 ИЗ 4")
+	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var title := TerminalUI.label(card, "Конец демо", 34, true)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	title.add_theme_color_override("font_color", TerminalUI.GREEN)
+	for line: String in [
+			"Четыре ночи позади. Журнал смены ушёл начальству, а утренняя смена уже на пороге.",
+			"Линия Фоллсборо не замолкает и днём. Кто-то всё ещё ждёт твоего ответа.",
+			"Спасибо, что сыграли в демо «Text Me Please»."]:
+		var text := TerminalUI.wrapped(card, line, 15, line.begins_with("Спасибо"))
+		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var actions := TerminalUI.row(card, 10)
+	actions.alignment = BoxContainer.ALIGNMENT_CENTER
+	TerminalUI.button(actions, "Итоги смены", func() -> void:
+		screen.queue_free()
+		d.base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
+	, "", "log")
+	var menu := TerminalUI.button(actions, "В главное меню", return_title, "TabButton", "", 44)
+	menu.custom_minimum_size.x = 200
+	TerminalUI.select(menu, "tab", TerminalUI.GREEN)
+	d.base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
+	d.audio.play_cue("report_confirmed")
+	d.create_tween().tween_property(screen, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
+	menu.grab_focus.call_deferred()
+
+
 func show_attacker(outfit: String, animate: bool, preview: bool) -> void:
 	var d := _desktop
 	if is_instance_valid(d._scare):

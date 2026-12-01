@@ -57,6 +57,9 @@ func open(kind: String, context: Dictionary) -> void:
 	if kind == "call":
 		d.calls.show()
 		return
+	if kind == "demo_end":
+		d.system.show_demo_end()
+		return
 	if kind == "night_return" and d.night != null and d.night.summary_ready:
 		d.system.return_title()
 		return
