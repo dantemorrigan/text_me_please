@@ -130,7 +130,7 @@ func _fill_actions(entries: VBoxContainer, query: String) -> void:
 	var needle := query.strip_edges().to_lower()
 	for id: String in _actions:
 		var action: Array = _actions[id]
-		if action[0] != _tab or not str(action[1]).to_lower().contains(needle):
+		if action[0] != _tab or (not needle.is_empty() and not str(action[1]).to_lower().contains(needle)):
 			continue
 		var row := TerminalUI.row(entries, 4)
 		var run := desktop._button(row, action[1], _run_single.bind(id), "", "", 29)

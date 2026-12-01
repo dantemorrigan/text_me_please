@@ -29,6 +29,13 @@ func run() -> void:
 	if not check(finish != null and ui._safe_rect.encloses(finish.get_global_rect()), "developer dialog at 640×400"):
 		return
 	var lab := ui._developer_lab
+	var categories := ui.modal.find_child("DeveloperCategory", true, false) as OptionButton
+	categories.select(1)
+	categories.item_selected.emit(1)
+	await process_frame
+	var actions := ui.modal.find_child("DeveloperContent", true, false).get_child(0).get_child(1) as VBoxContainer
+	if not check(actions.get_child_count() >= 20, "scene actions must appear before entering a search query"):
+		return
 	lab._add_step("gear/all")
 	lab._add_step("delivery/number")
 	lab._add_step("intercom")
