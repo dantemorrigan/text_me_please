@@ -178,8 +178,9 @@ func unclaimed_notice() -> Dictionary:
 		refund += int(order_by_number(number).get("total", 0))
 	unclaimed_returns.clear()
 	var title := L10n.t("Заказ вернули в магазин") if numbers.size() == 1 else L10n.t("Заказы вернули в магазин")
-	return {"title": title, "detail": L10n.t("%s не забрали до конца смены. Курьер увёз его обратно, %s вернулись на счёт.") \
-		% [", ".join(numbers), money(refund)]}
+	var detail := L10n.t("%s не забрали до конца смены. Курьер увёз его обратно, %s вернулись на счёт.") if numbers.size() == 1 \
+		else L10n.t("%s не забрали до конца смены. Курьер увёз их обратно, %s вернулись на счёт.")
+	return {"title": title, "detail": detail % [", ".join(numbers), money(refund)]}
 
 
 func _install_equipment(order: Dictionary) -> void:

@@ -48,9 +48,15 @@ godot --headless --path . --script res://tests/pause_smoke.gd
 godot --headless --path . --script res://tests/campaign_regression.gd
 godot --path . --script res://tests/desktop_regression.gd
 godot --path . --script res://tests/briefing_regression.gd
+godot --headless --path . --script res://tests/release_smoke.gd
+godot --headless --path . --script res://tests/night_logic_smoke.gd
+godot --headless --path . --script res://tests/ui_controls_smoke.gd
+godot --headless --path . --script res://tests/ui_sweep.gd
+godot --headless --path . --script res://tests/playtest_regression.gd
+python3 tools/l10n_check.py
 ```
 
-Проверки охватывают запуск сценария разработчика, прохождение четырёх ночей, сюжетные ветки, сохранения, адаптив, переключение окон и уведомления. Проверка отрисовки запускается в окне Godot.
+Проверки охватывают запуск сценария разработчика, прохождение четырёх ночей, сюжетные ветки, сохранения, адаптив, переключение окон и уведомления. Проверка отрисовки и наведения мыши (desktop_regression) запускается в окне Godot: без окна наведение на предметы в каморке не срабатывает.
 
 ## Источники
 

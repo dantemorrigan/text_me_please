@@ -3140,3 +3140,6 @@ msgstr "Orders returned to the shop"
 
 msgid "%s не забрали до конца смены. Курьер увёз его обратно, %s вернулись на счёт."
 msgstr "%s wasn't collected before the shift ended. The courier took it back and %s was refunded to your account."
+
+msgid "%s не забрали до конца смены. Курьер увёз их обратно, %s вернулись на счёт."
+msgstr "%s weren't collected before the shift ended. The courier took them back and %s was refunded to your account."

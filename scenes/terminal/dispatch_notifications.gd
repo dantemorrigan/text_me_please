@@ -320,15 +320,22 @@ func add_corner_badge(button: BaseButton, app: String) -> void:
 		style.content_margin_top = 0
 		style.content_margin_bottom = 0
 		badge.add_theme_stylebox_override("normal", style)
-	var place := func() -> void:
-		if is_instance_valid(counters) and is_instance_valid(button):
-			counters.size = counters.get_minimum_size()
-			counters.position = Vector2(button.size.x - counters.size.x, 0.0)
+	# Weak references: a deferred call may run after the taskbar rebuilt and freed both nodes.
+	var place := _place_corner_badge.bind(weakref(button), weakref(counters))
 	button.resized.connect(place)
 	counters.minimum_size_changed.connect(place, CONNECT_DEFERRED)
 	for badge: Label in counters.get_children():
 		badge.visibility_changed.connect(place, CONNECT_DEFERRED)
 	place.call_deferred()
+
+
+func _place_corner_badge(button_ref: WeakRef, counters_ref: WeakRef) -> void:
+	var button := button_ref.get_ref() as BaseButton
+	var counters := counters_ref.get_ref() as VBoxContainer
+	if button == null or counters == null:
+		return
+	counters.size = counters.get_minimum_size()
+	counters.position = Vector2(button.size.x - counters.size.x, 0.0)
 
 
 func _position_badges(button: BaseButton, counters: HBoxContainer, edge: int) -> void:

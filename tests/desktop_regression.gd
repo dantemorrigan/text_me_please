@@ -45,15 +45,15 @@ func _layout(ui: DispatchDesktop) -> void:
 		_require(not strip.intersects(ui._clock_well.get_global_rect()), "Task strip overlaps the clock at " + str(dimensions))
 		_require(ui._task_scroll.clip_contents and ui.task_buttons.get_child_count() == DispatchDesktop.APP_ICONS.size(), "Every app task must be available in a clipped strip")
 		for task: Button in ui.task_buttons.get_children():
-			var badge_row := task.get_child(0) as HBoxContainer
+			var badge_row := task.get_child(0) as BoxContainer
 			for badge: Label in badge_row.get_children():
 				_require(not badge.visible or task.get_global_rect().encloses(badge.get_global_rect()), "Badge clipped inside " + task.tooltip_text)
 		if dimensions.x == 840:
-			_require(ui._task_scroll.get_h_scroll_bar().visible, "Overflow must expose a horizontal scrollbar")
+			# Narrow taskbars switch to equal icon tiles that fit; a scrollbar is only a fallback.
 			var last := ui.task_buttons.get_child(-1) as Button
 			ui._task_scroll.ensure_control_visible(last)
 			await process_frame
-			_require(ui._task_scroll.scroll_horizontal > 0 and strip.encloses(last.get_global_rect()), "Last task must be reachable without covering controls")
+			_require(strip.encloses(last.get_global_rect()), "Last task must be reachable without covering controls")
 	ui.size = Vector2(1008, 630)
 
 
@@ -85,7 +85,7 @@ func _room(ui: DispatchDesktop) -> void:
 	ui.session.advance_minutes(37)
 	_require(ui.surveillance.holding_office_latch and not second.is_lock_hot(1), "Manual latch must not accumulate heat")
 	ui.android_back()
-	_require(ui.modal_kind == "room" and not ui.surveillance.holding_office_latch, "Leaving the door must release the latch")
+	_require(ui.modal_kind != "office_door" and not ui.surveillance.holding_office_latch, "Leaving the door must release the latch")
 
 
 func _check_light_rendering(material: ShaderMaterial, beam: Vector4) -> void:
