@@ -283,8 +283,20 @@ func _finish_police_visit(action: Dictionary, text: String) -> void:
 	session.finish_police_visit(action.responder, text)
 
 
+## What «Сверить заказ» finds for the man at the door: he never matches a real order.
+func false_delivery_verdict() -> String:
+	for order in shop.orders:
+		if order.group == "supplies" and order.delivery_shift == shop.shift and order.status in ["placed", "transit", "delayed"]:
+			return "Не совпадает: %s ещё в пути" % shop.order_caption(int(order.number))
+	return "Заказов в пути нет"
+
+
 func _start_courier(now: int, _test_appearance: String = "") -> void:
 	_courier_pried_street = false
+	# Only one man stands at the door: a real courier already waiting is sent around the block.
+	var waiting_order := shop.entrance_order()
+	if not waiting_order.is_empty():
+		shop.requeue_entrance_order(waiting_order.number, now + 1)
 	courier_until = now + courier_wait_minutes()
 	courier_try_at = now + courier_try_delay()
 	if outage and scene_events.has("outage_started_at"):

@@ -65,7 +65,7 @@ const REQUEST_QUESTIONS := {
 }
 
 const FOURTH_BRIEF := [
-	{"line": "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок. Курьеров теперь можно проверить через домофон на первой камере. Спроси номер и состав, потом сверь их в магазине. Дверь запирай, пока кто-то у входа. Утром заберу журнал.",
+	{"line": "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок. Курьеров теперь можно проверить через домофон на первой камере. Спроси номер и состав, потом сверь их в магазине. Настоящий заказ там будет со статусом «У входа». Курьеры иногда путаются в мелочах, но не во всём сразу. Дверь запирай, пока кто-то у входа. Утром заберу журнал.",
 		"app": "Dispatch", "label": "Очередь заявок", "steps": [
 			{"target": "dispatch/queue", "tip": "У срочных заявок указан срок. Если помощь нужна сразу, разбери их в первую очередь."},
 		]},
@@ -268,7 +268,9 @@ func _prepare_entry_visit(order: Dictionary, now: int, test_variant: String = ""
 			var guessed_item: String = ["coffee", "water", "food"].pick_random()
 			items.append("%s ×%d" % [ShopAccount.PRODUCTS[guessed_item].name, randi_range(1, 2)])
 		else:
-			stated_number = int(expected_order.number) + randi_range(0, 2)
+			# He guesses from the courier's route sheet: the number is never right and the contents are off,
+			# so he always fails both checks, while a real courier slips on one at most.
+			stated_number = int(expected_order.number) + randi_range(1, 2)
 			for line: Dictionary in expected_order.lines:
 				items.append("%s ×%d" % [ShopAccount.PRODUCTS[line.id].name, int(line.quantity) + int(items.is_empty())])
 	var coat := randi_range(0, 2) < (1 if real else 2) if test_variant.is_empty() else test_appearance == "coat"

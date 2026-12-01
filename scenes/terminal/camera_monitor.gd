@@ -287,8 +287,9 @@ func _refresh_visitor() -> void:
 	visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
 
 
-func _on_visitor_changed(channel: int, _present: bool) -> void:
-	if night_two is NightFour and channel == 0 and system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
+func _on_visitor_changed(channel: int, present: bool) -> void:
+	# A real courier's arrival also breaks the picture, so the false one must too.
+	if (night_two is NightFour or (night_two is NightThree and present)) and channel == 0 and system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
 		_play_delivery_glitch()
 	_refresh()
 
@@ -407,15 +408,34 @@ func _refresh_delivery() -> void:
 	var impostor := system.selected == 0 and third != null and third.courier_at_door()
 	var waiting := system.selected == 0 and not order.is_empty() and not impostor
 	var online := system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE
-	var checked := impostor and _checked_visitor == third.courier_until
-	delivery_button.visible = waiting
-	verify_delivery.visible = impostor and online and not checked
-	delivery_hint.visible = waiting or (impostor and online and (checked or _has_camera_upgrade()))
-	delivery_hint.add_theme_color_override("font_color", TerminalUI.RED if impostor and checked else TerminalUI.AMBER)
+	# From night three any visitor can be checked the same way, so the button itself never gives the impostor away.
+	var visitor_key := -1
 	if impostor:
-		delivery_hint.text = "Номер не подтверждён" if checked else "Коробка без этикетки"
+		visitor_key = third.courier_until
+	elif waiting and third != null:
+		visitor_key = 100000 + int(order.number)
+	var checked := visitor_key != -1 and _checked_visitor == visitor_key
+	delivery_button.visible = waiting or impostor
+	verify_delivery.text = "Сверить заказ"
+	verify_delivery.visible = visitor_key != -1 and online and not checked
+	delivery_hint.visible = waiting or (impostor and online)
+	delivery_hint.add_theme_color_override("font_color", TerminalUI.RED if impostor and checked \
+		else (TerminalUI.GREEN if waiting and checked else TerminalUI.AMBER))
+	if impostor:
+		if checked:
+			delivery_hint.text = third.false_delivery_verdict()
+		else:
+			delivery_hint.text = "Коробка без этикетки" if _has_camera_upgrade() else "Посетитель у входа"
+		delivery_button.disabled = true
+		delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
 	if waiting:
-		delivery_hint.text = "%s у входа" % shop_account.order_caption(order.number)
+		var caption := shop_account.order_caption(order.number)
+		if third == null:
+			delivery_hint.text = "%s у входа" % caption
+		elif checked:
+			delivery_hint.text = "%s подтверждён" % caption
+		else:
+			delivery_hint.text = ("На коробке этикетка %s" % caption) if _has_camera_upgrade() else "Посетитель у входа"
 		delivery_button.disabled = not _can_receive_order()
 		if third != null and third.intruder_in_corridor():
 			delivery_button.tooltip_text = "Пока в коридоре посторонний, держи дверь запертой."
@@ -433,9 +453,14 @@ func _check_visitor() -> void:
 			intercom_requested.emit()
 		return
 	var third := night_two as NightThree
-	if third != null and third.courier_at_door():
+	if third == null:
+		return
+	var order := shop_account.entrance_order()
+	if third.courier_at_door():
 		_checked_visitor = third.courier_until
-		_refresh_delivery()
+	elif not order.is_empty():
+		_checked_visitor = 100000 + int(order.number)
+	_refresh_delivery()
 
 
 func _can_receive_order() -> bool:
