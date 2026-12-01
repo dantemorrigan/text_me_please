@@ -7,7 +7,9 @@ signal rendered
 
 const ASSETS := "res://assets/terminal/shop/"
 const TABS := {"supplies": "Расходники", "equipment": "Оборудование", "orders": "Мои заказы"}
-const GROUP_LABELS := {"supplies": "Доставка этой ночью", "equipment": "Установка между сменами"}
+const GROUP_LABELS := {
+	"supplies": "Доставка этой ночью", "refills": "К началу следующей смены", "equipment": "Установка между сменами",
+}
 
 var account: ShopAccount
 var session: DispatchSession
@@ -94,7 +96,7 @@ func _build_catalog() -> void:
 	var list := TerminalUI.scrolling(left)
 	for id: String in ShopAccount.PRODUCTS:
 		var item: Dictionary = ShopAccount.PRODUCTS[id]
-		if item.group != tab:
+		if item.group != tab and not (tab == "supplies" and item.group == "refills"):
 			continue
 		var entry := TerminalUI.button(list, "", _select_product.bind(id), "QueueButton", "", 65)
 		entry.set_meta("shop_focus", "product/" + id)
@@ -107,13 +109,11 @@ func _build_catalog() -> void:
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var name := TerminalUI.label(text, item.name, 15, true)
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var info := TerminalUI.row(text)
-		info.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var status := account.equipment_status(id)
 		if status.is_empty():
-			_money_label(info, item.price, 14)
+			_money_label(text, item.price, 14)
 		else:
-			_status(info, status)
+			_status(text, status)
 		if id == selected_product:
 			TerminalUI.select(entry, "queue_row")
 	var detail := _section(split, "Карточка товара")
@@ -126,7 +126,8 @@ func _build_catalog() -> void:
 	_money_label(title, item.price, 21)
 	TerminalUI.muted(card, item.description, 16)
 	if tab == "supplies":
-		TerminalUI.label(card, "У героя: %d шт." % int(account.inventory[selected_product]), 15, true)
+		var stock_label := "Порций в запасе" if item.group == "refills" else "У героя"
+		TerminalUI.label(card, "%s · %d" % [stock_label, account.inventory[selected_product]], 15, true)
 		TerminalUI.label(card, "Упаковка: " + str(item.unit))
 	else:
 		TerminalUI.muted(card, item.unit)
@@ -148,6 +149,8 @@ func _build_catalog() -> void:
 					picker.select(picker.item_count - 1)
 			picker.item_selected.connect(func(index: int) -> void: target = picker.get_item_metadata(index))
 			picker.disabled = account.cart.has(selected_product) or not account.equipment_status(selected_product).is_empty()
+		if selected_product == "camera":
+			_camera_sample(detail)
 	_spacer(detail)
 	var status := account.equipment_status(selected_product)
 	if not status.is_empty():
@@ -161,8 +164,13 @@ func _build_catalog() -> void:
 	_money_label(actions, int(item.price) * quantity, 18)
 	var add := TerminalUI.button(actions, "В корзину", _add, "", "cart", 36)
 	TerminalUI.emphasis(add)
-	add.disabled = session.is_ended() or not status.is_empty() or (tab == "equipment" and account.cart.has(selected_product))
-	TerminalUI.status_label(detail, GROUP_LABELS[tab], "Open")
+	var no_refill_delivery: bool = item.group == "refills" and account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT
+	add.disabled = no_refill_delivery or (session.is_ended() and (account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT or item.group == "supplies")) \
+		or not status.is_empty() or (tab == "equipment" and account.cart.has(selected_product))
+	if no_refill_delivery:
+		TerminalUI.status_label(detail, "Доставка к следующей смене недоступна", "Urgent")
+	else:
+		TerminalUI.status_label(detail, group_label(item.group, account.shift, session.is_ended()), "Open")
 
 
 func _build_cart() -> void:
@@ -178,7 +186,7 @@ func _build_cart() -> void:
 			if product.group != group:
 				continue
 			if not heading_added:
-				TerminalUI.status_label(list, GROUP_LABELS[group], "Open", 16)
+				TerminalUI.status_label(list, group_label(group, account.shift, session.is_ended()), "Open", 16)
 				heading_added = true
 			var line: Dictionary = account.cart[id]
 			var item := TerminalUI.column(_panel(list, "cart_row", 7), 4)
@@ -188,7 +196,7 @@ func _build_cart() -> void:
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_money_label(title, int(product.price) * int(line.quantity), 16)
 			var actions := TerminalUI.row(item, 6)
-			if group == "supplies":
+			if group != "equipment":
 				_stepper(actions, line.quantity, _change_cart_quantity.bind(id), account.LIMIT, id)
 				_spacer(actions, true)
 			else:
@@ -204,6 +212,28 @@ func _build_cart() -> void:
 	TerminalUI.emphasis(checkout)
 	checkout.disabled = not _last_problem.is_empty()
 	TerminalUI.button(totals, "К покупкам", _switch_tab.bind("supplies"), "", "", 36)
+
+
+func _camera_sample(parent: Node) -> void:
+	var comparison := TerminalUI.row(parent, 10)
+	var image := TextureRect.new()
+	image.texture = preload("res://assets/terminal/cameras/feeds/cam_01_alley.png")
+	image.custom_minimum_size = Vector2(160, 85)
+	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	image.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var filter := ShaderMaterial.new()
+	filter.shader = CameraMonitor.FEED_SHADER
+	image.material = filter
+	comparison.add_child(image)
+	var controls := TerminalUI.column(comparison, 3)
+	var toggle := TerminalUI.button(controls, "Сравнить изображение", Callable(), "", "", 30)
+	toggle.toggle_mode = true
+	var quality := TerminalUI.label(controls, "Базовая камера", 13, true)
+	toggle.toggled.connect(func(upgraded: bool) -> void:
+		filter.set_shader_parameter("upgraded", upgraded)
+		quality.text = "Улучшенная камера" if upgraded else "Базовая камера"
+	)
 
 
 func _build_totals(parent: Node) -> void:
@@ -357,10 +387,17 @@ func _target_name(line: Dictionary) -> String:
 	return targets.get(line.target, "")
 
 
+static func group_label(group: String, shift: int, ended: bool) -> String:
+	if group == "equipment" and shift >= 2 and not ended:
+		return "Установка сразу после покупки"
+	return GROUP_LABELS[group]
+
+
 func _switch_tab(next: String) -> void:
 	tab = next
 	notice = ""
-	if next in ["supplies", "equipment"] and ShopAccount.PRODUCTS[selected_product].group != next:
+	var group: String = ShopAccount.PRODUCTS[selected_product].group
+	if next in ["supplies", "equipment"] and group != next and not (next == "supplies" and group == "refills"):
 		selected_product = "coffee" if next == "supplies" else "camera"
 		_select_product(selected_product)
 	else:

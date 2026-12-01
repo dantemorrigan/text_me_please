@@ -50,6 +50,8 @@ var lock_button: Button
 var restart_button: Button
 var delivery_button: Button
 var delivery_hint: Label
+var verify_delivery: Button
+var _checked_visitor := -1
 
 var _viewed_index := -1
 var _courier_waiting := false
@@ -57,6 +59,7 @@ var _glitch: ColorRect
 var _glitch_timer: Timer
 var _glitch_audio: AudioStreamPlayer
 var _feed_material: ShaderMaterial
+var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
 
 func _ready() -> void:
@@ -78,6 +81,8 @@ func _ready() -> void:
 	delivery_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 	delivery_button = TerminalUI.button(navigation, "Получить заказ", _receive_order, "", "cart", 34)
 	TerminalUI.emphasis(delivery_button)
+	verify_delivery = TerminalUI.button(navigation, "Сверить заказ", _check_visitor, "", "check", 34)
+	TerminalUI.emphasis(verify_delivery, CAMERA_BLUE)
 	var content := TerminalUI.row(layout, 10)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	_build_monitor(content)
@@ -85,7 +90,7 @@ func _ready() -> void:
 	system.changed.connect(_refresh)
 	session.clock_changed.connect(_update_timestamp)
 	if night_two != null:
-		night_two.visitor_changed.connect(_refresh_visitor.unbind(2))
+		night_two.visitor_changed.connect(_refresh.unbind(2))
 		night_two.power_changed.connect(_refresh)
 		session.changed.connect(_refresh_visitor)
 	if shop_account != null:
@@ -185,6 +190,10 @@ func _build_controls(parent: Node) -> void:
 	door_button = TerminalUI.button(door_panel, "", _toggle_door, "", "", 35)
 	lock_button = TerminalUI.button(door_panel, "", _toggle_lock, "", "", 35)
 	lock_button.set_meta("guide_target", "camera/lock")
+	for style in ["normal", "hover", "pressed"]:
+		var plate := TerminalUI.box("button_" + style, 8, 9)
+		plate.modulate_color = Color("#ed9d97")
+		_lock_styles[style] = plate
 	door_hint = TerminalUI.muted(door_panel, "", 13)
 	maintenance = _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
 	restart_button = TerminalUI.button(maintenance, tr("Restart Camera"), _request_restart, "", "", 35)
@@ -206,6 +215,8 @@ func _build_controls(parent: Node) -> void:
 
 
 func _refresh() -> void:
+	if not is_inside_tree():
+		return
 	var index := system.selected
 	var data := system.channel(index)
 	var connection := system.signal_state(index)
@@ -217,7 +228,7 @@ func _refresh() -> void:
 			if i == index:
 				TerminalUI.select(tabs[i], "tab", CAMERA_BLUE)
 			else:
-				tabs[i].remove_theme_stylebox_override("normal")
+				TerminalUI.set_button_normal_style(tabs[i])
 				tabs[i].remove_theme_font_override("font")
 				for color in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
 					tabs[i].remove_theme_color_override(color)
@@ -257,13 +268,19 @@ func _refresh_visitor() -> void:
 	var online := system.signal_state(index) == SurveillanceSystem.SignalState.ONLINE
 	var corridor := online and index == 1 and night_two.sleeper_until > session.minute
 	var entrance := online and index == 0 and night_two.stranger_until > session.minute
-	_feed_material.set_shader_parameter("visitor_present", corridor or entrance)
-	visitor_panel.get_parent().visible = corridor
-	maintenance.get_parent().visible = not corridor
+	var third := night_two as NightThree
+	var suspicious := online and index == 0 and third != null and third.courier_at_door()
+	var intruder := index == 1 and third != null and third.intruder_in_corridor()
+	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious)
+	visitor_panel.get_parent().visible = corridor or intruder
+	visitor_police.visible = corridor
+	maintenance.get_parent().visible = not (corridor or intruder)
 	if entrance:
-		channel_name.text = "Незнакомец у входа"
+		channel_name.text = "Человек в длинном плаще" if _has_camera_upgrade() else "Силуэт у входа"
 	if corridor:
 		visitor_hint.text = "Патруль в пути." if night_two.sleeper_police_at != -1 else "Спит у стены."
+	if intruder:
+		visitor_hint.text = "Шаги за дверью. Заприте её, даже если нет изображения."
 	visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
 
 
@@ -287,6 +304,8 @@ func _refresh_feed(index: int, online: bool) -> void:
 
 
 func _on_delivery_changed() -> void:
+	if not is_inside_tree():
+		return
 	_refresh_quality()
 	var waiting := not shop_account.entrance_order().is_empty()
 	if waiting != _courier_waiting:
@@ -300,12 +319,16 @@ func _on_delivery_changed() -> void:
 
 
 func _refresh_quality() -> void:
-	var upgrade := shop_account.equipment_purchase("camera") if shop_account != null else {}
-	var target := "camera_%02d" % (system.selected + 1)
-	var installed: bool = upgrade.get("status") == "installed" and upgrade.get("target") == target
+	var installed := _has_camera_upgrade()
 	_feed_material.set_shader_parameter("upgraded", installed or preview_upgrade)
 	quality_label.text = "Предпросмотр улучшения" if preview_upgrade else ("Улучшенная камера" if installed else "Базовая камера")
 	quality_label.add_theme_color_override("font_color", CAMERA_BLUE if installed or preview_upgrade else TerminalUI.AMBER)
+
+
+func _has_camera_upgrade() -> bool:
+	var upgrade := shop_account.equipment_purchase("camera") if shop_account != null else {}
+	var target := "camera_%02d" % (system.selected + 1)
+	return upgrade.get("status") == "installed" and upgrade.get("target") == target
 
 
 func _refresh_door(index: int, online: bool) -> void:
@@ -318,7 +341,12 @@ func _refresh_door(index: int, online: bool) -> void:
 	lock_button.text = tr("Unlock Door") if is_locked else tr("Lock Door")
 	lock_button.icon = _icon("unlock" if is_locked else "lock")
 	TerminalUI.emphasis(door_button, TerminalUI.GREEN if is_open else TerminalUI.AMBER)
-	TerminalUI.emphasis(lock_button, TerminalUI.AMBER if is_locked else TerminalUI.GREEN)
+	TerminalUI.emphasis(lock_button, TerminalUI.AMBER if is_locked else TerminalUI.RED)
+	for style in _lock_styles:
+		if is_locked:
+			lock_button.remove_theme_stylebox_override(style)
+		else:
+			lock_button.add_theme_stylebox_override(style, _lock_styles[style])
 	door_button.disabled = not system.can_control_door(index) or is_locked
 	lock_button.disabled = not system.can_control_door(index) or is_open
 	var door_color := TerminalUI.SOFT
@@ -345,13 +373,23 @@ func _refresh_door(index: int, online: bool) -> void:
 
 func _refresh_delivery() -> void:
 	var order := shop_account.entrance_order() if shop_account != null else {}
-	var waiting := system.selected == 0 and not order.is_empty()
+	var third := night_two as NightThree
+	var impostor := system.selected == 0 and third != null and third.courier_at_door()
+	var waiting := system.selected == 0 and not order.is_empty() and not impostor
+	var online := system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE
+	var checked := impostor and _checked_visitor == third.courier_until
 	delivery_button.visible = waiting
-	delivery_hint.visible = waiting
+	verify_delivery.visible = impostor and online and not checked
+	delivery_hint.visible = waiting or (impostor and online and (checked or _has_camera_upgrade()))
+	delivery_hint.add_theme_color_override("font_color", TerminalUI.RED if impostor and checked else TerminalUI.AMBER)
+	if impostor:
+		delivery_hint.text = "Номер не подтверждён" if checked else "Коробка без этикетки"
 	if waiting:
 		delivery_hint.text = "%s у входа" % shop_account.order_caption(order.number)
 		delivery_button.disabled = not _can_receive_order()
-		if not _glitch_timer.is_stopped():
+		if third != null and third.intruder_in_corridor():
+			delivery_button.tooltip_text = "Пока в коридоре посторонний, держи дверь запертой."
+		elif not _glitch_timer.is_stopped():
 			delivery_button.tooltip_text = "Подождите, пока восстановится изображение."
 		elif delivery_button.disabled:
 			delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
@@ -359,7 +397,17 @@ func _refresh_delivery() -> void:
 			delivery_button.tooltip_text = ""
 
 
+func _check_visitor() -> void:
+	var third := night_two as NightThree
+	if third != null and third.courier_at_door():
+		_checked_visitor = third.courier_until
+		_refresh_delivery()
+
+
 func _can_receive_order() -> bool:
+	var third := night_two as NightThree
+	if third != null and (third.courier_at_door() or third.intruder_in_corridor()):
+		return false
 	return not session.is_ended() and system.selected == 0 and system.can_control_door(0) \
 		and system.door_state(0) == SurveillanceSystem.Door.OPEN and _glitch_timer.is_stopped()
 

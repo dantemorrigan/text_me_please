@@ -7,6 +7,33 @@ const VERSION := 1
 const MAGIC := 0x544D5053
 const HEADER_SIZE := 40
 const MAX_PAYLOAD := 16 * 1024 * 1024
+const REQUIRED_FIELDS := {
+	"session": {
+		TYPE_INT: ["minute", "call_serial", "next_call"],
+		TYPE_ARRAY: ["cases", "journal", "crews", "dispatch_actions", "police_messages", "police_reports"],
+		TYPE_DICTIONARY: ["incoming", "addresses", "crew_return_due", "call"],
+	},
+	"shop": {TYPE_INT: ["shift", "balance"]},
+	"night": {
+		TYPE_INT: ["brief_step", "demo_step", "summary_wage", "score", "next_doze"],
+		TYPE_BOOL: ["demo_viewed", "summary_ready", "finished_briefing", "debrief_due", "intro_due"],
+		TYPE_DICTIONARY: ["stamina", "outcomes", "offered", "cat_asked", "warning_levels"],
+		TYPE_FLOAT: ["intro_delay"],
+		TYPE_STRING: ["boss_callback"],
+	},
+	"personal": {
+		TYPE_ARRAY: ["messages"], TYPE_BOOL: ["waiting", "typing", "offered", "angry"],
+		TYPE_INT: ["shift", "phase"], TYPE_FLOAT: ["reply_delay"],
+	},
+	"replies": {TYPE_ARRAY: ["asked_police"], TYPE_DICTIONARY: ["police_needs_location", "pending"]},
+	"cameras": {TYPE_ARRAY: ["signals"], TYPE_DICTIONARY: ["doors"], TYPE_INT: ["selected"]},
+	"desktop": {
+		TYPE_ARRAY: ["opened", "visible_apps"],
+		TYPE_DICTIONARY: ["unread", "offline_notified", "delivery_notified"],
+		TYPE_STRING: ["active_app", "selected_case", "transcript_case", "selected_crew"],
+		TYPE_BOOL: ["showing_personal"],
+	},
+}
 
 
 static func _path(slot: String) -> String:
@@ -31,10 +58,75 @@ static func read(slot: String) -> Dictionary:
 	var data: Variant = bytes_to_var(payload)
 	if not data is Dictionary or data.get("version") != VERSION:
 		return {}
-	for key in ["session", "shop", "night", "personal", "replies", "cameras", "desktop"]:
-		if not data.get(key) is Dictionary:
-			return {}
-	return data
+	return data if _valid_state(data) else {}
+
+
+static func _valid_state(data: Dictionary) -> bool:
+	for key: String in REQUIRED_FIELDS:
+		var section: Variant = data.get(key)
+		if not section is Dictionary:
+			return false
+		var required: Dictionary = REQUIRED_FIELDS[key]
+		for type: int in required:
+			for field: String in required[type]:
+				if typeof(section.get(field)) != type:
+					return false
+	return data.session.minute >= 0 and data.session.minute <= DispatchSession.SHIFT_END \
+		and data.shop.shift >= 1 and data.shop.balance >= 0 \
+		and _valid_cameras(data.cameras.signals) and _valid_stock(data.shop) \
+		and _valid_pending_replies(data.replies.pending) and _valid_stamina(data.night.stamina)
+
+
+static func _valid_stamina(stamina: Dictionary) -> bool:
+	for need in ["awake", "thirst", "full"]:
+		var value: Variant = stamina.get(need)
+		if typeof(value) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(value) or value < 0 or value > 100:
+			return false
+	return true
+
+
+static func _valid_pending_replies(pending: Dictionary) -> bool:
+	for thread in pending:
+		var queue: Variant = pending[thread]
+		if not thread is String or not queue is Array or queue.is_empty():
+			return false
+		for reply in queue:
+			if (not reply is Dictionary or not reply.get("text") is String
+					or not reply.get("role") is String or not reply.get("speaker") is String
+					or not reply.get("route") is Dictionary or not reply.get("merge_key") is String):
+				return false
+	return true
+
+
+static func _valid_cameras(signals: Array) -> bool:
+	if signals.size() != SurveillanceSystem.CHANNELS.size():
+		return false
+	for state in signals:
+		if not state is int or state not in SurveillanceSystem.SignalState.values():
+			return false
+	return true
+
+
+static func _valid_stock(shop: Dictionary) -> bool:
+	var cart: Variant = shop.get("cart", {})
+	var orders: Variant = shop.get("orders", [])
+	if not cart is Dictionary or not orders is Array:
+		return false
+	for id in cart:
+		if not _valid_product_line(cart[id]) or cart[id].id != id:
+			return false
+	for order in orders:
+		if not order is Dictionary or not order.get("number") is int or not order.get("lines") is Array:
+			return false
+		for line in order.lines:
+			if not _valid_product_line(line):
+				return false
+	return true
+
+
+static func _valid_product_line(line: Variant) -> bool:
+	return line is Dictionary and ShopAccount.PRODUCTS.has(line.get("id")) \
+		and line.get("quantity") is int and line.quantity >= 1 and line.quantity <= ShopAccount.LIMIT
 
 
 static func write(slot: String, data: Dictionary) -> Error:

@@ -7,6 +7,8 @@ signal shift_ended
 signal notice(app: String, target: String, title: String, detail: String)
 signal call_changed
 signal call_declined(call_data: Dictionary)
+signal case_closed(case_id: String)
+signal case_declined(case_id: String)
 signal player_message(channel: String, target: String, text: String)
 signal crew_detail_forwarded(crew_id: String, case_id: String, reveals_specialty: bool)
 signal phone_line_received
@@ -67,6 +69,9 @@ func restore(data: Dictionary) -> void:
 	_next_call = data.next_call
 	police_messages.assign(data.police_messages)
 	police_reports.assign(data.police_reports)
+	for report in police_reports:
+		if report.status == "On Site" and case_by_id(report.case_id).get("status") == "Closed":
+			report.status = "Closed"
 	var carried_ids := {}
 	for record in cases:
 		if not record.get("carried", false):
@@ -93,10 +98,11 @@ static func format_time(at: int) -> String:
 func advance_minutes(amount: int) -> void:
 	var target := mini(minute + maxi(0, amount), SHIFT_END)
 	while minute < target:
-		minute += 1
+		var next_minute := minute + 1
+		minute = next_minute
 		_resolve_travel()
 		clock_changed.emit()
-		if minute == SHIFT_END:
+		if next_minute == SHIFT_END:
 			_emit_shift_end()
 
 
@@ -152,6 +158,7 @@ func close_case(id: String) -> void:
 	if not _editable(record) or not str(record.crew).is_empty():
 		return
 	_mark_case_closed(record)
+	case_declined.emit(id)
 	changed.emit()
 
 
@@ -162,10 +169,6 @@ func settle_case(id: String, resolution: String) -> void:
 	record.resolution = resolution
 	if record.status != "Closed":
 		if not str(record.crew).is_empty():
-			for action in dispatch_actions:
-				if action.case_id == id and action.service == "crew" and action.state in ["en_route", "on_site"]:
-					action.state = "cancelled"
-					action.erase("crew_review_pending")
 			return_crew(record.crew)
 		_mark_case_closed(record)
 		changed.emit()
@@ -175,7 +178,12 @@ func _mark_case_closed(record: Dictionary) -> void:
 	record.status = "Closed"
 	_record("Dispatches", record.id, tr("Case closed"))
 	for report in police_reports:
-		if report.case_id != record.id or report.status not in ["Sent", "Unit Dispatched"]:
+		if report.case_id != record.id:
+			continue
+		if report.status == "On Site":
+			report.status = "Closed"
+			continue
+		if report.status not in ["Sent", "Unit Dispatched"]:
 			continue
 		report.status = "Cancelled"
 		for action in dispatch_actions:
@@ -187,6 +195,7 @@ func _mark_case_closed(record: Dictionary) -> void:
 		notice.emit("Police Line", report.id, "Выезд полиции отменён", text)
 	if not str(record.source_id).is_empty() and call.get("source_id") == record.source_id:
 		end_call()
+	case_closed.emit(record.id)
 
 
 func add_case_message(id: String, role: String, text: String) -> bool:
@@ -258,6 +267,11 @@ func return_crew(id: String, recovery_minutes: int = 0) -> void:
 	if crew.is_empty() or crew.status not in ["On Site", "En Route"]:
 		return
 	var case_id: String = crew.case_id
+	for action in dispatch_actions:
+		if (action.case_id == case_id and action.service == "crew" and action.responder == id
+				and action.state in ["en_route", "on_site"]):
+			action.state = "cancelled"
+			action.erase("crew_review_pending")
 	var record := case_by_id(case_id)
 	if not record.is_empty():
 		record.crew = ""
@@ -313,9 +327,7 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 	if dispatch_suspended or not _editable(record) or address.is_empty() or reason.strip_edges().is_empty() \
 			or priority not in ["Routine", "Urgent"]:
 		return false
-	if police_reports.any(func(report: Dictionary) -> bool:
-		return report.case_id == case_id and report.status in ["Sent", "Unit Dispatched", "On Site"]
-	):
+	if has_active_police_report(case_id):
 		return false
 	var text := tr("%s | %s\n%s") % [tr(priority), address, reason.strip_edges()]
 	police_reports.push_front({
@@ -337,6 +349,12 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 	return true
 
 
+func has_active_police_report(case_id: String) -> bool:
+	return police_reports.any(func(report: Dictionary) -> bool:
+		return report.case_id == case_id and report.status in ["Sent", "Unit Dispatched", "On Site"]
+	)
+
+
 func deliver_police_reply(id: String, status: String, text: String) -> void:
 	if is_ended():
 		return
@@ -356,6 +374,14 @@ func deliver_police_reply(id: String, status: String, text: String) -> void:
 		changed.emit()
 		notice.emit("Police Line", id, "Ответ полиции", text)
 		return
+
+
+func finish_police_visit(id: String, text: String) -> void:
+	for report in police_reports:
+		if report.id == id and report.status == "On Site":
+			report.status = "Closed"
+			add_police_message("Police Desk", "%s · %s" % [id, text])
+			return
 
 
 func _add_dispatch(service: String, responder: String, record: Dictionary, address_id: String) -> void:
@@ -407,7 +433,7 @@ func _arrive_at_address(action: Dictionary) -> void:
 		return
 	action.state = "arrived"
 	changed.emit()
-	if action.source_id.begins_with("n2-"):
+	if action.source_id.begins_with("n2-") or action.source_id.begins_with("n3-"):
 		deliver_police_reply(action.responder, "On Site", message)
 	else:
 		police_reply_requested.emit(action.responder, "On Site", message)
@@ -478,6 +504,12 @@ func receive_chat(event_id: String, details: Dictionary, text: String) -> bool:
 	var title := str(source.name) if not str(source.name).is_empty() else "Входящее сообщение"
 	notice.emit("Dispatch", target, title, text)
 	return true
+
+
+func open_service_case(event_id: String, details: Dictionary, issue: String) -> bool:
+	if not _register_incoming(event_id, "service", details):
+		return false
+	return set_case_note(incoming[event_id].case_id, issue)
 
 
 func _append_incoming_line(id: String, role: String, text: String) -> void:

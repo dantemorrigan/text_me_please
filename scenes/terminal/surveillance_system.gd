@@ -141,6 +141,11 @@ func close_office_from_inside() -> void:
 		_set_door(1, Door.CLOSED)
 
 
+func force_door(index: int, state: Door) -> void:
+	if CHANNELS[index].door != &"" and door_state(index) != state:
+		_set_door(index, state)
+
+
 func toggle_office_lock_from_inside() -> void:
 	_toggle_local_lock(1)
 

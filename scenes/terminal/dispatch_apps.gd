@@ -16,6 +16,7 @@ const EMOTES := {
 	":sad:": [preload("res://assets/terminal/emotes/sad.png"), "Грусть"],
 	":cry:": [preload("res://assets/terminal/emotes/cry.png"), "Плач"],
 }
+const PERSONAL_MESSAGE_WIDTH := 344.0
 var selected_case := ""
 var transcript_case := ""
 var showing_personal := false
@@ -122,7 +123,7 @@ func _dispatch_cases(parent: Node) -> void:
 		item.set_meta("focus_key", "case/" + case_id)
 		item.set_meta("guide_target", "case/" + case_id)
 		if notifications != null:
-			notifications.add_badge(item, "Dispatch", "case/" + case_id)
+			notifications.add_inline_badge(heading_row, "Dispatch", "case/" + case_id)
 		_selected(item, "queue_row", case_id == selected_case)
 	var record := session.case_by_id(selected_case)
 	if record.is_empty():
@@ -137,6 +138,8 @@ func _dispatch_cases(parent: Node) -> void:
 		var tabs := TerminalUI.row(conversation, 5)
 		var transcript := TerminalUI.button(tabs, "Расшифровка звонка", _switch_case_channel.bind(record.id, true), "TabButton", "phone")
 		var chat := TerminalUI.button(tabs, "Чат", _switch_case_channel.bind(record.id, false), "TabButton", "chat")
+		if notifications != null:
+			notifications.add_badge(chat, "Dispatch", "case/" + record.id)
 		TerminalUI.select(transcript if showing_transcript else chat, "tab")
 	if showing_transcript:
 		var context := TerminalUI.row(TerminalUI.panel(conversation, "status_bar", 5, 6), 6)
@@ -156,34 +159,38 @@ func _dispatch_cases(parent: Node) -> void:
 
 
 func _personal(parent: Node) -> void:
-	var row := TerminalUI.row(parent, 7)
+	var row := TerminalUI.row(parent, 6)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var sidebar := _personal_panel(row, Color("#242535"))
-	sidebar.custom_minimum_size.x = 188
-	var contacts := TerminalUI.column(sidebar, 12)
+	sidebar.custom_minimum_size.x = 160
+	var contacts := TerminalUI.column(sidebar, 7)
 	var heading := TerminalUI.label(contacts, "Контакты", 13, true)
 	heading.add_theme_color_override("font_color", Color("#b9acd4"))
 	var thread := _personal_panel(row, Color("#171925"))
 	thread.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var chat := TerminalUI.column(thread, 8)
+	var chat := TerminalUI.column(thread, 5)
 	if personal_inbox.messages.is_empty():
 		TerminalUI.muted(chat, "Нет личных сообщений.")
 		return
-	var contact := _personal_panel(contacts, Color("#393247"))
-	TerminalUI.label(contact, personal_inbox.contact_name(), 15, true)
-	TerminalUI.label(chat, personal_inbox.contact_name(), 20, true)
+	if personal_inbox.is_blue_cat():
+		_blue_cat_card(contacts)
+	else:
+		var contact := _personal_panel(contacts, Color("#393247"))
+		TerminalUI.label(contact, personal_inbox.contact_name(), 15, true)
+	TerminalUI.wrapped(chat, personal_inbox.contact_name(), 18, true)
 	var log := TerminalUI.scrolling(chat)
+	log.add_theme_constant_override("separation", 4)
 	for entry in personal_inbox.messages:
-		var bubble := _personal_panel(log, Color("#3b324d") if entry.outgoing else Color("#282d42"))
+		var bubble := _personal_panel(log, Color("#3b324d") if entry.outgoing else Color("#282d42"), 6)
 		bubble.size_flags_horizontal = Control.SIZE_SHRINK_END if entry.outgoing else Control.SIZE_SHRINK_BEGIN
-		var body := TerminalUI.column(bubble, 3)
+		var body := TerminalUI.column(bubble, 2)
 		if entry.get("attachment", false):
 			if personal_inbox.photo_opened and ResourceLoader.exists(PersonalInbox.CRASH_PHOTO):
 				var photo := TextureRect.new()
 				photo.texture = load(PersonalInbox.CRASH_PHOTO) as Texture2D
 				photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 				photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				photo.custom_minimum_size = Vector2(410, 270)
+				photo.custom_minimum_size = Vector2(PERSONAL_MESSAGE_WIDTH, 216)
 				body.add_child(photo)
 			else:
 				TerminalUI.emphasis(TerminalUI.button(body, "Открыть фотографию", personal_inbox.open_photo), TerminalUI.BLUE)
@@ -193,22 +200,47 @@ func _personal(parent: Node) -> void:
 	var scroll := log.get_parent() as ScrollContainer
 	scroll.set_deferred("scroll_vertical", 99999)
 	if personal_inbox.typing:
-		TerminalUI.muted(chat, "Джонни печатает…", 13)
+		TerminalUI.muted(chat, personal_inbox.contact_name() + " печатает…", 13)
+	var choices := personal_inbox.blue_cat_choices()
+	if not choices.is_empty():
+		var options := HFlowContainer.new()
+		options.add_theme_constant_override("h_separation", 5)
+		options.add_theme_constant_override("v_separation", 5)
+		chat.add_child(options)
+		for index in choices:
+			var caption: String = PersonalInbox.BLUE_CAT_REPLIES[index][0]
+			var button := TerminalUI.button(options, caption, personal_inbox.ask_blue_cat.bind(index), "TabButton")
+			TerminalUI.emphasis(button, DispatchNotifications.PERSONAL_COLOR)
 	if personal_inbox.waiting_for_reply:
-		var choices := TerminalUI.row(chat)
+		var answers := TerminalUI.row(chat)
 		for angry in [true, false]:
-			var answer := TerminalUI.button(choices, "Да" if angry else "Нет", personal_inbox.answer.bind(angry), "TabButton")
+			var answer := TerminalUI.button(answers, "Да" if angry else "Нет", personal_inbox.answer.bind(angry), "TabButton")
 			answer.custom_minimum_size.x = 88
 
 
-func _personal_panel(parent: Node, color: Color) -> PanelContainer:
+func _blue_cat_card(parent: Node) -> void:
+	var panel := _personal_panel(parent, Color("#19283b"), 10, Color("#536f98"))
+	var card := TerminalUI.column(panel, 7)
+	var portrait := TextureRect.new()
+	portrait.texture = load(PersonalInbox.BLUE_CAT_PHOTO) as Texture2D
+	portrait.custom_minimum_size = Vector2(132, 132)
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	card.add_child(portrait)
+	var name := TerminalUI.wrapped(card, PersonalInbox.BLUE_CAT, 15, true)
+	name.add_theme_color_override("font_color", DispatchNotifications.PERSONAL_COLOR)
+	TerminalUI.muted(card, "Добавился сам", 12)
+
+
+func _personal_panel(parent: Node, color: Color, inset: int = 10, border: Color = Color("#5a506c")) -> PanelContainer:
 	var panel := PanelContainer.new()
 	var style := StyleBoxFlat.new()
 	style.bg_color = color
-	style.border_color = Color("#5a506c")
+	style.border_color = border
 	style.set_border_width_all(1)
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		style.set_content_margin(side, 10)
+		style.set_content_margin(side, inset)
 	panel.add_theme_stylebox_override("panel", style)
 	parent.add_child(panel)
 	return panel
@@ -259,7 +291,8 @@ func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, edi
 	note.set_meta("guide_target", "write_note")
 	_field(fields, tr("Case ID / Received"), "%s · %s" % [record.id, record.time])
 	if not source.is_empty():
-		_field(fields, "Источник", "%s · %s" % ["Звонок" if source.channel == "call" else "Чат", source.time])
+		var channel: String = {"call": "Звонок", "service": "Служебная заявка"}.get(source.channel, "Чат")
+		_field(fields, "Источник", "%s · %s" % [channel, source.time])
 	var marker := TerminalUI.case_marker(record) if record.status == "Closed" else [tr(record.status), TerminalUI.status_color(record.status)]
 	var status := TerminalUI.column(fields, 2)
 	TerminalUI.muted(status, tr("Case status"), 13)
@@ -296,12 +329,12 @@ func _crews() -> void:
 	var detail := _section(row, tr("Crew record"), 0, "crews/detail")
 	for crew in session.crews:
 		var entry := TerminalUI.button(list, "", _select_crew.bind(crew.id), "QueueButton", "", 43)
-		_crew_line(TerminalUI.button_content(entry, session.crew_caption(crew)), crew, 14, true)
+		var line := _crew_line(TerminalUI.button_content(entry, session.crew_caption(crew)), crew, 14, true)
 		entry.set_meta("focus_key", "crew/" + str(crew.id))
 		if crew.id == "Plumbing 01":
 			entry.set_meta("guide_target", "crews/plumber")
 		if notifications != null:
-			notifications.add_badge(entry, "Crews", crew.id)
+			notifications.add_inline_badge(line, "Crews", crew.id)
 		_selected(entry, "queue_row", crew.id == selected_crew)
 	var crew := session.crew_by_id(selected_crew)
 	if crew.is_empty():
@@ -331,7 +364,7 @@ func _crews() -> void:
 	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)
 
 
-func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool = false) -> void:
+func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool = false) -> HBoxContainer:
 	var line := TerminalUI.row(parent, 4)
 	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	if use_icon:
@@ -350,6 +383,7 @@ func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool =
 	status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	status.autowrap_mode = TextServer.AUTOWRAP_OFF
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	return line
 
 
 func _directory() -> void:
@@ -454,6 +488,9 @@ func _police() -> void:
 		_field(line, tr("Latest report"), str(latest.id))
 		_field(line, tr("Status"), tr(latest.status), latest.status)
 		_field(line, tr("Incident address"), str(latest.address))
+	var follow_up := session.case_by_id(session.incoming.get(NightTwo.SUBSTATION_CHECK, {}).get("case_id", ""))
+	if follow_up.get("status") == "Open":
+		TerminalUI.emphasis(TerminalUI.button(line, "Заявка на проверку генератора", _open_case.bind(follow_up.id)), TerminalUI.BLUE)
 
 
 func _end_of_shift() -> void:
@@ -462,8 +499,14 @@ func _end_of_shift() -> void:
 		var summary := TerminalUI.row(TerminalUI.panel(layout, "text_well", 8, 12), 16)
 		var heading := TerminalUI.column(summary, 5)
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		TerminalUI.label(heading, "Ночь %d завершена" % night.shop.shift, 28, true)
-		TerminalUI.muted(heading, session.date + "   12:00 AM – 06:00 AM", 13)
+		var third := night as NightThree
+		var interrupted := third != null and third.death_minute != -1
+		var title := "Диспетчер погиб" if interrupted else "Ночь %d завершена" % night.shop.shift
+		var end_time := DispatchSession.format_time(third.death_minute) if interrupted else "06:00 AM"
+		TerminalUI.label(heading, title, 28, true)
+		TerminalUI.muted(heading, session.date + "   12:00 AM – " + end_time, 13)
+		if not interrupted and night.shop.shift == ShopAccount.LAST_CAMPAIGN_SHIFT:
+			TerminalUI.label(heading, "Конец демо", 14, true)
 		var pay := TerminalUI.column(summary, 3)
 		TerminalUI.label(pay, "Выплата за смену", 14, true)
 		var wage := TerminalUI.status_label(pay, night.shop.money(night.summary_wage),
@@ -475,7 +518,7 @@ func _end_of_shift() -> void:
 			var completed: bool = night.outcomes.get(event.id, false)
 			var case_id: String = session.incoming.get(event.id, {}).get("case_id", "")
 			var record := session.case_by_id(case_id)
-			var result := "Не решена до 6:00 AM"
+			var result := "Не решена" if interrupted else "Не решена до 6:00 AM"
 			var color := "Unverified"
 			if record.get("resolution") == "wrong_crew":
 				result = "Неверная бригада"
@@ -507,9 +550,10 @@ func _end_of_shift() -> void:
 			open.disabled = case_id.is_empty()
 		var actions := TerminalUI.row(layout, 8)
 		TerminalUI.button(actions, "Журнал смены", _open_app.bind("Shift Log"), "", "log")
-		if night.shop.shift == 1:
-			TerminalUI.emphasis(TerminalUI.button(actions, "Начать ночь 2", _modal.bind("next_night", {})))
-		elif personal_inbox != null and not personal_inbox.messages.is_empty():
+		if night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
+			TerminalUI.button(actions, "Закупки к смене", _open_app.bind("Shop"), "", "cart")
+			TerminalUI.emphasis(TerminalUI.button(actions, "Начать ночь %d" % (night.shop.shift + 1), _modal.bind("next_night", {})))
+		if personal_inbox != null and not personal_inbox.messages.is_empty():
 			TerminalUI.emphasis(TerminalUI.button(actions, "Личные сообщения", _open_personal), TerminalUI.BLUE)
 		TerminalUI.emphasis(TerminalUI.button(actions, "В главное меню", _modal.bind("night_return", {})))
 		return
@@ -598,7 +642,10 @@ func _message_body(parent: Node, text: String, mono: bool = false) -> void:
 		var line := TerminalUI.wrapped(parent, text, 15)
 		line.add_theme_font_override("font", TerminalUI.MONO)
 	else:
-		TerminalUI.label(parent, text, 16)
+		var line := TerminalUI.wrapped(parent, text, 15)
+		var natural_width := line.get_theme_font("font").get_multiline_string_size(text,
+			HORIZONTAL_ALIGNMENT_LEFT, -1, line.get_theme_font_size("font_size")).x
+		line.custom_minimum_size.x = minf(ceilf(natural_width), PERSONAL_MESSAGE_WIDTH)
 
 
 func _restore_message_scroll(scroll: ScrollContainer, jump: Button, channel: String,

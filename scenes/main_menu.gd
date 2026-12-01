@@ -10,6 +10,7 @@ const FOCUS_SOUND := preload("res://assets/audio/sfx/relay_tick.wav")
 const MOUSE_SOUND := preload("res://assets/audio/sfx/mouse_click.wav")
 const KEY_SOUND := preload("res://assets/audio/sfx/key_enter.wav")
 const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
+const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 
 @onready var header: Control = %Header
 @onready var main_panel: Control = %Main
@@ -35,6 +36,7 @@ const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 
 var settings_file := ConfigFile.new()
 var quitting := false
+var _starting_shift := false
 var desktop: DispatchDesktop
 var music_fade: Tween
 var save_panel: VBoxContainer
@@ -45,6 +47,15 @@ func _ready() -> void:
 	get_tree().auto_accept_quit = false
 	if OS.has_feature("android"):
 		get_tree().quit_on_go_back = false
+	if MOBILE_LAYOUT.is_expanded(get_window()):
+		$Screen.clip_contents = false
+		$Screen/Surface.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		$VHS.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		$VHS.material.set_shader_parameter("use_screen_mask", false)
+		$Glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		$Bezel.hide()
+		resized.connect(_layout_mobile_menu)
+		_layout_mobile_menu()
 	_load_settings()
 	_start_audio_loops()
 	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
@@ -71,6 +82,14 @@ func _ready() -> void:
 	for slider in [music_slider, ambience_slider, effects_slider]:
 		slider.gui_input.connect(_on_slider_input.bind(slider))
 	get_viewport().gui_focus_changed.connect(_move_cursor)
+
+
+func _layout_mobile_menu() -> void:
+	$Screen.position = (MOBILE_LAYOUT.safe_rect(size, get_window()).get_center() - $Screen.size * 0.5).round()
+	$Screen/Surface.position = -$Screen.position
+	$Screen/Surface.size = size
+	$VHS.material.set_shader_parameter("raster_size", size)
+	$Gameplay/VHS.material.set_shader_parameter("raster_size", size)
 
 
 func _start_audio_loops() -> void:
@@ -120,6 +139,10 @@ func _notification(what: int) -> void:
 				get_tree().paused = true
 			NOTIFICATION_APPLICATION_RESUMED:
 				get_tree().paused = false
+				if MOBILE_LAYOUT.is_expanded(get_window()):
+					_layout_mobile_menu.call_deferred()
+					if is_instance_valid(desktop):
+						desktop.refresh_screen_layout.call_deferred()
 
 
 func _android_back() -> void:
@@ -185,7 +208,10 @@ func _request_new_shift() -> void:
 
 
 func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, angry: bool = false,
-		carryover: Array[Dictionary] = []) -> void:
+		carryover: Array[Dictionary] = [], personal_carryover: Dictionary = {}) -> void:
+	if quitting or _starting_shift or is_instance_valid(desktop):
+		return
+	_starting_shift = true
 	main_panel.hide()
 	save_panel.hide()
 	header.hide()
@@ -203,6 +229,7 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	desktop.shop_account = carried_account
 	desktop.johnny_angry = angry
 	desktop.carried_cases = carryover
+	desktop.personal_carryover = personal_carryover
 	desktop.loaded_shift = data
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.next_night_requested.connect(_start_next_night)
@@ -212,25 +239,30 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	_show_gameplay(true)
 	$Gameplay.add_child(desktop)
 	$Gameplay.move_child(desktop, 0)
+	_starting_shift = false
 
 
 func _start_next_night() -> void:
+	if (_starting_shift or not is_instance_valid(desktop) or not desktop.night.summary_ready
+			or desktop.shop_account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT):
+		return
 	var account := desktop.shop_account
 	var angry := desktop.personal_inbox.answered_angry()
 	var carryover := desktop.night.handoff_cases()
+	var personal_carryover := desktop.personal_inbox.blue_cat_state()
 	desktop.saving_enabled = false
 	desktop.stop_audio()
 	desktop.hide()
 	desktop.queue_free()
 	desktop = null
 	account.start_shift()
-	_start_shift({}, account, angry, carryover)
+	_start_shift({}, account, angry, carryover, personal_carryover)
 
 
 func _show_gameplay(active: bool) -> void:
 	$Gameplay.visible = active
 	$Screen.visible = not active
-	$Bezel.visible = not active
+	$Bezel.visible = not active and not MOBILE_LAYOUT.is_expanded(get_window())
 	$Glass.visible = not active
 	%VHS.visible = not active
 	$ServerHum.stream_paused = active

@@ -134,10 +134,9 @@ region = Rect2(60, 20, 2040, 680)
 filter_clip = true
 
 [node name="MainMenu" type="Control"]
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 1008.0
-offset_bottom = 630.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 theme = SubResource("menu_theme")
 script = ExtResource("script")
 
@@ -413,13 +412,15 @@ expand_mode = 1
 
 [node name="Gameplay" type="Control" parent="."]
 visible = false
-offset_right = 1008.0
-offset_bottom = 630.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 mouse_filter = 2
 
 [node name="VHS" type="ColorRect" parent="Gameplay"]
-offset_right = 1008.0
-offset_bottom = 630.0
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
 material = SubResource("gameplay_crt_material")
 mouse_filter = 2
 

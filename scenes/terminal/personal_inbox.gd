@@ -9,10 +9,19 @@ signal reboot_requested
 const TARGET := "personal"
 const CONTACT := "Джонни"
 const ANONYMOUS := "Неизвестный контакт"
+const BLUE_CAT := "Мистер Синий Кот"
+const BLUE_CAT_PHOTO := "res://assets/terminal/personal/mister_blue_cat.jpg"
+const BLUE_CAT_MINUTES := [84, 251, 340]
+const BLUE_CAT_REPLIES := [
+	["Кто ты?", "Подумай, может вспомнишь. Или захочешь вспомнить.", 1],
+	["В чём же я запутался?", "В том, что было сначала. И в том, что ты рассказывал потом.", 2],
+	["Откуда ты меня знаешь?", "Если я назову место, ты скажешь, что никогда там не был.", 3],
+	["Я не понимаю, о чём ты.", "Я знаю. Ты уже так говорил.", 1],
+]
 const CRASH_PHOTO := "res://assets/terminal/personal/ditch.jpg"
 const QUESTION := "Ты на меня злишься?"
 const DELETION_REBOOT_DELAY := 2.0
-enum ReplyPhase { IDLE, TYPING, EMOTE, REBOOT }
+enum ReplyPhase { IDLE, TYPING, EMOTE, REBOOT, BLUE_CAT }
 
 var session: DispatchSession
 var messages: Array[Dictionary] = []
@@ -24,6 +33,12 @@ var _offered := false
 var _phase := ReplyPhase.IDLE
 var _angry := false
 var _reply_timer: Timer
+var blue_cat_contacted := false
+var blue_cat_attack_pending := false
+var _blue_cat_beat := 0
+var _blue_cat_last_beat := -32
+var _blue_cat_asked: Array[int] = []
+var _blue_cat_reply := -1
 
 
 func _ready() -> void:
@@ -34,9 +49,12 @@ func _ready() -> void:
 
 
 func snapshot() -> Dictionary:
+	var cat := blue_cat_state()
+	cat.erase("history")
 	return {
 		"messages": messages, "waiting": waiting_for_reply, "typing": typing, "shift": _shift,
 		"photo_opened": photo_opened, "offered": _offered, "phase": _phase, "angry": _angry, "reply_delay": _reply_timer.time_left,
+		"blue_cat": cat,
 	}
 
 
@@ -49,11 +67,12 @@ func restore(data: Dictionary) -> void:
 	_offered = data.offered
 	_phase = data.phase
 	_angry = data.angry
+	_restore_blue_cat(data.get("blue_cat", {}))
 	if _phase != ReplyPhase.IDLE:
 		_reply_timer.start(maxf(0.01, data.reply_delay))
 
 
-func begin_shift(number: int) -> void:
+func begin_shift(number: int, carryover: Dictionary = {}) -> void:
 	_reply_timer.stop()
 	_phase = ReplyPhase.IDLE
 	_shift = number
@@ -62,6 +81,11 @@ func begin_shift(number: int) -> void:
 	waiting_for_reply = false
 	typing = false
 	messages.clear()
+	_restore_blue_cat(carryover)
+	if is_blue_cat() and _blue_cat_reply != -1:
+		_phase = ReplyPhase.BLUE_CAT
+		typing = true
+		_reply_timer.start(0.8)
 	changed.emit()
 
 
@@ -75,11 +99,17 @@ func offer() -> void:
 
 
 func contact_name() -> String:
+	if is_blue_cat():
+		return BLUE_CAT
 	return ANONYMOUS if _shift == 2 else CONTACT
 
 
 func answered_angry() -> bool:
 	return _angry
+
+
+func reboot_pending() -> bool:
+	return _angry and _phase in [ReplyPhase.TYPING, ReplyPhase.EMOTE, ReplyPhase.REBOOT]
 
 
 func offer_crash_photo() -> void:
@@ -108,6 +138,82 @@ func answer(angry: bool) -> void:
 	_append("Да" if angry else "Нет", true)
 
 
+func is_blue_cat() -> bool:
+	return _shift >= 3
+
+
+func blue_cat_state() -> Dictionary:
+	if not is_blue_cat():
+		return {}
+	return {
+		"history": messages.duplicate(true), "beat": _blue_cat_beat, "asked": _blue_cat_asked.duplicate(),
+		"last_beat": _blue_cat_last_beat,
+		"pending_reply": _blue_cat_reply, "contacted": blue_cat_contacted, "attack_pending": blue_cat_attack_pending,
+	}
+
+
+func _restore_blue_cat(data: Dictionary) -> void:
+	_blue_cat_beat = data.get("beat", 0)
+	_blue_cat_last_beat = data.get("last_beat", -32)
+	_blue_cat_asked.assign(data.get("asked", []))
+	_blue_cat_reply = data.get("pending_reply", -1)
+	blue_cat_contacted = data.get("contacted", false)
+	blue_cat_attack_pending = data.get("attack_pending", false)
+	if is_blue_cat() and data.has("history"):
+		messages.assign(data.history)
+
+
+func update_blue_cat() -> void:
+	if _shift != 3 or session.is_ended() or _blue_cat_beat >= BLUE_CAT_MINUTES.size():
+		return
+	if typing or session.minute < maxi(BLUE_CAT_MINUTES[_blue_cat_beat], _blue_cat_last_beat + 32):
+		return
+	var text: String
+	match _blue_cat_beat:
+		0:
+			text = "Ты запутался. Это бывает, когда слишком долго повторяешь одну и ту же версию у себя в голове."
+			blue_cat_attack_pending = true
+		1:
+			text = "Страшно, наверное, жить, когда в голове сплошной туман, не так ли?"
+		_:
+			text = "Не пропадаю :)" if blue_cat_contacted \
+				else "Можешь не отвечать. Я ещё напишу."
+	_blue_cat_beat += 1
+	_blue_cat_last_beat = session.minute
+	_append(text)
+	message_received.emit()
+
+
+func offer_final_blue_cat_message() -> void:
+	if _shift != ShopAccount.LAST_CAMPAIGN_SHIFT or session.is_ended():
+		return
+	_append("Спрошу теперь я. На том повороте ты выключил радио. Зачем?" if blue_cat_contacted else
+		"Я до сих пор жду, когда ты скажешь зачем ты это сделал.")
+	message_received.emit()
+
+
+func blue_cat_choices() -> Array[int]:
+	var available: Array[int] = []
+	if not is_blue_cat() or typing or session.is_ended():
+		return available
+	for index in range(BLUE_CAT_REPLIES.size()):
+		if _blue_cat_beat >= int(BLUE_CAT_REPLIES[index][2]) and index not in _blue_cat_asked:
+			available.append(index)
+	return available
+
+
+func ask_blue_cat(index: int) -> void:
+	if index not in blue_cat_choices():
+		return
+	_blue_cat_asked.append(index)
+	_blue_cat_reply = index
+	blue_cat_contacted = true
+	typing = true
+	_phase = ReplyPhase.BLUE_CAT
+	_reply_timer.start(0.8)
+	_append(BLUE_CAT_REPLIES[index][0], true)
+
+
 func _advance_reply() -> void:
 	match _phase:
 		ReplyPhase.TYPING:
@@ -128,6 +234,13 @@ func _advance_reply() -> void:
 		ReplyPhase.REBOOT:
 			_phase = ReplyPhase.IDLE
 			reboot_requested.emit()
+		ReplyPhase.BLUE_CAT:
+			var reply := _blue_cat_reply
+			_blue_cat_reply = -1
+			typing = false
+			_phase = ReplyPhase.IDLE
+			_append(BLUE_CAT_REPLIES[reply][1])
+			message_received.emit()
 
 
 func _append(text: String, outgoing: bool = false) -> void:

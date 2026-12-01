@@ -4,80 +4,41 @@ extends Control
 signal opened(app: String, target: String)
 signal updated
 signal chime
+signal center_visibility_changed
 
 const WORK_COLOR := Color("#f3d276")
 const PERSONAL_COLOR := Color("#8fc2fa")
+const BADGE_WIDTH := 24
+const BADGE_HEIGHT := 18
+const BADGE_EDGE := 6
+const BADGE_GAP := 3
 const TOAST_WIDTH := 308.0
-const TOAST_MIN_HEIGHT := 102.0
-const TOAST_PADDING_Y := 8.0
+const CENTER_WIDTH := 344.0
+const CENTER_HEIGHT := 356.0
+const CHIME_INTERVAL_MS := 3800
 
 var unread: Dictionary[String, Dictionary] = {}
 var _badges: Dictionary = {}
-var _queue: Array[Dictionary] = []
-var _current: Dictionary = {}
-var _toast: Button
-var _toast_content: HBoxContainer
-var _app: Label
-var _title: Label
-var _detail: Label
-var _accent: ColorRect
-var _icon: TextureRect
-var _timeout: Timer
-var _motion: Tween
+var _previews: Array[Dictionary] = []
+var _next_chime_at := 0
+var _center_button: Button
+var _center: PanelContainer
+var _notice_list: VBoxContainer
+var _clear_button: Button
+var _work_counter: Label
+var _personal_counter: Label
+var _center_dirty := false
 var _call_toast: PanelContainer
 var _caller: Label
 var answer_button: Button
 var _decline_button: Button
-var _call_panel_open := false
+var _connected_call_width := 0.0
 
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 17
-	_toast = Button.new()
-	_toast.custom_minimum_size = Vector2(TOAST_WIDTH, TOAST_MIN_HEIGHT)
-	_toast.size = _toast.custom_minimum_size
-	_toast.focus_mode = Control.FOCUS_NONE
-	_toast.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
-	_toast.pressed.connect(_open)
-	add_child(_toast)
-	_toast.hide()
-
-	var inner := TerminalUI.row(_toast, 9)
-	_toast_content = inner
-	inner.minimum_size_changed.connect(_fit_message_toast, CONNECT_DEFERRED)
-	inner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	inner.offset_left = 9
-	inner.offset_top = TOAST_PADDING_Y
-	inner.offset_right = -10
-	inner.offset_bottom = -TOAST_PADDING_Y
-	_accent = ColorRect.new()
-	_accent.custom_minimum_size.x = 3
-	_accent.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(_accent)
-	_icon = TextureRect.new()
-	_icon.custom_minimum_size.x = 22
-	_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	_icon.size_flags_vertical = Control.SIZE_SHRINK_BEGIN
-	_icon.custom_minimum_size.y = 22
-	_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	inner.add_child(_icon)
-	var text := TerminalUI.column(inner, 2)
-	text.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_app = TerminalUI.label(text, "", 12, true)
-	_title = TerminalUI.label(text, "", 16, true)
-	_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	_detail = TerminalUI.wrapped(text, "", 13)
-	_detail.max_lines_visible = 2
-	_detail.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-
-	_timeout = Timer.new()
-	_timeout.one_shot = true
-	add_child(_timeout)
-	_timeout.timeout.connect(_show_next)
+	_build_center()
 	_call_toast = TerminalUI.panel(self, "dialog", 8, 10)
 	_call_toast.custom_minimum_size.x = TOAST_WIDTH
 	var call_plate := _notice_plate(WORK_COLOR)
@@ -94,6 +55,35 @@ func _ready() -> void:
 	TerminalUI.emphasis(answer_button, WORK_COLOR)
 	_decline_button = TerminalUI.button(actions, "Отклонить", Callable(), "", "", 32)
 	_call_toast.hide()
+	_call_toast.minimum_size_changed.connect(_layout_overlays, CONNECT_DEFERRED)
+	resized.connect(_layout_overlays)
+	_layout_overlays()
+
+
+func _build_center() -> void:
+	_center_button = TerminalUI.button(self, "", _toggle_center, "", "", 32)
+	_center_button.custom_minimum_size.x = 204
+	_center_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	var content := TerminalUI.row(TerminalUI.button_content(_center_button, "Уведомления"), 5)
+	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	TerminalUI.label(content, "Уведомления", 14, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_work_counter = _make_counter(content, WORK_COLOR)
+	_personal_counter = _make_counter(content, PERSONAL_COLOR)
+
+	_center = TerminalUI.panel(self, "dialog", 8, 9)
+	var layout := TerminalUI.column(_center, 7)
+	var header := TerminalUI.row(layout, 7)
+	TerminalUI.label(header, "Уведомления", 17, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var close := TerminalUI.button(header, "×", close_center.bind(true), "", "", 27)
+	close.custom_minimum_size.x = 30
+	close.tooltip_text = "Закрыть уведомления"
+	close.accessibility_name = close.tooltip_text
+	_notice_list = TerminalUI.scrolling(layout)
+	var actions := TerminalUI.row(layout)
+	actions.alignment = BoxContainer.ALIGNMENT_END
+	_clear_button = TerminalUI.button(actions, "Отметить все прочитанными", _mark_all_read, "", "", 28)
+	_center.hide()
+	_refresh_counters()
 
 
 func bind_calls(answer: Callable, decline: Callable) -> void:
@@ -104,57 +94,103 @@ func bind_calls(answer: Callable, decline: Callable) -> void:
 func incoming_call(party: String = "") -> void:
 	_call_toast.visible = not party.is_empty()
 	_caller.text = party
-	_call_toast.position = Vector2(size.x - TOAST_WIDTH - 22, 63)
+	_layout_overlays()
+
+
+func call_panel_open(width: float = 0.0) -> void:
+	_connected_call_width = width
+	_layout_overlays()
+
+
+func dock_button(holder: Container = null) -> void:
+	var parent: Control = self if holder == null else holder
+	if _center_button.get_parent() != parent:
+		_center_button.reparent(parent, false)
+	_layout_overlays()
+
+
+func set_button_visible(available: bool) -> void:
+	_center_button.visible = available
+
+
+func _layout_overlays() -> void:
+	if _center_button.get_parent() == self:
+		TerminalUI.place(_center_button, maxf(10.0, size.x - 226.0), 28.0, 204.0, 32.0)
+	_call_toast.position = Vector2(maxf(10.0, size.x - TOAST_WIDTH - 22.0), 66.0)
 	_call_toast.size.x = TOAST_WIDTH
-	_toast.position.y = _message_toast_y()
+	var top := _call_toast.position.y + _call_toast.get_combined_minimum_size().y + 8.0 if _call_toast.visible else 66.0
+	var width := minf(CENTER_WIDTH, size.x - 24.0)
+	var right := 22.0
+	if _connected_call_width > 0.0:
+		right += _connected_call_width + 8.0
+	TerminalUI.place(_center, maxf(12.0, size.x - width - right), top, width,
+		minf(CENTER_HEIGHT, maxf(108.0, size.y - top - 72.0)))
 
 
-func _message_toast_y() -> float:
-	if _call_toast.visible:
-		return 174.0
-	return size.y - _toast.size.y - 77.0 if _call_panel_open else 63.0
+func center_is_open() -> bool:
+	return _center.visible
 
 
-func _fit_message_toast() -> void:
-	var height := _toast_content.get_combined_minimum_size().y + 2.0 * TOAST_PADDING_Y
-	_toast.size.y = maxf(TOAST_MIN_HEIGHT, height)
-	_toast.position.y = _message_toast_y()
+func close_center(restore_focus: bool = false) -> void:
+	if not _center.visible:
+		return
+	_center.hide()
+	if restore_focus:
+		_center_button.grab_focus()
+	center_visibility_changed.emit()
 
 
-func call_panel_open(active: bool) -> void:
-	_call_panel_open = active
-	_toast.position.y = _message_toast_y()
+func _toggle_center() -> void:
+	if center_is_open():
+		close_center(true)
+		return
+	_render_center()
+	_center.show()
+	center_visibility_changed.emit()
 
 
-func dismiss_toasts() -> void:
-	_timeout.stop()
-	if _motion != null:
-		_motion.kill()
-	_queue.clear()
-	_current.clear()
-	_toast.hide()
+func _input(event: InputEvent) -> void:
+	if not is_visible_in_tree() or not center_is_open():
+		return
+	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		var point: Vector2 = get_canvas_transform().affine_inverse() * event.position
+		if not _center.get_global_rect().has_point(point) and not _center_button.get_global_rect().has_point(point):
+			close_center()
 
 
-func post(app: String, target: String, title: String, detail: String, icon: Texture2D, already_open: bool = false) -> void:
+func snapshot_previews() -> Array[Dictionary]:
+	return _previews.duplicate(true)
+
+
+func restore(topics: Dictionary, previews: Variant) -> void:
+	unread.assign(topics)
+	_previews.clear()
+	if previews is Array:
+		for entry in previews:
+			if entry is Dictionary and entry.get("app") is String and entry.get("target") is String \
+					and unread.get(entry.app, {}).has(entry.target) and entry.get("title") is String and entry.get("detail") is String:
+				_previews.append(entry)
+	for app in unread:
+		for target: String in unread[app]:
+			if not _previews.any(func(entry: Dictionary) -> bool: return entry.app == app and entry.target == target):
+				_previews.append({"app": app, "target": target, "title": "Непрочитанные сообщения", "detail": ""})
+	_refresh_badges()
+	_refresh_counters()
+
+
+func post(app: String, target: String, title: String, detail: String, already_open: bool = false) -> void:
 	if already_open:
 		return
 	if not unread.has(app):
 		unread[app] = {}
 	unread[app][target] = int(unread[app].get(target, 0)) + 1
-	var notice := {"app": app, "target": target, "title": title, "detail": detail, "icon": icon}
-	if _same_target(_current, app, target):
-		_current = notice
-		_render()
-		_timeout.start(4.8)
-	else:
-		_queue = _queue.filter(func(item: Dictionary) -> bool: return not _same_target(item, app, target))
-		_queue.append(notice)
-		if _queue.size() > 5:
-			_queue.pop_front()
-		if _current.is_empty():
-			_show_next()
-	_refresh_badges()
-	updated.emit()
+	_previews = _previews.filter(func(entry: Dictionary) -> bool: return entry.app != app or entry.target != target)
+	_previews.push_front({"app": app, "target": target, "title": title, "detail": detail})
+	var now := Time.get_ticks_msec()
+	if now >= _next_chime_at:
+		_next_chime_at = now + CHIME_INTERVAL_MS
+		chime.emit()
+	_refresh_unread()
 
 
 func mark_read(app: String, target: String = "") -> void:
@@ -167,39 +203,137 @@ func mark_read(app: String, target: String = "") -> void:
 			unread.erase(app)
 	else:
 		return
-	_queue = _queue.filter(func(item: Dictionary) -> bool: return not _same_target(item, app, target))
-	if _same_target(_current, app, target):
-		_show_next()
+	_previews = _previews.filter(func(entry: Dictionary) -> bool:
+		return entry.app != app or (not target.is_empty() and entry.target != target))
+	_refresh_unread()
+
+
+func _mark_all_read() -> void:
+	unread.clear()
+	_previews.clear()
+	_refresh_unread()
+
+
+func _refresh_unread() -> void:
 	_refresh_badges()
+	_refresh_counters()
+	if center_is_open() and not _center_dirty:
+		_center_dirty = true
+		_render_center_if_open.call_deferred()
 	updated.emit()
 
 
-func add_badge(button: BaseButton, app: String, target: String = "", include_personal: bool = true) -> void:
+func _refresh_counters() -> void:
+	var work := 0
+	var personal := 0
+	for app in unread:
+		for target: String in unread[app]:
+			if app == "Dispatch" and target == PersonalInbox.TARGET:
+				personal += int(unread[app][target])
+			else:
+				work += int(unread[app][target])
+	_set_count(_work_counter, work, 99)
+	_set_count(_personal_counter, personal, 99)
+	_center_button.tooltip_text = "Уведомления · Непрочитанных: %d" % (work + personal)
+	_center_button.accessibility_name = _center_button.tooltip_text
+
+
+func _render_center_if_open() -> void:
+	_center_dirty = false
+	if center_is_open():
+		_render_center()
+
+
+func _render_center() -> void:
+	var scroll := _notice_list.get_parent() as ScrollContainer
+	var scroll_position := scroll.scroll_vertical
+	TerminalUI.clear(_notice_list)
+	_clear_button.disabled = _previews.is_empty()
+	for entry in _previews:
+		var accent := _notification_color(entry.app, entry.target)
+		var item := TerminalUI.button(_notice_list, "", _open_entry.bind(entry.app, entry.target), "", "", 56)
+		item.clip_contents = true
+		var caption := "%s. %s. %s" % [tr(entry.app), entry.title, entry.detail]
+		var padding := TerminalUI.button_content(item, caption)
+		var content := TerminalUI.column(padding, 2)
+		content.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var header := TerminalUI.row(content, 8)
+		header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		TerminalUI.label(header, tr(entry.app), 12, true).add_theme_color_override("font_color", accent)
+		var counter := _make_counter(header, accent)
+		_set_count(counter, int(unread[entry.app][entry.target]), 99)
+		TerminalUI.wrapped(content, entry.title, 14, true)
+		if not entry.detail.is_empty():
+			TerminalUI.wrapped(content, entry.detail, 12)
+		padding.minimum_size_changed.connect(func() -> void:
+			if item.is_inside_tree():
+				item.custom_minimum_size.y = maxf(56.0, padding.get_combined_minimum_size().y), CONNECT_DEFERRED)
+		for state in ["normal", "hover", "pressed"]:
+			item.add_theme_stylebox_override(state, _notice_plate(accent, state == "hover"))
+	if _previews.is_empty():
+		TerminalUI.muted(_notice_list, "Нет непрочитанных уведомлений.")
+	scroll.set_deferred("scroll_vertical", scroll_position)
+
+
+func _open_entry(app: String, target: String) -> void:
+	close_center()
+	opened.emit(app, target)
+
+
+func add_badge(button: BaseButton, app: String, target: String = "", include_personal: bool = true, compact: bool = false) -> void:
 	var counters := HBoxContainer.new()
+	var edge := 3 if compact else BADGE_EDGE
 	counters.alignment = BoxContainer.ALIGNMENT_END
 	counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	counters.add_theme_constant_override("separation", 3)
+	counters.add_theme_constant_override("separation", BADGE_GAP)
 	button.add_child(counters)
-	counters.set_anchors_and_offsets_preset(Control.PRESET_TOP_RIGHT)
-	counters.grow_horizontal = Control.GROW_DIRECTION_BEGIN
-	counters.offset_left = -2
-	counters.offset_right = -2
-	counters.offset_top = -4
-	counters.offset_bottom = 12
 	_add_counter(counters, app, target)
 	if include_personal and app == "Dispatch" and target.is_empty():
 		_add_counter(counters, app, PersonalInbox.TARGET)
+	button.resized.connect(_position_badges.bind(button, counters, edge))
+	var layout := _layout_badges.bind(weakref(button), weakref(counters), edge)
+	counters.minimum_size_changed.connect(layout, CONNECT_DEFERRED)
+	for badge: Label in counters.get_children():
+		badge.visibility_changed.connect(layout, CONNECT_DEFERRED)
+	layout.call()
+
+
+func _position_badges(button: BaseButton, counters: HBoxContainer, edge: int) -> void:
+	var span := counters.get_minimum_size()
+	counters.size = span
+	counters.position = Vector2(button.size.x - edge - span.x, floorf((button.size.y - span.y) * 0.5))
+
+
+func _layout_badges(button_ref: WeakRef, counters_ref: WeakRef, edge: int) -> void:
+	var button := button_ref.get_ref() as BaseButton
+	var counters := counters_ref.get_ref() as HBoxContainer
+	if button == null or counters == null or not counters.is_inside_tree():
+		return
+	var width := counters.get_minimum_size().x
+	TerminalUI.set_button_badge_inset(button, width + edge + BADGE_GAP if width > 0 else 0.0)
+	_position_badges(button, counters, edge)
+
+
+func add_inline_badge(parent: HBoxContainer, app: String, target: String) -> void:
+	_add_counter(parent, app, target)
 
 
 func _add_counter(parent: HBoxContainer, app: String, target: String) -> void:
+	var badge := _make_counter(parent, _notification_color(app, target))
+	_badges[badge] = [app, target]
+	badge.tree_exiting.connect(func() -> void: _badges.erase(badge))
+	_set_badge(badge, app, target)
+
+
+func _make_counter(parent: HBoxContainer, accent: Color) -> Label:
 	var badge := Label.new()
 	badge.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	badge.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	badge.custom_minimum_size = Vector2(17, 16)
+	badge.custom_minimum_size = Vector2(BADGE_WIDTH, BADGE_HEIGHT)
+	badge.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 	badge.add_theme_font_override("font", TerminalUI.BOLD)
 	badge.add_theme_font_size_override("font_size", 11)
-	var accent := _notification_color(app, target)
 	badge.add_theme_color_override("font_color", accent)
 	var style := StyleBoxFlat.new()
 	style.bg_color = Color("#15201e").lerp(accent, 0.10)
@@ -210,9 +344,7 @@ func _add_counter(parent: HBoxContainer, app: String, target: String) -> void:
 	style.content_margin_right = 3
 	badge.add_theme_stylebox_override("normal", style)
 	parent.add_child(badge)
-	_badges[badge] = [app, target]
-	badge.tree_exiting.connect(func() -> void: _badges.erase(badge))
-	_set_badge(badge, app, target)
+	return badge
 
 
 func _refresh_badges() -> void:
@@ -230,57 +362,16 @@ func _set_badge(badge: Label, app: String, target: String) -> void:
 				count += int(topics[topic])
 	else:
 		count = topics.get(target, 0)
+	_set_count(badge, count, 9)
+
+
+func _set_count(badge: Label, count: int, limit: int) -> void:
 	badge.visible = count > 0
-	badge.text = str(count) if count < 10 else "9+"
+	badge.text = str(count) if count <= limit else "%d+" % limit
 
 
 func _notification_color(app: String, target: String) -> Color:
 	return PERSONAL_COLOR if app == "Dispatch" and target == PersonalInbox.TARGET else WORK_COLOR
-
-
-func _same_target(item: Dictionary, app: String, target: String) -> bool:
-	return item.get("app", "") == app and (target.is_empty() or item.target == target)
-
-
-func _show_next() -> void:
-	_timeout.stop()
-	if _motion != null:
-		_motion.kill()
-	if _queue.is_empty():
-		_current = {}
-		_motion = create_tween()
-		_motion.tween_property(_toast, "modulate:a", 0.0, 0.16)
-		_motion.tween_callback(_toast.hide)
-		return
-	_current = _queue.pop_front()
-	_render()
-	_toast.modulate.a = 0.0
-	_toast.position = Vector2(size.x - TOAST_WIDTH - 7, _message_toast_y())
-	_toast.show()
-	_motion = create_tween().set_parallel(true).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_motion.tween_property(_toast, "modulate:a", 1.0, 0.22)
-	_motion.tween_property(_toast, "position:x", size.x - TOAST_WIDTH - 22, 0.22)
-	_timeout.start(4.8)
-	chime.emit()
-
-
-func _render() -> void:
-	var accent := _notification_color(_current.app, _current.target)
-	_app.text = tr(_current.app)
-	_app.add_theme_color_override("font_color", accent)
-	_title.text = _current.title
-	var full_detail: bool = _current.app == "Запасы"
-	_detail.max_lines_visible = -1 if full_detail else 2
-	_detail.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING if full_detail else TextServer.OVERRUN_TRIM_ELLIPSIS
-	_detail.text = _current.detail.replace("\n", " ")
-	_fit_message_toast.call_deferred()
-	_accent.color = accent
-	_icon.texture = _current.icon
-	_icon.modulate = accent
-	_toast.accessibility_name = "%s. %s. %s" % [_app.text, _title.text, _detail.text]
-	_toast.tooltip_text = "Открыть уведомление"
-	for state in ["normal", "hover", "pressed"]:
-		_toast.add_theme_stylebox_override(state, _notice_plate(accent, state == "hover"))
 
 
 func _notice_plate(accent: Color, hovered: bool = false) -> StyleBoxFlat:
@@ -291,8 +382,3 @@ func _notice_plate(accent: Color, hovered: bool = false) -> StyleBoxFlat:
 	plate.shadow_color = Color(0, 0, 0, 0.42)
 	plate.shadow_size = 4
 	return plate
-
-
-func _open() -> void:
-	if not _current.is_empty():
-		opened.emit(_current.app, _current.target)

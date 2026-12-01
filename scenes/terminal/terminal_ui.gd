@@ -12,6 +12,8 @@ const AMBER := Color("#e8c383")
 const GREEN := Color("#abe0b2")
 const RED := Color("#f5a19a")
 const BLUE := Color("#b6dcef")
+const BADGE_INSET := &"badge_inset"
+const BUTTON_STYLES := ["normal", "hover", "pressed", "disabled"]
 
 
 static func case_priority(record: Dictionary) -> String:
@@ -29,6 +31,8 @@ static func case_marker(record: Dictionary) -> Array:
 	match record.get("resolution", ""):
 		"resolved":
 			return ["Выполнено", GREEN]
+		"false_call_declined":
+			return ["Ложный вызов отклонён", GREEN]
 		"wrong_crew":
 			return ["Провалена", RED]
 		"expired":
@@ -239,7 +243,7 @@ static func emphasis(button: Button, color: Color = GREEN) -> void:
 
 
 static func select(button: Button, skin: String, accent: Color = GREEN) -> void:
-	button.add_theme_stylebox_override("normal", box(skin + "_selected", 8, 8))
+	set_button_normal_style(button, box(skin + "_selected", 8, 8))
 	if skin == "queue_row":
 		return
 	emphasis(button, accent)
@@ -253,6 +257,45 @@ static func select(button: Button, skin: String, accent: Color = GREEN) -> void:
 	underline.offset_right = -4
 	underline.offset_top = -3
 	underline.offset_bottom = -1
+
+
+static func set_button_normal_style(button: Button, style: StyleBox = null) -> void:
+	var padding: float = button.get_meta(BADGE_INSET, 0.0)
+	var styles: Dictionary = button.get_meta(&"badge_styles", {})
+	if padding > 0.0:
+		button.remove_theme_stylebox_override("normal")
+		styles["normal"] = style
+		button.set_meta(&"badge_styles", styles)
+		var source := style if style != null else button.get_theme_stylebox("normal")
+		_apply_button_inset(button, "normal", source, padding)
+	elif style == null:
+		button.remove_theme_stylebox_override("normal")
+	else:
+		button.add_theme_stylebox_override("normal", style)
+
+
+static func set_button_badge_inset(button: BaseButton, padding: float) -> void:
+	var previous: float = button.get_meta(BADGE_INSET, 0.0)
+	if is_equal_approx(padding, previous):
+		return
+	button.set_meta(BADGE_INSET, padding)
+	var styles: Dictionary = button.get_meta(&"badge_styles", {})
+	for state in BUTTON_STYLES:
+		if previous == 0.0:
+			styles[state] = button.get_theme_stylebox(state) if button.has_theme_stylebox_override(state) else null
+		button.remove_theme_stylebox_override(state)
+		var original := styles[state] as StyleBox
+		if padding > 0.0:
+			_apply_button_inset(button, state, original if original != null else button.get_theme_stylebox(state), padding)
+		elif original != null:
+			button.add_theme_stylebox_override(state, original)
+	button.set_meta(&"badge_styles", styles if padding > 0.0 else {})
+
+
+static func _apply_button_inset(button: BaseButton, state: String, source: StyleBox, padding: float) -> void:
+	var padded := source.duplicate() as StyleBox
+	padded.content_margin_right = maxf(padded.get_margin(SIDE_RIGHT), padding)
+	button.add_theme_stylebox_override(state, padded)
 
 
 static func button_content(button: Button, caption: String) -> MarginContainer:

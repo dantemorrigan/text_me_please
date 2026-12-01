@@ -6,9 +6,12 @@ signal save_requested
 
 const LEGACY_FIXED_WAGE := 3500
 const STARTING_BALANCE := 500
+const LAST_CAMPAIGN_SHIFT := 4
 const LEGACY_STARTING_BALANCE := 12500
 const DELIVERY_MINUTES := 15
 const LIMIT := 99
+const LOCAL_PORTIONS := 3
+const LOCAL_SUPPLIES := {"coffee": ["machine", "beans"], "water": ["cooler", "jug"]}
 const PRODUCTS := {
 	"food": {
 		"name": "Сэндвич с индейкой", "price": 225, "group": "supplies",
@@ -21,6 +24,14 @@ const PRODUCTS := {
 	"coffee": {
 		"name": "Крепкий кофе", "price": 150, "group": "supplies",
 		"unit": "1 стакан · 300 мл", "description": "Горячий чёрный кофе. Помогает быстро взбодриться.",
+	},
+	"beans": {
+		"name": "Пачка зёрен", "price": 225, "group": "refills",
+		"unit": "3 чашки", "description": "Для кофемашины. Доставим к началу следующей смены.",
+	},
+	"jug": {
+		"name": "Бутыль для кулера", "price": 150, "group": "refills",
+		"unit": "3 порции", "description": "Для кулера. Доставим к началу следующей смены.",
 	},
 	"camera": {
 		"name": "Улучшенная камера", "price": 2600, "group": "equipment",
@@ -39,12 +50,12 @@ const PRODUCTS := {
 	},
 	"cooler": {
 		"name": "Кулер для питьевой воды", "price": 6400, "group": "equipment",
-		"description": "Даёт запас воды в диспетчерской.", "unit": "Нужна сменная бутыль воды.",
+		"description": "До трёх порций воды за смену прямо в диспетчерской.", "unit": "Сменные бутыли продаются в расходниках.",
 	},
 	"machine": {
-		"name": "Кофемашина с подогревом и резервуаром для воды", "price": 8900, "group": "equipment",
-		"description": "Позволяет готовить кофе на месте.",
-		"unit": "Нужны молотый кофе, вода и фильтры.",
+		"name": "Кофемашина", "price": 8900, "group": "equipment",
+		"description": "До трёх чашек за смену без курьера и ручного налива.",
+		"unit": "Пачки зёрен продаются в расходниках.",
 	},
 	"generator": {
 		"name": "Резервный генератор", "price": 3200, "group": "equipment",
@@ -58,7 +69,8 @@ const STATUS_LABELS := {
 }
 
 var balance := STARTING_BALANCE
-var inventory := {"food": 1, "water": 2, "coffee": 1}
+var inventory := {"food": 1, "water": 2, "coffee": 1, "beans": 0, "jug": 0}
+var local_used := {"coffee": 0, "water": 0}
 var orders: Array[Dictionary] = []
 var cart: Dictionary[String, Dictionary] = {}
 var shift := 0
@@ -69,7 +81,8 @@ var next_number := 1
 func snapshot() -> Dictionary:
 	return {
 		"balance": balance, "starting_balance": STARTING_BALANCE,
-		"inventory": inventory.duplicate(), "orders": orders.duplicate(true), "cart": cart.duplicate(true),
+		"inventory": inventory.duplicate(), "local_used": local_used.duplicate(),
+		"orders": orders.duplicate(true), "cart": cart.duplicate(true),
 		"shift": shift, "paid_shift": paid_shift, "next_number": next_number,
 	}
 
@@ -86,6 +99,9 @@ func restore(data: Variant) -> void:
 	if saved_inventory is Dictionary:
 		for id in inventory:
 			inventory[id] = maxi(0, int(saved_inventory.get(id, inventory[id])))
+	var saved_usage: Dictionary = data.get("local_used", {})
+	for id in local_used:
+		local_used[id] = clampi(int(saved_usage.get(id, 0)), 0, LOCAL_PORTIONS)
 	var saved_orders: Variant = data.get("orders")
 	if saved_orders is Array:
 		for entry in saved_orders:
@@ -111,8 +127,14 @@ func _migrate_legacy_balance() -> void:
 func start_shift() -> void:
 	shift += 1
 	cart.clear()
+	for id in local_used:
+		local_used[id] = 0
 	for order in orders:
-		if order.status == "waiting":
+		if order.group == "refills" and order.status == "waiting" and order.delivery_shift <= shift:
+			for line: Dictionary in order.lines:
+				inventory[line.id] += int(line.quantity) * LOCAL_PORTIONS
+			order.status = "received"
+		elif order.group == "equipment" and order.status == "waiting":
 			order.status = "installed"
 		elif order.group == "supplies" and order.status != "received":
 			order.status = "placed"
@@ -143,6 +165,8 @@ func time_label(minute: int) -> String:
 
 
 func time_window(order: Dictionary) -> String:
+	if order.group == "refills":
+		return "Получен" if order.status == "received" else "К началу смены %d" % order.delivery_shift
 	if order.group == "equipment":
 		return "Уже установлено" if order.status == "installed" else "Между сменами"
 	return "%s – %s" % [time_label(order.arrival), time_label(mini(order.arrival + 15, DispatchSession.SHIFT_END))]
@@ -172,6 +196,8 @@ func add(id: String, quantity: int, target: String = "") -> bool:
 	if not PRODUCTS.has(id) or quantity < 1:
 		return false
 	var item: Dictionary = PRODUCTS[id]
+	if item.group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
+		return false
 	if item.group == "equipment":
 		if cart.has(id) or not equipment_status(id).is_empty():
 			return false
@@ -187,7 +213,7 @@ func add(id: String, quantity: int, target: String = "") -> bool:
 
 
 func change_quantity(id: String, step: int) -> void:
-	if cart.has(id) and PRODUCTS[id].group == "supplies":
+	if cart.has(id) and PRODUCTS[id].group != "equipment":
 		cart[id].quantity = clampi(cart[id].quantity + step, 1, LIMIT)
 		changed.emit()
 
@@ -207,13 +233,15 @@ func total() -> int:
 func checkout_problem(minute: int) -> String:
 	if cart.is_empty():
 		return "Корзина пуста."
-	if minute >= DispatchSession.SHIFT_END:
+	if minute >= DispatchSession.SHIFT_END and shift >= LAST_CAMPAIGN_SHIFT:
 		return "Смена завершена."
 	if total() > balance:
 		return "Не хватает %s." % money(total() - balance)
 	for id in cart:
 		if PRODUCTS[id].group == "supplies" and minute + DELIVERY_MINUTES >= DispatchSession.SHIFT_END:
-			return "Доставка расходников на эту смену закрыта."
+			return "Доставка на эту смену закрыта. Уберите из корзины еду, кофе и питьевую воду."
+		if PRODUCTS[id].group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
+			return "Доставка к следующей смене недоступна. Уберите из корзины зёрна и бутыли."
 	return ""
 
 
@@ -222,7 +250,7 @@ func checkout(minute: int) -> Array[int]:
 	if not checkout_problem(minute).is_empty():
 		return numbers
 	balance -= total()
-	for group in ["supplies", "equipment"]:
+	for group in ["supplies", "refills", "equipment"]:
 		var lines: Array[Dictionary] = []
 		var sum := 0
 		for id in cart:
@@ -236,11 +264,13 @@ func checkout(minute: int) -> Array[int]:
 		numbers.append(number)
 		var status := "placed"
 		if group == "equipment":
-			status = "installed" if shift == 2 else "waiting"
+			status = "installed" if shift >= 2 and minute < DispatchSession.SHIFT_END else "waiting"
+		elif group == "refills":
+			status = "waiting"
 		orders.push_front({
 			"number": number, "group": group, "lines": lines, "total": sum,
 			"status": status,
-			"placed": minute, "ordered_shift": shift, "delivery_shift": shift,
+			"placed": minute, "ordered_shift": shift, "delivery_shift": shift + int(group == "refills"),
 			"departure": minute + 5, "arrival": minute + DELIVERY_MINUTES,
 		})
 	cart.clear()
@@ -300,6 +330,22 @@ func consume(id: String) -> bool:
 	if int(inventory.get(id, 0)) <= 0:
 		return false
 	inventory[id] -= 1
+	_update(true)
+	return true
+
+
+func local_available(id: String) -> int:
+	var setup: Array = LOCAL_SUPPLIES[id]
+	if equipment_status(setup[0]) != "installed":
+		return 0
+	return mini(int(inventory[setup[1]]), LOCAL_PORTIONS - int(local_used[id]))
+
+
+func consume_local(id: String) -> bool:
+	if local_available(id) <= 0:
+		return false
+	inventory[LOCAL_SUPPLIES[id][1]] -= 1
+	local_used[id] += 1
 	_update(true)
 	return true
 

@@ -5,6 +5,7 @@ const ACCENT := Color("#f1d489")
 const WIDTH := 268.0
 const GAP := 20.0
 
+var usable_rect: Rect2
 var _target: Control
 var _bubble: PanelContainer
 var _caption: Label
@@ -27,7 +28,6 @@ func _ready() -> void:
 	_bubble.add_theme_stylebox_override("panel", skin)
 	_caption = TerminalUI.wrapped(_bubble, "", 14, true)
 	_caption.custom_minimum_size.x = WIDTH - 20.0
-	_caption.max_lines_visible = 4
 	_caption.add_theme_color_override("font_color", ACCENT)
 	hide()
 	set_process(false)
@@ -53,11 +53,12 @@ func _process(_delta: float) -> void:
 	_outline = _target.get_global_rect()
 	_outline.position -= get_global_position()
 	var box_size := Vector2(WIDTH, _bubble.get_combined_minimum_size().y)
-	_above = _outline.end.y + GAP + box_size.y > size.y - 12.0
+	var bounds := (usable_rect if usable_rect.has_area() else Rect2(Vector2.ZERO, size)).grow(-12.0)
+	_above = _outline.end.y + GAP + box_size.y > bounds.end.y
 	var y := _outline.position.y - box_size.y - GAP if _above else _outline.end.y + GAP
 	_bubble.position = Vector2(
-		clampf(_outline.get_center().x - WIDTH * 0.5, 12.0, size.x - WIDTH - 12.0),
-		clampf(y, 12.0, size.y - box_size.y - 12.0)
+		clampf(_outline.get_center().x - WIDTH * 0.5, bounds.position.x, bounds.end.x - WIDTH),
+		clampf(y, bounds.position.y, bounds.end.y - box_size.y)
 	)
 	_bubble.size = box_size
 	queue_redraw()

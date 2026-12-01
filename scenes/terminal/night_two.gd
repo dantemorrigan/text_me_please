@@ -10,6 +10,13 @@ const SUBSTATION_CHECK := "n2-substation-check"
 const SPARKS := "n2-sparks"
 const ROOF := "n2-roof"
 const FALSE_CALL := "n2-false"
+const SUBSTATION_CLEARED := "Рэй Купер в безопасности. Площадка свободна. Направьте электриков проверить генератор на Бёрч-стрит, 24."
+const SUBSTATION_TASK := "Проверка генератора после выезда полиции"
+const LEGACY_SUBSTATION_MESSAGE := "Рэй Купер в безопасности. Проверьте оборудование после инцидента. Для этого обращения направьте электриков."
+const LOAD_MONITOR_MINUTE := 166
+const OVERLOAD_GRACE_MINUTES := 9
+const SCHEDULED_OUTAGE_MINUTE := 194
+const RECOVERY_BREATHER_MINUTES := 12
 const STRANGER_MINUTE := 216
 const SLEEPER_MINUTE := 274
 const PHOTO_MINUTE := 346
@@ -18,13 +25,13 @@ const VISITOR_DIR := "res://assets/terminal/cameras/feeds/"
 const CASES := [
 	{"id": PIZZA, "minute": 48, "name": "Эмили Рид", "address": "cedar-18",
 		"street": "Сидар-стрит, 18", "unit": "Квартира 2Б", "phone": true, "voice": "female",
-		"issue": "Странный заказ пиццы", "priority": "urgent", "window": PIZZA_WINDOW,
-		"text": "Здравствуйте. Мне большую пепперони. Сидар-стрит, 18, квартира 2Б. Пожалуйста, приезжайте побыстрее."},
+		"issue": "Странный заказ пиццы", "priority": "urgent", "window": PIZZA_WINDOW, "police": true,
+		"text": "Здравствуйте. Мне большую пепперони, пожалуйста. Сидар-стрит, 18, квартира 2Б. И побыстрее, если можно."},
 	{"id": ROOF, "minute": 103, "name": "Фрэнк Миллер", "address": "mill-9",
 		"street": "Милл-стрит, 9", "unit": "Верхний этаж", "issue": "Протекает крыша", "priority": "routine", "crew": "Plumbing 01",
-		"text": "Милл-стрит, 9. С потолка на лестнице капает. Поставил ведро. Там над нами технический этаж."},
+		"text": "Милл-стрит, 9. С потолка на лестнице капает. Поставил ведро, но это надолго не поможет, ведь так?"},
 	{"id": SUBSTATION, "minute": 145, "name": "Рэй Купер", "address": "birch-24",
-		"street": "Бёрч-стрит, 24", "unit": "Будка за домом", "issue": "Человек в генераторной будке",
+		"street": "Бёрч-стрит, 24", "unit": "Будка за домом", "issue": "Человек в генераторной будке", "police": true,
 		"text": "На Бёрч-стрит, 24, за нашим домом мигает свет. Дверь генераторной распахнута. Там женщина. Я заглянул, а она кинулась на меня. Я отошёл к подъезду."},
 	{"id": FALSE_CALL, "minute": 202, "name": "Тед Уокер", "address": "lake-31",
 		"street": "Лейк-роуд, 31", "unit": "Квартира 1", "issue": "Запрос доставки алкоголя",
@@ -32,7 +39,7 @@ const CASES := [
 	{"id": SPARKS, "minute": 304, "name": "Нора Белл", "address": "grove-12",
 		"street": "Гроув-стрит, 12", "unit": "Тамбур у входа", "voice": "female",
 		"issue": "Щиток искрит в тамбуре", "priority": "urgent", "window": 39, "crew": "Electric 01",
-		"text": "Гроув-стрит, 12. В тамбуре искрит щиток. Я стою снаружи, в холле ещё кто-то есть. Запах гари уже на улице.",
+		"text": "Гроув-стрит, 12. В тамбуре искрит щиток. Я стою снаружи, в холле ещё кто-то есть. Запах гари уже дошел до улицы.",
 		"done": "Искры прекратились. Электрики проверили тамбур. Из холла все вышли.",
 		"expiry": "Дежурный здания вывел жильцов и закрыл вход. Аварийный выезд по этой заявке уже не нужен."},
 ]
@@ -44,9 +51,9 @@ const QUESTIONS := {
 			"Передать, где жильцы", "Заявительница снаружи, соседи выходят через второй вход."],
 	],
 	PIZZA: [
-		["Вы понимаете, куда позвонили?", "Да. Я знаю, что это за номер. Мне всё равно нужна пицца."],
-		["Рядом с вами кто-нибудь есть?", "Да. Он рядом. Мы не можем выйти за заказом."],
-		["Вам нужна помощь прямо сейчас?", "Да. Только, пожалуйста, не говорите ему, почему приехали."],
+		["Вы понимаете, куда позвонили?", "Да. Большую пепперони, пожалуйста. Одну."],
+		["Рядом с вами кто-нибудь есть?", "Пицца на двоих, но заказ заберу я."],
+		["Вам нужна помощь прямо сейчас?", "А сколько ехать? Если можно, поставьте мой заказ первым. ОЧЕНЬ нужна пицца."],
 	],
 	SUBSTATION: [
 		["Она всё ещё внутри?", "Да. Дверь открыта, но к будке я больше не подхожу."],
@@ -63,26 +70,27 @@ const QUESTIONS := {
 	],
 }
 const TRAINING := [
-	{"line": "Снова ты. Давай про двери. Первая камера смотрит на улицу, вторая — в коридор. Если у входа незнакомый человек, посмотри, что он делает, и проверь замок.",
+	{"line": "И снова привет. Объясняю кратко: первая камера смотрит на улицу, вторая — в коридор. По ночам всякие идиоты бродят и дёргают ручки. Им всё равно, в какую каморку вломиться. Проверяй, кто пришёл, и держи двери запертыми, а то мало ли что.",
 		"app": "Cameras", "label": "Камеры", "steps": [
 			{"target": "camera/1", "tip": "Переключись на камеру 02. Она показывает коридор.", "action": "select_camera_02"},
 			{"target": "camera/0", "tip": "Вернись на камеру 01. Здесь наружная дверь.", "action": "select_camera_01"},
-			{"target": "camera/lock", "tip": "Нажми «Запереть». Так дверь останется закрытой, даже если кто-то снаружи дёрнет ручку.", "action": "lock_street"},
+			{"target": "camera/lock", "tip": "Нажми «Запереть». Так дверь останется закрытой, даже если кто-то снаружи будет дёргать ручку.", "action": "lock_street"},
 			{"target": "camera/restart", "tip": "Если пропал сигнал, эта кнопка перезагрузит выбранную камеру."},
 		]},
-	{"line": "Через магазин можно поставить камеру получше или усилить один из замков. С хорошей камерой проще разглядеть, кто стоит под фонарём. Посмотри, куда ставится оборудование.",
+	{"line": "В магазине ты можешь купить камеру получше или усилить один из замков. С хорошей камерой проще разглядеть, кто стоит у двери. Советую заняться этим, как будет время.",
 		"app": "Shop", "label": "Магазин", "steps": [
 			{"target": "shop/equipment", "tip": "Открой «Оборудование». Покупка для упражнения не нужна.", "action": "show_equipment"},
 			{"target": "shop/install_target", "tip": "У камеры, замка и резервного генератора можно выбрать канал, дверь или систему."},
 		]},
-	{"line": "На перегруженной линии иногда выбивает питание. Пока терминал в аварийном режиме, входящие и команды бригадам ждут восстановления. Кнопка «Перезапустить генератор» откроет панель запуска. Резерв держит одну систему, которую выберешь в магазине.",
+	{"line": "На перегруженной линии иногда выбивает питание. Пока терминал в аварийном режиме, входящие и команды бригадам ждут восстановления. Кнопка «Перезапустить генератор» откроет панель запуска. Резервный генератор держит одну систему, которую ты сам выберешь в магазине.",
 		"app": "", "label": "Рабочий стол", "steps": [
-			{"target": "desktop/power", "tip": "При сбое кнопка генератора появится на рабочем столе. Дальше следуй шагам на панели запуска."},
+			{"target": "desktop/power", "tip": "При сбое кнопка генератора появится на рабочем столе. Дальше действуй по шагам на панели запуска."},
 		]},
 ]
 
 var johnny_angry := false
 var outage := false
+var overload_since := -1
 var recovery_at := -1
 var fallback_at := -1
 var stranger_until := -1
@@ -114,7 +122,7 @@ func resident_questions(source_id: String) -> Array:
 func referral_reason(case_id: String) -> String:
 	match session.case_by_id(case_id).get("source_id", ""):
 		PIZZA:
-			return "Странный звонок с просьбой о доставке. Возможная угроза жильцу, который не может говорить свободно."
+			return "Звонок в аварийную службу с заказом пиццы. Заявительница просит как можно скорее приехать к её квартире."
 		SUBSTATION:
 			return "Посторонний в работающей генераторной будке. Свидетель сообщает о попытке нападения."
 	return super.referral_reason(case_id)
@@ -134,13 +142,14 @@ func settle_shift_cases() -> void:
 
 
 func checkpoints() -> Dictionary:
-	return {STRANGER_MINUTE: "Стук в наружную дверь", 194: "Перегрузка питания",
+	return {STRANGER_MINUTE: "Стук в наружную дверь", SCHEDULED_OUTAGE_MINUTE: "Сбой питания",
 		SLEEPER_MINUTE: "Человек в коридоре", PHOTO_MINUTE: "Личное вложение"}
 
 
 func snapshot() -> Dictionary:
 	var data := super.snapshot()
 	data.merge({"johnny_angry": johnny_angry, "outage": outage, "recovery_at": recovery_at, "fallback_at": fallback_at,
+		"overload_since": overload_since,
 		"stranger_until": stranger_until, "sleeper_until": sleeper_until,
 		"sleeper_police_at": sleeper_police_at, "scene_events": scene_events,
 		"substation_safe": substation_safe, "stranger_breached": _stranger_breached,
@@ -152,6 +161,7 @@ func restore(data: Dictionary) -> void:
 	super.restore(data)
 	johnny_angry = data.get("johnny_angry", false)
 	outage = data.get("outage", false)
+	overload_since = data.get("overload_since", -1)
 	recovery_at = data.get("recovery_at", -1)
 	fallback_at = data.get("fallback_at", -1)
 	stranger_until = data.get("stranger_until", -1)
@@ -162,11 +172,16 @@ func restore(data: Dictionary) -> void:
 	_stranger_breached = data.get("stranger_breached", false)
 	_paused_feeds.assign(data.get("paused_feeds", []))
 	_active_reserve = data.get("active_reserve", _reserve_target())
+	_restore_substation_task()
 
 
 func begin() -> void:
 	surveillance.door_actuated.connect(_door_changed)
 	shop.changed.connect(_update_active_reserve)
+	session.case_declined.connect(_score_false_call)
+	var ted := _record_for(FALSE_CALL)
+	if not summary_ready and ted.get("status") == "Closed" and not ted.has("resolution"):
+		_score_false_call(ted.id)
 	if stranger_until > session.minute:
 		_visitor_feed(0, "cam_01_stranger")
 	if sleeper_until > session.minute:
@@ -186,43 +201,33 @@ func _scenario_tick(now: int) -> void:
 		if elapsed == 24 and session.call.get("source_id") == PIZZA:
 			session.add_call_line("Resident", "Мне надо положить трубку. Адрес вы записали?")
 			session.end_call()
-		var patrol_en_route := session.dispatch_actions.any(func(action: Dictionary) -> bool:
-			return action.case_id == pizza.id and action.service == "police" and action.state == "en_route"
-		)
-		if (elapsed >= PIZZA_WINDOW and not patrol_en_route) or (pizza.status == "Closed" and elapsed >= 35):
+		var police_requested := session.has_active_police_report(pizza.id)
+		if (elapsed >= PIZZA_WINDOW and not police_requested) or (pizza.status == "Closed" and elapsed >= 35):
 			outcomes[PIZZA] = false
 			session.add_police_message("Police Desk", "Сидар-стрит, 18. Наряд выехал после звонка соседей. Эмили Рид погибла. Нам понадобится запись разговора.")
 			session.settle_case(pizza.id, "expired")
-	var unrelated := _record_for(FALSE_CALL)
-	if unrelated.get("status") == "Closed" and not outcomes.has(FALSE_CALL):
-		outcomes[FALSE_CALL] = not session.dispatch_actions.any(func(action: Dictionary) -> bool:
-			return action.source_id == FALSE_CALL
-		) and not session.police_reports.any(func(report: Dictionary) -> bool:
-			return report.case_id == unrelated.id
-		)
 	if now == 318:
 		var sparks := _record_for(SPARKS)
 		if sparks.get("status") == "Open":
 			session.receive_chat(SPARKS, {}, "Я обошла дом и постучала соседям в окна. Они выходят через задний подъезд. У главного всё ещё искрит.")
-	var backlog := session.cases.filter(func(item: Dictionary) -> bool: return item.status != "Closed").size()
-	if not scene_events.has("outage") and (now == 194 or (now >= 166 and backlog >= 2)):
-		_start_outage()
+	_check_line_load(now)
 	if (recovery_at != -1 and now >= recovery_at) or (fallback_at != -1 and now >= fallback_at):
 		_restore_power()
-	if now >= STRANGER_MINUTE and not scene_events.has("stranger") and not outage:
+	var stranger_at := maxi(STRANGER_MINUTE, int(scene_events.get("power_restored_at", 0)) + RECOVERY_BREATHER_MINUTES)
+	if now >= stranger_at and not scene_events.has("stranger") and not outage:
 		scene_events.stranger = true
 		stranger_until = now + 24
 		_visitor_feed(0, "cam_01_stranger")
 		visitor_changed.emit(0, true)
 		session.notice.emit("Cameras", "channel/0", "Стук у входа", "Кто-то стоит у наружной двери. Проверь камеру 01 и замок.")
 	elif stranger_until > now and not _stranger_breached and surveillance.door_state(0) != SurveillanceSystem.Door.LOCKED:
-		var lock := shop.equipment_purchase("lock")
-		var reinforced: bool = lock.get("status") == "installed" and lock.get("target") == "street"
-		if now == stranger_until - (5 if reinforced else 13):
+		if now == stranger_until - 13 and _reinforced_lock("street") and surveillance.door_state(0) == SurveillanceSystem.Door.CLOSED:
+			session.notice.emit("Cameras", "channel/0", "Замок выдержал", "Усиленная защёлка удержала наружную дверь. Лучше запереться.")
+		elif now == stranger_until - (5 if _reinforced_lock("street") else 13):
 			if surveillance.door_state(0) == SurveillanceSystem.Door.OPEN:
 				_door_changed(&"street", SurveillanceSystem.Door.OPEN)
 			else:
-				surveillance.toggle_door(0)
+				surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
 	elif stranger_until != -1 and now >= stranger_until:
 		stranger_until = -1
 		surveillance.set_feed(0, null)
@@ -233,7 +238,7 @@ func _scenario_tick(now: int) -> void:
 		sleeper_until = now + 64
 		_visitor_feed(1, "cam_02_sleeper")
 		visitor_changed.emit(1, true)
-		session.notice.emit("Cameras", "channel/1", "Движение в коридоре", "На камере 02 виден человек у стены.")
+		session.notice.emit("Cameras", "channel/1", "Движение в коридоре", "На камере 02.")
 	if sleeper_police_at != -1 and now >= sleeper_police_at:
 		sleeper_police_at = -1
 		if sleeper_until != -1:
@@ -252,8 +257,39 @@ func _scenario_tick(now: int) -> void:
 		personal_message_due.emit()
 
 
+func _check_line_load(now: int) -> void:
+	if now < LOAD_MONITOR_MINUTE or scene_events.has("outage"):
+		return
+	var dispatched_cases := {}
+	for report in session.police_reports:
+		if report.status in ["Sent", "Unit Dispatched", "On Site"]:
+			dispatched_cases[report.case_id] = true
+	var waiting := 0
+	var waiting_case := ""
+	for record in session.cases:
+		if record.status == "Open" and not str(record.address_id).is_empty() and str(record.crew).is_empty() and not dispatched_cases.has(record.id):
+			waiting += 1
+			waiting_case = record.id
+	if waiting < 2:
+		overload_since = -1
+		if now >= SCHEDULED_OUTAGE_MINUTE:
+			_start_outage()
+		return
+	if overload_since == -1:
+		overload_since = now
+		session.notice.emit("Dispatch", "case/" + waiting_case, "Линия перегружена",
+			"Разбери очередь заявок, чтобы снизить нагрузку.")
+	elif now >= overload_since + OVERLOAD_GRACE_MINUTES:
+		_start_outage()
+
+
+func _fatigue_can_interrupt() -> bool:
+	return not outage and stranger_until == -1 and sleeper_until == -1 and super._fatigue_can_interrupt()
+
+
 func _start_outage() -> void:
 	scene_events.outage = true
+	overload_since = -1
 	outage = true
 	_active_reserve = _reserve_target()
 	var reserve := _active_reserve
@@ -271,7 +307,7 @@ func _start_outage() -> void:
 			session.decline_call()
 		else:
 			session.end_call()
-			session.add_case_message(case_id, "System", "Звонок прерван при перегрузке линии.")
+			session.add_case_message(case_id, "System", "Звонок прерван из-за сбоя питания.")
 	power_changed.emit()
 	session.changed.emit()
 
@@ -286,6 +322,7 @@ func restart_generator() -> void:
 func _restore_power() -> void:
 	_restore_feeds()
 	outage = false
+	scene_events.power_restored_at = session.minute
 	recovery_at = -1
 	fallback_at = -1
 	session.dispatch_suspended = false
@@ -320,6 +357,10 @@ func can_restart_camera() -> bool:
 	return not outage or _active_reserve == "cameras"
 
 
+func powered_by_reserve() -> String:
+	return str(ShopAccount.PRODUCTS.generator.targets.get(_active_reserve, "")) if outage else ""
+
+
 func _reserve_target() -> String:
 	var generator := shop.equipment_purchase("generator")
 	return str(generator.target) if generator.get("status") == "installed" else ""
@@ -330,14 +371,19 @@ func _update_door_power() -> void:
 	surveillance.doors_without_power = outage and not surveillance.emergency_doors
 
 
+func _reinforced_lock(door: String) -> bool:
+	var lock := shop.equipment_purchase("lock")
+	return lock.get("status") == "installed" and lock.get("target") == door
+
+
 func _door_changed(door: StringName, state: SurveillanceSystem.Door) -> void:
 	if door != &"street" or state != SurveillanceSystem.Door.OPEN or stranger_until == -1 or _stranger_breached:
 		return
 	_stranger_breached = true
-	surveillance.toggle_door(0)
+	surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
 	stamina.awake = maxf(0.0, stamina.awake - 20.0)
 	stranger_until = mini(stranger_until, session.minute + 5)
-	session.notice.emit("Cameras", "channel/0", "Рывок у двери", "Дверь захлопнулась. Снаружи на лестнице снова шаги.")
+	session.notice.emit("Cameras", "channel/0", "Рывок у двери", "Дверь захлопнулась. Снаружи на лестнице чьи-то шаги.")
 	visitor_changed.emit(0, true)
 
 
@@ -394,16 +440,20 @@ func _dispatch_arrived(action: Dictionary) -> void:
 		PIZZA:
 			if not outcomes.has(PIZZA):
 				session.add_case_message(action.case_id, "Crew", "Дверь открыл мужчина и сказал, что всё нормально. Девушку мы не видели. Тут нужен патруль. Возвращаемся.")
-				session.settle_case(action.case_id, "wrong_crew")
+				if session.has_active_police_report(action.case_id):
+					session.return_crew(action.responder)
+				else:
+					session.settle_case(action.case_id, "wrong_crew")
 		SUBSTATION:
 			if action.responder == "Electric 01":
 				session.add_case_message(action.case_id, "Crew", "Женщина набросилась на нас. Один из наших пострадал. Уходим с площадки, нужен патруль.")
 				session.return_crew(action.responder, 34)
 			else:
-				_fail_crew_dispatch(action, "У будки агрессивный человек. Сначала нужен патруль, после него — электрики.")
+				_fail_crew_dispatch(action, "У будки агрессивный человек. Сначала нужен патруль.")
 		SUBSTATION_CHECK:
 			if action.responder == "Electric 01":
-				session.add_case_message(action.case_id, "Crew", "Будку проверили. Генератор снова держит нагрузку.")
+				session.add_case_message(action.case_id, "Crew", "Будку проверили. Генератор в порядке.")
+				session.settle_case(action.case_id, "resolved")
 			else:
 				_fail_crew_dispatch(action, "Площадка свободна. Для проверки генератора нужны электрики. Возвращаемся на базу.")
 		ROOF:
@@ -418,14 +468,40 @@ func _dispatch_arrived(action: Dictionary) -> void:
 			super._dispatch_arrived(action)
 
 
-func _finish_substation_police(case_id: String) -> void:
-	session.add_case_message(case_id, "Police Desk", "Площадка свободна. Угроза устранена.")
-	session.settle_case(case_id, "resolved")
-	if session.is_ended():
+func _score_false_call(case_id: String) -> void:
+	if session.case_by_id(case_id).get("source_id") != FALSE_CALL:
 		return
-	var details := {"name": "Линия полиции", "unit": "Будка за домом", "priority": "shift",
+	var sent := session.dispatch_actions.any(func(action: Dictionary) -> bool: return action.source_id == FALSE_CALL)
+	outcomes[FALSE_CALL] = not sent
+	if not sent:
+		session.settle_case(case_id, "false_call_declined")
+
+
+func _finish_substation_police(case_id: String) -> void:
+	session.settle_case(case_id, "resolved")
+	var details := {"name": "Служебная проверка", "unit": "Будка за домом", "priority": "shift",
 		"reported_address_id": "birch-24", "reported_address": "Бёрч-стрит, 24", "target_address_id": "birch-24"}
-	if not session.incoming.has(SUBSTATION_CHECK):
-		session.receive_chat(SUBSTATION_CHECK, details,
-			"Рэй Купер в безопасности. Проверьте оборудование после инцидента. Для этого обращения направьте электриков.")
-		session.set_case_note(_record_for(SUBSTATION_CHECK).id, "Проверка генератора после выезда полиции")
+	if session.open_service_case(SUBSTATION_CHECK, details, SUBSTATION_TASK):
+		session.add_police_message("Police Desk", SUBSTATION_CLEARED)
+
+
+func _restore_substation_task() -> void:
+	var source: Dictionary = session.incoming.get(SUBSTATION_CHECK, {})
+	if source.get("channel") != "chat":
+		return
+	var record := session.case_by_id(source.case_id)
+	if record.is_empty():
+		return
+	var report: Dictionary = {}
+	for message: Dictionary in record.messages:
+		if message.role == "Resident" and message.text == LEGACY_SUBSTATION_MESSAGE:
+			report = message.duplicate()
+			break
+	if not report.is_empty():
+		report.role = "Police Desk"
+		report.text = SUBSTATION_CLEARED
+		session.police_messages.append(report)
+	for entry in [source, record]:
+		entry.name = "Служебная проверка"
+		entry.messages = entry.messages.filter(func(message: Dictionary) -> bool: return message.text != LEGACY_SUBSTATION_MESSAGE)
+	source.channel = "service"
