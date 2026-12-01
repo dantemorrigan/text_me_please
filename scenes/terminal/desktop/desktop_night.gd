@@ -73,7 +73,7 @@ static func _story_night(shift: int) -> NightTwo:
 
 
 func _debrief_blocked() -> bool:
-	return _desktop._reboot_recovery or _desktop.personal_inbox.reboot_pending()
+	return _desktop.system.reboot_recovery or _desktop.personal_inbox.reboot_pending()
 
 
 func build_tip(layout: Control) -> void:

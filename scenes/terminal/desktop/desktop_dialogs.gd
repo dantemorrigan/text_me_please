@@ -58,7 +58,7 @@ func open(kind: String, context: Dictionary) -> void:
 		d.calls.show()
 		return
 	if kind == "night_return" and d.night != null and d.night.summary_ready:
-		d._return_title()
+		d.system.return_title()
 		return
 	if d.shutting_down or (kind == "developer" and d._developer_lab == null) \
 			or (kind == "save_shift" and not d.developer_settings.is_empty()):
@@ -112,12 +112,12 @@ func open(kind: String, context: Dictionary) -> void:
 		"shutdown":
 			TerminalUI.label(d.modal_body, d.tr("Shut down this computer?"), 19, true)
 			TerminalUI.muted(d.modal_body, d.tr("The current shift will end."))
-			TerminalUI.emphasis(d._button(d.modal_buttons, d.tr("Shut Down"), d._shutdown, "", "power"), TerminalUI.RED)
+			TerminalUI.emphasis(d._button(d.modal_buttons, d.tr("Shut Down"), d.system.shutdown, "", "power"), TerminalUI.RED)
 			cancel_button().grab_focus()
 		"title":
 			TerminalUI.muted(d.modal_body, "Тестовая смена завершится." if not d.developer_settings.is_empty() \
 				else "Смена сохранится. Продолжить можно из главного меню.")
-			d._button(d.modal_buttons, d.tr("Return to Title"), d._return_title)
+			d._button(d.modal_buttons, d.tr("Return to Title"), d.system.return_title)
 			cancel_button().grab_focus()
 		"note":
 			d.forms.note_dialog(context.get("id", ""))

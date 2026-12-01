@@ -374,7 +374,7 @@ func restart_camera(index: int) -> void:
 		return
 	d.audio.play_cue("crt_static_burst")
 	await d.get_tree().create_timer(1.85).timeout
-	if not d.shutting_down:
+	if is_instance_valid(d) and not d.shutting_down:
 		d.surveillance.finish_restart(index, generation, true)
 
 

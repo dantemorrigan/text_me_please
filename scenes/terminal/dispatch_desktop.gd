@@ -14,7 +14,6 @@ const APP_ICONS := {
 }
 const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
 const FALLSBORO_SERVICE_LOGO := preload("res://assets/terminal/branding/fallsboro_emergency_service.png")
-const EMERGENCY_DISPLAY_SECONDS := 3.0
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 const DesktopCallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
@@ -26,6 +25,7 @@ const DesktopSaves := preload("res://scenes/terminal/desktop/desktop_saves.gd")
 const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.gd")
 const DesktopCaseForms := preload("res://scenes/terminal/desktop/desktop_case_forms.gd")
 const DesktopNight := preload("res://scenes/terminal/desktop/desktop_night.gd")
+const DesktopSystem := preload("res://scenes/terminal/desktop/desktop_system.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -63,6 +63,7 @@ var saves: DesktopSaves
 var dialogs: DesktopDialogs
 var forms: DesktopCaseForms
 var briefing: DesktopNight
+var system: DesktopSystem
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -85,7 +86,6 @@ var visible_apps: Array[String] = []
 var modal_kind := ""
 var shutting_down := false
 var rebooting := false
-var _reboot_recovery := false
 var developer_settings: Dictionary = {}
 var _developer_lab: DeveloperLab
 
@@ -155,6 +155,7 @@ func _init() -> void:
 	dialogs = DesktopDialogs.new(self)
 	forms = DesktopCaseForms.new(self)
 	briefing = DesktopNight.new(self)
+	system = DesktopSystem.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -219,7 +220,7 @@ func _ready() -> void:
 	)
 	personal_inbox.message_received.connect(notices.receive_personal_message)
 	personal_inbox.thread_deleted.connect(audio.play_cue.bind("computer_power_off"))
-	personal_inbox.reboot_requested.connect(_reboot_terminal)
+	personal_inbox.reboot_requested.connect(system.reboot_terminal)
 	if play_night_one:
 		briefing.create_night(restoring)
 	if night != null:
@@ -227,7 +228,7 @@ func _ready() -> void:
 	session.clock_changed.connect(_update_clock)
 	session.clock_changed.connect(_update_shop)
 	session.changed.connect(_refresh_page)
-	session.shift_ended.connect(_show_handoff)
+	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(_update_notification_tasks)
 	_notifications.opened.connect(notices.open)
@@ -332,7 +333,7 @@ func _restore_desktop(data: Dictionary) -> void:
 			notices.clear_case(record.id)
 	notices.restore(data)
 	if session.is_ended():
-		_show_handoff(false)
+		system.show_handoff(false)
 	else:
 		_activate_app(data.active_app if APP_ICONS.has(data.active_app) else "")
 
@@ -500,6 +501,14 @@ func _referral_reason(case_id: String) -> String:
 
 func _show_brief_app(app: String) -> void:
 	briefing.show_brief_app(app)
+
+
+func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
+	system.show_attacker(outfit, animate, preview)
+
+
+func _reboot_terminal() -> void:
+	system.reboot_terminal()
 
 
 func _move_in_room(destination: String) -> void:
@@ -796,56 +805,6 @@ func _position_system_menu() -> void:
 	TerminalUI.place(main_popup, main_button.position.x, _taskbar_top() - height - 4.0, 216, height)
 
 
-func _show_handoff(animate_failure: bool = true) -> void:
-	if night != null and night.failed():
-		_show_attacker((night as NightThree).attacker_outfit, animate_failure, false)
-		return
-	if night is NightTwo:
-		room.refresh_power()
-	_close_dialog(false)
-	_notifications.close_center()
-	fatigue.stop()
-	handoff_button.show()
-	_snake_button.hide()
-	_position_system_menu()
-	open_app("End of Shift")
-
-
-func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
-	if is_instance_valid(_scare):
-		return
-	_close_dialog(false)
-	_notifications.close_center()
-	_notifications.hide()
-	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-	var was_paused := clock_timer.paused
-	var show_phone := _call_panel.visible
-	calls.hide()
-	clock_timer.paused = true
-	if not preview:
-		fatigue.stop()
-		stop_audio()
-	_scare = AttackerScare.new()
-	_scare.outfit = outfit
-	_scare.animate = animate
-	_scare.preview = preview
-	_scare.retry_requested.connect(restart_night_requested.emit)
-	_scare.title_requested.connect(_return_title)
-	_scare.preview_closed.connect(func() -> void:
-		remove_child(_scare)
-		_scare.queue_free()
-		_scare = null
-		clock_timer.paused = was_paused
-		base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-		_notifications.show()
-		_open_dialog("developer", {})
-		if show_phone:
-			calls.show()
-	)
-	_scare.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(_scare)
-
-
 func _update_clock() -> void:
 	clock.text = "%s  %s" % [session.date, session.time_label()]
 	_update_line_status()
@@ -890,151 +849,6 @@ func _toggle_main() -> void:
 
 
 ## Refreshes the tutorial pointer once at the end of the frame, however many changes asked for it.
-
-
-func _return_title() -> void:
-	_close_dialog(false)
-	saves.save_automatically()
-	stop_audio()
-	return_to_title.emit()
-
-
-func _reboot_terminal() -> void:
-	if rebooting or shutting_down:
-		return
-	rebooting = true
-	_reboot_recovery = true
-	_notifications.close_center()
-	fatigue.stop()
-	if modal_kind not in ROOM_VIEWS:
-		_close_dialog(false)
-	main_popup.hide()
-	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-	audio.phone.stream_paused = true
-	audio.voice.stream_paused = true
-	audio.computer_hum.stop()
-	audio.horror.stream = DesktopAudio.REBOOT_CUT
-	audio.horror.play()
-	var screen := ColorRect.new()
-	screen.color = Color("#713e38")
-	screen.z_index = 18
-	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(screen)
-	await get_tree().create_timer(0.085).timeout
-	screen.color = Color("#070908")
-	await get_tree().create_timer(0.58).timeout
-	var center := CenterContainer.new()
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	screen.add_child(center)
-	var boot := TerminalUI.column(center, 13)
-	var logo := TextureRect.new()
-	logo.texture = TERMINAL_OS_LOGO
-	logo.custom_minimum_size.y = 48
-	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	boot.add_child(logo)
-	var status := TerminalUI.timestamp(boot, "ВОССТАНОВЛЕНИЕ СЕАНСА…")
-	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	status.add_theme_color_override("font_color", Color("#eaaa9d"))
-	audio.horror_ambience.stream = DesktopAudio.REBOOT_AMBIENCE
-	audio.horror_ambience.play()
-	audio.hard_drive_boot.play()
-	await get_tree().create_timer(1.0).timeout
-	if modal_kind not in ROOM_VIEWS:
-		base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
-	if not session.is_ended():
-		opened.clear()
-		visible_apps.clear()
-		_activate_app("")
-	_show_emergency_mode()
-	audio.computer_hum.volume_db = -32.0
-	audio.computer_hum.play()
-	create_tween().tween_property(audio.computer_hum, "volume_db", DesktopAudio.COMPUTER_HUM_DB, 0.65)
-	screen.queue_free()
-	rebooting = false
-
-
-func _show_emergency_mode() -> void:
-	var wash := ColorRect.new()
-	wash.name = "EmergencyDisplay"
-	wash.color = Color(0.56, 0.025, 0.015, 0.34)
-	wash.z_index = 12
-	wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	screen_content.add_child(wash)
-	wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-	var banner := PanelContainer.new()
-	banner.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var plate := StyleBoxFlat.new()
-	plate.bg_color = Color("#321715")
-	plate.border_color = Color("#d97060")
-	plate.set_border_width_all(1)
-	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
-		plate.set_content_margin(side, 6)
-	banner.add_theme_stylebox_override("panel", plate)
-	wash.add_child(banner)
-	TerminalUI.place(banner, (size.x - 236.0) * 0.5, 21, 236, 32)
-	var label := TerminalUI.timestamp(banner, "АВАРИЙНЫЙ РЕЖИМ")
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_color_override("font_color", Color("#ffc4b8"))
-
-	var fade := create_tween()
-	fade.tween_interval(EMERGENCY_DISPLAY_SECONDS)
-	fade.tween_property(wash, "modulate:a", 0.0, 0.45)
-	fade.tween_callback(func() -> void:
-		wash.hide()
-		wash.queue_free()
-		_reboot_recovery = false
-		if shutting_down:
-			return
-		audio.phone.stream_paused = false
-		audio.voice.stream_paused = false
-		if night != null:
-			night.try_scheduled_call()
-	)
-
-
-func _shutdown() -> void:
-	if shutting_down:
-		return
-	shutting_down = true
-	clock_timer.stop()
-	saves.save_automatically()
-	audio.phone.stop()
-	audio.voice.stop()
-	fatigue.stop()
-	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, room.power_tint,
-		screen_content.get_node_or_null("EmergencyDisplay")]
-	var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	for layer: CanvasItem in interface:
-		if is_instance_valid(layer) and layer.visible:
-			fade.tween_property(layer, "modulate:a", 0.0, 0.32)
-	await fade.finished
-	for layer: CanvasItem in interface:
-		if is_instance_valid(layer):
-			layer.hide()
-	_close_dialog(false)
-	audio.play_cue("computer_power_off")
-	var tween := create_tween()
-	tween.tween_property(screen_content, "modulate", Color(0.44, 0.62, 0.51), 0.26)
-	tween.tween_property(screen_content, "scale:y", 0.004, 0.28).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	tween.tween_callback(_shutdown_line)
-	tween.tween_interval(0.73)
-	await tween.finished
-	stop_audio()
-	shutdown_finished.emit()
-
-
-func _shutdown_line() -> void:
-	screen_content.hide()
-	var line := ColorRect.new()
-	line.color = Color("#c3e8bd")
-	line.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(line)
-	TerminalUI.place(line, size.x * 0.0875, size.y * 0.5 - 1.0, size.x * 0.825, 2)
-	var fade := create_tween()
-	fade.tween_property(line, "modulate:a", 0.0, 0.19)
-	fade.tween_callback(line.queue_free)
 
 
 func stop_audio() -> void:
