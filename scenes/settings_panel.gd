@@ -23,6 +23,9 @@ var caption_width := 230.0
 var row_height := 44.0
 var list_height := 380.0
 var show_title := true
+## Set when the panel is placed by hand (title screen): autowrapped text reports a wide minimum
+## size for a frame after a page is built, so the panel snaps back to this size afterwards.
+var fixed_rect := Rect2()
 
 var page := "list"
 var _scroll: ScrollContainer
@@ -77,7 +80,19 @@ func _unhandled_input(event: InputEvent) -> void:
 		back()
 
 
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_RESIZED and fixed_rect.has_area() and not size.is_equal_approx(fixed_rect.size):
+		_pin_rect.call_deferred()
+
+
+func _pin_rect() -> void:
+	if fixed_rect.has_area():
+		position = fixed_rect.position
+		size = fixed_rect.size
+
+
 func _clear() -> void:
+	_pin_rect.call_deferred()
 	_status = null
 	_first_focus = null
 	for child in get_children():

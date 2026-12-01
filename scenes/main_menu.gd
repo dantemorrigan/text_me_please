@@ -210,6 +210,7 @@ func _open_settings() -> void:
 
 ## Autowrapped hints report a wide minimum size for one frame; pin the list to its slot.
 func _fit_settings_list() -> void:
+	settings_list.fixed_rect = Rect2(112, 34, 576, 530)
 	TerminalUI.place(settings_list, 112, 34, 576, 530)
 
 
