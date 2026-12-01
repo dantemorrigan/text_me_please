@@ -98,7 +98,7 @@ func _build_shift_tab() -> void:
 		nights.add_item("Ночь %d" % shift, shift)
 	nights.select(nights.get_item_index(_night_choice))
 	nights.item_selected.connect(func(index: int) -> void: _night_choice = nights.get_item_id(index))
-	var launch := desktop._button(row, "Запустить с начала", _launch, "", "developer")
+	var launch := desktop._button(row, "Тестовая смена", _launch, "", "developer")
 	launch.name = "DeveloperLaunch"
 	var scheduled := CheckBox.new()
 	scheduled.text = "События по расписанию"
