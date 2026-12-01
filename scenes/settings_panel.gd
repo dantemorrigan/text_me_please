@@ -194,6 +194,10 @@ func _build_sound() -> void:
 		var slider := _slider(tr(entry[2]), GameSettings.volume(entry[1]))
 		slider.value_changed.connect(_on_volume.bind(entry[1]))
 		slider.set_meta("setting", entry[1])
+	var chime := _choice(tr("Notification sounds"), _on_off(GameSettings.notification_sounds()), _toggle_notification_sounds)
+	chime.set_meta("setting", "notification_sounds")
+	_paint_toggle(chime, GameSettings.notification_sounds())
+	_hint(tr("A short chime when a new message or notification arrives."))
 
 
 func _build_screen() -> void:
@@ -386,7 +390,7 @@ func _on_button_input(event: InputEvent, button: Button) -> void:
 	elif event.is_action_pressed("ui_accept"):
 		press_sound.emit(false)
 	var setting := str(button.get_meta("setting", ""))
-	if setting not in ["text_scale", "language", "soften_scares"]:
+	if setting not in ["text_scale", "language", "soften_scares", "notification_sounds"]:
 		return
 	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
 		if event.is_action_pressed(direction[0]):
@@ -399,6 +403,8 @@ func _on_button_input(event: InputEvent, button: Button) -> void:
 					_change_language(direction[1])
 				"soften_scares":
 					_toggle_soften()
+				"notification_sounds":
+					_toggle_notification_sounds()
 			return
 
 
@@ -459,6 +465,18 @@ func _cycle_text_scale(step: int = 1) -> void:
 func set_soften_scares(on: bool) -> void:
 	GameSettings.set_value("accessibility", "soften_scares", on)
 	_queue_save()
+
+
+func set_notification_sounds(on: bool) -> void:
+	GameSettings.set_value("audio", "notification_sounds", on)
+	_queue_save()
+
+
+func _toggle_notification_sounds() -> void:
+	set_notification_sounds(not GameSettings.notification_sounds())
+	var button := _refresh_choice("notification_sounds", _on_off(GameSettings.notification_sounds()))
+	if button != null:
+		_paint_toggle(button, GameSettings.notification_sounds())
 
 
 func _toggle_soften() -> void:

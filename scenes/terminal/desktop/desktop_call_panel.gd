@@ -185,6 +185,9 @@ func _phone_dialog() -> void:
 			for text in d.apps.replies.police_prompts():
 				var question := d._button(_body, text, d.apps.replies.ask_police.bind(text, true), "CallButton", "", 28)
 				question.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				if d.apps.replies.police_busy(true):
+					question.disabled = true
+					question.tooltip_text = d.tr("Wait for the desk officer to answer your last message.")
 	d._button(actions, d.tr("End Call"), session.end_call, "CallButton", "", 29)
 	_scroll_to_latest_line(list.get_parent() as ScrollContainer)
 

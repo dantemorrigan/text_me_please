@@ -1,0 +1,173 @@
+extends SceneTree
+## Smoke for message feedback: the case address is highlighted for every caller of every night
+## (RU and EN, text chats and phone transcripts), the notification chime and its setting, and one
+## message at a time to crews and the police desk (questions and clarifications wait for the answer).
+## godot --headless --path <project> --script res://tests/messages_smoke.gd
+
+const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
+
+var _failed := false
+
+
+func _initialize() -> void:
+	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
+	ProjectSettings.set_setting("application/config/custom_user_dir_name", "Fallsboro Messages QA %d" % OS.get_process_id())
+	_run.call_deferred()
+
+
+func _require(condition: bool, detail: String) -> void:
+	if not condition:
+		_failed = true
+		push_error(detail)
+		print("FAIL ", detail)
+
+
+func _wait_until(condition: Callable, seconds: float, detail: String) -> void:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not condition.call():
+		if Time.get_ticks_msec() >= deadline:
+			_require(false, detail)
+			return
+		await process_frame
+
+
+func _start() -> DispatchDesktop:
+	var ui := DESKTOP.instantiate() as DispatchDesktop
+	ui.play_night_one = true
+	var account := ShopAccount.new()
+	account.start_shift()
+	ui.shop_account = account
+	root.add_child(ui)
+	ui.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	ui.size = Vector2(1008, 630)
+	ui.clock_timer.stop()
+	ui.night.skip_briefing()
+	return ui
+
+
+func _finish(ui: DispatchDesktop) -> void:
+	ui.stop_audio()
+	ui.queue_free()
+	await process_frame
+
+
+func _run() -> void:
+	root.size = Vector2i(1008, 630)
+	GameSettings.load_settings(true)
+	_address_in_every_case()
+	GameLocale.apply("ru")
+	await _address_rendered()
+	await _notification_sounds()
+	await _one_message_at_a_time()
+	print("MESSAGES SMOKE ", "FAILED" if _failed else "OK")
+	quit(1 if _failed else 0)
+
+
+## Every caller's first message names the address the way the case card shows it, so the chat can
+## highlight it. A new caller whose text drifts from its "street" fails here.
+func _address_in_every_case() -> void:
+	for language in ["ru", "en"]:
+		GameLocale.apply(language)
+		var lists := {"night 1": NightOne.EVENTS, "night 2": NightTwo.CASES, "night 3": NightThree.CALLS,
+			"night 3 (legacy)": NightThree.LEGACY_CALLS, "night 4": NightFour.REQUESTS}
+		for night_name: String in lists:
+			for event: Dictionary in lists[night_name]:
+				if not event.has("street") or not event.has("text"):
+					continue
+				var span := TerminalUI.address_span(str(event.text), str(event.street))
+				_require(span.y > 0, "%s %s (%s): address «%s» is not found in the caller's message" % [
+					language, night_name, event.id, event.street])
+	_require(TerminalUI.address_span("Ash Avenue, 6, second floor", "6 Ash Avenue").y > 0,
+		"The address must be found with street and number swapped")
+	_require(TerminalUI.address_span("Ash Avenue, 61", "6 Ash Avenue").y == 0,
+		"House 61 is not house 6")
+
+
+## Lena (night 1, text chat) and phone callers get the same amber address.
+func _address_rendered() -> void:
+	var ui := _start()
+	ui.session.advance_minutes(NightOne.FIRST_CASE_MINUTE - ui.session.minute)
+	await process_frame
+	var case_id: String = ui.session.incoming[NightOne.CAT].case_id
+	ui.apps.show_case(case_id, false)
+	ui.open_app("Dispatch")
+	await process_frame
+	await process_frame
+	var highlighted := ui.page.find_children("*", "RichTextLabel", true, false).filter(func(label: RichTextLabel) -> bool:
+		return label.get_parsed_text().contains(ui.session.case_by_id(case_id).address))
+	_require(not highlighted.is_empty(), "Lena's address must be highlighted in her text chat")
+	await _finish(ui)
+
+
+func _notification_sounds() -> void:
+	_require(GameSettings.notification_sounds(), "Notification sounds must be on by default")
+	var ui := _start()
+	await process_frame
+	var heard: Array[bool] = []
+	ui._notifications.chime.connect(func(soft: bool) -> void: heard.append(soft))
+	ui._notifications._next_chime_at = 0
+	ui.session.notice.emit("Crews", "Plumbing 01", "Plumbing 01", "test")
+	_require(heard == [false], "A notification must ring")
+	_require(ui.audio.notice.playing, "The chime must actually play")
+	ui.audio.notice.stop()
+	GameSettings.set_value("audio", "notification_sounds", false)
+	ui._notifications._next_chime_at = 0
+	ui.session.notice.emit("Crews", "Electric 01", "Electric 01", "test")
+	_require(not ui.audio.notice.playing, "With notification sounds off the chime must stay silent")
+	GameSettings.set_value("audio", "notification_sounds", true)
+	await _finish(ui)
+
+
+func _one_message_at_a_time() -> void:
+	var ui := _start()
+	var session := ui.session
+	var replies := ui.apps.replies
+	session.advance_minutes(NightOne.FIRST_CASE_MINUTE - session.minute)
+	await process_frame
+	var case_id: String = session.incoming[NightOne.CAT].case_id
+	for key: String in NightOne.CAT_QUESTIONS:
+		session.add_case_message(case_id, "Resident", NightOne.CAT_QUESTIONS[key][1])
+	await _wait_until(func() -> bool: return not replies.thread_busy("case/" + case_id), 6.0, "Lena must finish typing")
+	_require(session.assign_crew(case_id, "Plumbing 01"), "Plumbing 01 must take Lena's case")
+	await process_frame
+	var crew := session.crew_by_id("Plumbing 01")
+	var sent := func() -> int:
+		return crew.messages.filter(func(message: Dictionary) -> bool: return message.role == "Dispatcher").size()
+	var updates := ui.night.crew_updates("Plumbing 01", case_id)
+	_require(updates.size() >= 2, "Both clarifications must be available to forward")
+	if updates.size() >= 2:
+		ui.apps._forward_crew_update("Plumbing 01", case_id, updates[0][0])
+		var after_first: int = sent.call()
+		_require(replies.crew_busy("Plumbing 01"), "The crew must be answering the first clarification")
+		ui.apps._forward_crew_update("Plumbing 01", case_id, updates[1][0])
+		replies.ask_crew_question("Plumbing 01", "Какой у вас статус?")
+		_require(sent.call() == after_first, "Nothing else may reach the crew before it answers")
+		ui.open_app("Crews")
+		ui.apps.selected_crew = "Plumbing 01"
+		ui.pages.refresh()
+		await process_frame
+		var forward_buttons := ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
+			return button.text == updates[1][2])
+		_require(not forward_buttons.is_empty() and forward_buttons.all(func(button: Button) -> bool: return button.disabled),
+			"The second clarification button must wait for the answer")
+		await _wait_until(func() -> bool: return not replies.crew_busy("Plumbing 01"), 6.0, "The crew must answer")
+		await process_frame
+		forward_buttons = ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
+			return button.text == updates[1][2])
+		_require(not forward_buttons.is_empty() and not forward_buttons[0].disabled,
+			"The clarification button must come back once the crew answered")
+		ui.apps._forward_crew_update("Plumbing 01", case_id, updates[1][0])
+		_require(sent.call() == after_first + 1, "The second clarification goes out after the answer")
+	# Police: the second prompt waits until the desk answers the first.
+	var prompts := replies.police_prompts()
+	var police_sent := func() -> int:
+		return session.police_messages.filter(func(message: Dictionary) -> bool: return message.role == "Dispatcher").size()
+	replies.ask_police(prompts[0])
+	var police_after_first: int = police_sent.call()
+	_require(replies.police_busy(), "The desk must be answering")
+	replies.ask_police(prompts[1])
+	_require(police_sent.call() == police_after_first, "A second police question must wait for the answer")
+	await _wait_until(func() -> bool: return not replies.police_busy(), 6.0, "The desk must answer")
+	replies.ask_police(prompts[1])
+	_require(police_sent.call() == police_after_first + 1, "The next police question goes out after the answer")
+	await _finish(ui)

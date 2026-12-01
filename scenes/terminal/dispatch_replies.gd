@@ -2,7 +2,8 @@ class_name DispatchReplies
 extends Node
 
 signal typing_changed(thread: String, speaker: String)
-signal crew_question_unlocked(crew_id: String)
+## A crew or police chat started or stopped waiting for an answer (see thread_busy).
+signal busy_changed(thread: String)
 
 const POLICE_TAG := "police-desk"
 const _POLICE_PROMPTS_RU := ["Как запросить выезд?", "Какой статус рапорта?"]
@@ -47,17 +48,34 @@ func typing_speaker(thread: String) -> String:
 	return "" if pending.is_empty() else pending[0].speaker
 
 
+## One message at a time: while a crew or the police desk is answering, nothing else can be sent
+## to them (questions, clarifications, police prompts), so every answer follows its own question.
+## Police report receipts don't count: a report is a form, not a question, and the status question
+## about it may follow at once (its answer still waits in line behind the receipt).
+func thread_busy(thread: String) -> bool:
+	return _chat_queues.get(thread, []).any(func(item: Dictionary) -> bool: return not item.route.has("report"))
+
+
+func crew_busy(crew_id: String) -> bool:
+	return thread_busy("crew/" + crew_id)
+
+
+## The police desk in chat, or on the phone line when phone is true.
+func police_busy(phone: bool = false) -> bool:
+	return thread_busy("phone/" + str(session.call.get("serial", "")) if phone else "police")
+
+
 ## One status question per crew state: once the crew has answered, the button stays locked until
 ## their status or assignment changes, so the chat never fills with the same question and answer.
 func crew_question_locked(crew_id: String, _text: String = "") -> bool:
-	if _crew_reply_pending(crew_id):
+	if crew_busy(crew_id):
 		return true
 	var asked: Dictionary = _crew_questions.get(crew_id, {})
 	return not asked.is_empty() and asked.get("state", "") == _crew_state(crew_id)
 
 
 func crew_question_hint(crew_id: String) -> String:
-	if _crew_reply_pending(crew_id):
+	if crew_busy(crew_id):
 		return L10n.t("Бригада отвечает.")
 	return L10n.t("Бригада уже ответила. Спроси снова, когда изменится их статус.")
 
@@ -74,10 +92,6 @@ func _crew_state(crew_id: String) -> String:
 	return "%s/%s" % [crew.get("status", ""), session.crew_case_context(crew_id)]
 
 
-func _crew_reply_pending(crew_id: String) -> bool:
-	return _chat_queues.get("crew/" + crew_id, []).any(func(item: Dictionary) -> bool: return item.route.get("status_reply", false))
-
-
 func police_prompts() -> Array[String]:
 	var available: Array[String] = []
 	if not session.is_ended():
@@ -88,7 +102,7 @@ func police_prompts() -> Array[String]:
 
 
 func ask_police(text: String, phone: bool = false) -> void:
-	if text not in police_prompts():
+	if text not in police_prompts() or police_busy(phone):
 		return
 	if phone and (session.call.get("tag") != POLICE_TAG or session.call.get("status") != "Connected"):
 		return
@@ -121,7 +135,7 @@ func _on_message(channel: String, target: String, text: String) -> void:
 		"case":
 			_reply_to_case(target, line)
 		"crew":
-			if _crew_reply_pending(target):
+			if crew_busy(target):
 				return
 			_queue_chat("crew/" + target, tr(target), "Crew", _crew_reply(target, line),
 				{"reference_case": session.crew_case_context(target), "status_reply": true})
@@ -183,6 +197,7 @@ func _queue_chat(thread: String, speaker: String, role: String, text: String,
 		return
 	_chat_queues[thread] = [reply]
 	typing_changed.emit(thread, speaker)
+	busy_changed.emit(thread)
 	_type_chat(thread)
 
 
@@ -199,6 +214,7 @@ func _type_chat(thread: String) -> void:
 			_chat_queues.erase(thread)
 		_deliver_chat(thread, reply)
 		typing_changed.emit(thread, typing_speaker(thread))
+		busy_changed.emit(thread)
 
 
 func _deliver_chat(thread: String, reply: Dictionary) -> void:
@@ -231,6 +247,7 @@ func _cancel_closed_threads() -> void:
 		if session.is_ended() or closed or hung_up:
 			_chat_queues.erase(thread)
 			typing_changed.emit(thread, "")
+			busy_changed.emit(thread)
 
 
 func _reply_on_phone(serial: String, line: String) -> void:

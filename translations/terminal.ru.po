@@ -1306,3 +1306,15 @@ msgstr "Змейка: поворот; P — старт / пауза"
 msgid "Menus: choose; ← / → changes a value"
 msgstr "Меню: выбор; ← / → меняет значение"
 
+
+msgid "Notification sounds"
+msgstr "Звуки уведомлений"
+
+msgid "A short chime when a new message or notification arrives."
+msgstr "Короткий сигнал, когда приходит новое сообщение или уведомление."
+
+msgid "Wait for the crew to answer your last message."
+msgstr "Дождитесь ответа бригады на прошлое сообщение."
+
+msgid "Wait for the desk officer to answer your last message."
+msgstr "Дождитесь ответа дежурного на прошлое сообщение."

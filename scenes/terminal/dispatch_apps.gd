@@ -420,8 +420,11 @@ func _crews() -> void:
 	_messages(detail, "crew/" + crew.id, crew.messages, tr("No crew messages"))
 	if night != null:
 		for entry in night.crew_updates(crew.id, crew.case_id):
-			var forward := TerminalUI.button(detail, entry[2], night.forward_crew_update.bind(crew.id, crew.case_id, entry[0]), "", "chat", 29)
+			var forward := TerminalUI.button(detail, entry[2], _forward_crew_update.bind(crew.id, crew.case_id, entry[0]), "", "chat", 29)
 			forward.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if replies != null and replies.crew_busy(crew.id):
+				forward.disabled = true
+				forward.tooltip_text = tr("Wait for the crew to answer your last message.")
 			forward.set_meta("guide_target", "crew/forward")
 	var controls := TerminalUI.row(detail)
 	if not session.is_ended() and replies != null:
@@ -433,6 +436,13 @@ func _crews() -> void:
 	var assign := TerminalUI.button(controls, tr("Assign"), _modal.bind("assign", {"crew": crew.id}))
 	TerminalUI.emphasis(assign)
 	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)
+
+
+## A clarification goes out only once the crew has answered the previous message.
+func _forward_crew_update(crew_id: String, case_id: String, question: String) -> void:
+	if night == null or (replies != null and replies.crew_busy(crew_id)):
+		return
+	night.forward_crew_update(crew_id, case_id, question)
 
 
 func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool = false) -> HBoxContainer:
@@ -546,6 +556,9 @@ func _police() -> void:
 		for text in replies.police_prompts():
 			var prompt := TerminalUI.button(messages, text, replies.ask_police.bind(text))
 			prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+			if replies.police_busy():
+				prompt.disabled = true
+				prompt.tooltip_text = tr("Wait for the desk officer to answer your last message.")
 	var available := session.call.is_empty()
 	TerminalUI.status_label(line, tr("Line ready") if available else tr("Call in progress"),
 		"Available" if available else "Ringing")
@@ -716,7 +729,10 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 			link.pressed.connect(_open_case.bind(linked_case))
 			metadata.add_child(link)
 		TerminalUI.timestamp(metadata, message.time)
-		_message_body(block, message.text, true)
+		if message.role == "Resident" and not case_record.is_empty() and not EMOTES.has(message.text):
+			TerminalUI.address_text(block, message.text, str(case_record.get("address", "")), 15, TerminalUI.MONO)
+		else:
+			_message_body(block, message.text, true)
 	var scroll := list.get_parent() as ScrollContainer
 	var previous: Dictionary = message_positions.get(channel, {"offset": 0, "at_end": true, "seen": 0})
 	var jump := TerminalUI.button(layout, tr("New messages below"), Callable(), "TabButton", "down")

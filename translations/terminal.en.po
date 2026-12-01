@@ -1197,7 +1197,7 @@ msgid "Нет света на этаже"
 msgstr "No light on the floor"
 
 msgid "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно, это может плохо закончиться."
-msgstr "On Ash Avenue, 6, the light went out on the second floor. Everything works inside the apartments. We have elderly neighbors, you can't see the stairs at all, this could end badly."
+msgstr "At 6 Ash Avenue the light went out on the second floor. Everything works inside the apartments. We have elderly neighbors, you can't see the stairs at all, this could end badly."
 
 msgid "Свет на площадке снова горит. Спасибо, теперь можно спуститься."
 msgstr "The light in the hallway is back on. Thank you, we can get downstairs now."

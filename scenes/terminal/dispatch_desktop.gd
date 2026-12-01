@@ -237,7 +237,7 @@ func _ready() -> void:
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(taskbar.update_notification_tasks)
 	_notifications.opened.connect(notices.open)
-	_notifications.chime.connect(audio.notice.play)
+	_notifications.chime.connect(audio.play_notice)
 	if _guide != null:
 		_notifications.center_visibility_changed.connect(briefing.refresh_guide)
 	session.notice.connect(notices.post)
@@ -256,10 +256,7 @@ func _ready() -> void:
 	apps.replies = replies
 	add_child(replies)
 	replies.bind()
-	replies.crew_question_unlocked.connect(func(crew_id: String) -> void:
-		if active_app == "Crews" and apps.selected_crew == crew_id:
-			pages.refresh()
-	)
+	replies.busy_changed.connect(_on_reply_busy_changed)
 	surveillance.door_actuated.connect(room.on_door_actuated)
 	surveillance.changed.connect(notices.notify_camera_faults)
 	shop_account.changed.connect(notices.notify_deliveries)
@@ -388,6 +385,17 @@ func request_pause() -> void:
 func apply_display_settings() -> void:
 	theme.default_font_size = GameSettings.font(15)
 	refresh_language()
+
+
+## A crew or police chat started or finished waiting for its answer: redraw the page or the
+## phone panel whose send buttons depend on it (DispatchReplies.thread_busy).
+func _on_reply_busy_changed(thread: String) -> void:
+	if thread.begins_with("phone/"):
+		if _call_panel.visible:
+			calls.call_changed()
+	elif (thread == "police" and active_app == "Police Line") \
+			or (thread == "crew/" + apps.selected_crew and active_app == "Crews"):
+		pages.refresh()
 
 
 func refresh_language() -> void:

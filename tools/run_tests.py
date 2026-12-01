@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUITES = [
     "developer_regression", "pause_smoke", "campaign_regression", "desktop_regression",
     "briefing_regression", "release_smoke", "night_logic_smoke", "ui_controls_smoke",
-    "ui_sweep", "playtest_regression",
+    "ui_sweep", "playtest_regression", "messages_smoke",
 ]
 TIME_LIMIT = 900
 ERROR_MARKS = ("SCRIPT ERROR", "Parse Error", "Failed to load script")

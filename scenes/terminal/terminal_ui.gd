@@ -71,28 +71,62 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 	speaker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	speaker.add_theme_color_override("font_color", accent)
 	timestamp(meta, entry.time)
-	var value: String = entry.text
-	var text_size := 14 if compact else 16
-	var at := value.findn(address) if not address.is_empty() else -1
-	if at < 0:
-		wrapped(body, value, text_size)
-		return
+	address_text(body, entry.text, address, 14 if compact else 16)
+
+
+## A resident's message with the case address picked out in bold amber, the same in phone
+## transcripts and text chats. Returns a RichTextLabel when the address was found, else a plain label.
+static func address_text(parent: Node, value: String, address: String, text_size: int, font: Font = null) -> Control:
+	var span := address_span(value, address)
+	if span.y <= 0:
+		var plain := wrapped(parent, value, text_size)
+		if font != null:
+			plain.add_theme_font_override("font", font)
+		return plain
 	var message := RichTextLabel.new()
 	message.fit_content = true
 	message.scroll_active = false
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	message.add_theme_font_override("normal_font", SANS)
+	message.add_theme_font_override("normal_font", font if font != null else SANS)
 	message.add_theme_font_override("bold_font", BOLD)
 	message.add_theme_font_size_override("normal_font_size", GameSettings.font(text_size))
+	message.add_theme_font_size_override("bold_font_size", GameSettings.font(text_size))
 	message.add_theme_color_override("default_color", INK)
-	body.add_child(message)
-	message.add_text(value.substr(0, at))
+	parent.add_child(message)
+	message.add_text(value.substr(0, span.x))
 	message.push_color(AMBER)
 	message.push_bold()
-	message.add_text(value.substr(at, address.length()))
+	message.add_text(value.substr(span.x, span.y))
 	message.pop()
 	message.pop()
-	message.add_text(value.substr(at + address.length()))
+	message.add_text(value.substr(span.x + span.y))
+	return message
+
+
+## Where the address sits in a message: (start, length), length 0 when it is not there. Exact
+## match first; then the same street and house number in the other order or without the comma
+## ("14 Maple Street" / "Maple Street, 14" / "Мейпл-стрит 14").
+static func address_span(value: String, address: String) -> Vector2i:
+	address = address.strip_edges()
+	if address.is_empty() or value.is_empty():
+		return Vector2i.ZERO
+	var at := value.findn(address)
+	if at >= 0:
+		return Vector2i(at, address.length())
+	var parts := RegEx.create_from_string("^(\\d+\\w?)\\s+(.+)$|^(.+?),?\\s+(\\d+\\w?)$").search(address)
+	if parts == null:
+		return Vector2i.ZERO
+	var number := parts.get_string(1) if not parts.get_string(1).is_empty() else parts.get_string(4)
+	var street := parts.get_string(2) if not parts.get_string(2).is_empty() else parts.get_string(3)
+	var street_re := ""
+	for character in street:
+		street_re += ("\\" + character) if character in ".^$*+?()[]{}|\\/-" else character
+	var pattern := "(?i)(?:%s,?\\s+%s|%s,?\\s+%s)(?!\\d)" % [street_re, number, number, street_re]
+	var found := RegEx.create_from_string(pattern).search(value)
+	if found == null:
+		return Vector2i.ZERO
+	return Vector2i(found.get_start(), found.get_end() - found.get_start())
+
 
 static func make_theme() -> Theme:
 	var theme := Theme.new()

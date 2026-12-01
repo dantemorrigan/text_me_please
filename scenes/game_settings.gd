@@ -17,7 +17,7 @@ const VOLUMES: Array[Array] = [
 	[&"Voices", "voices", "Voices"],
 ]
 const DEFAULTS := {
-	"audio": {"music": 0.32, "ambience": 0.13, "effects": 0.38, "voices": 0.38},
+	"audio": {"music": 0.32, "ambience": 0.13, "effects": 0.38, "voices": 0.38, "notification_sounds": true},
 	"display": {"crt": 1.0, "shake": 1.0, "text_scale": 1.0},
 	"accessibility": {"soften_scares": false},
 }
@@ -82,6 +82,11 @@ static func apply_audio() -> void:
 		var level := volume(entry[1])
 		AudioServer.set_bus_mute(bus, is_zero_approx(level))
 		AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(level, 0.001)))
+
+
+## Chime for new messages and notifications (on by default; players can turn it off).
+static func notification_sounds() -> bool:
+	return bool(value("audio", "notification_sounds"))
 
 
 # --- Display ------------------------------------------------------------------------------------

@@ -184,7 +184,7 @@ func _crew_question() -> void:
 	_require(count_questions.call() == after_first, "Repeated status questions must not reach the chat")
 	_require(not replies.crew_question_hint(crew_id).is_empty(), "A locked question must explain why")
 	crew.status = "On Break" if crew.get("status") != "On Break" else "Available"
-	_require(not replies.crew_question_locked(crew_id) or replies._crew_reply_pending(crew_id),
+	_require(not replies.crew_question_locked(crew_id) or replies.crew_busy(crew_id),
 		"A new status must allow the question again once answered")
 	await _finish(ui)
 

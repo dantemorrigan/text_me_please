@@ -28,6 +28,9 @@ const _CHARACTER_VOICES_RU := {
 static var CHARACTER_VOICES: Dictionary:
 	get:
 		return L10n.data(&"desktop_audio.CHARACTER_VOICES", _CHARACTER_VOICES_RU)
+## Message chime: a full one for unread notifications, a quieter tick for a reply in the open chat.
+const NOTICE_DB := -2.0
+const NOTICE_SOFT_DB := -9.0
 const COMPUTER_HUM_DB := -9.0
 const CEILING_LIGHT_DB := -12.0
 const OUTSIDE_WIND_DB := -25.0
@@ -63,7 +66,7 @@ func build() -> void:
 	for profile in VOICE_PROFILES:
 		for size in VOICE_SIZES:
 			_phone_voices[profile + "_" + size] = _voice_bank(profile, size)
-	notice = _player(&"Effects", -2.0)
+	notice = _player(&"Effects", NOTICE_DB)
 	notice.stream = cue("chat_incoming")
 	effects = _player(&"Effects")
 	activity = _player(&"Effects", -9.0)
@@ -106,6 +109,14 @@ static func cue(filename: String) -> AudioStream:
 
 func play_cue(filename: String) -> void:
 	_play_effect(cue(filename))
+
+
+## Notification chime; silent when the player turned notification sounds off in Settings.
+func play_notice(soft: bool = false) -> void:
+	if not GameSettings.notification_sounds():
+		return
+	notice.volume_db = NOTICE_SOFT_DB if soft else NOTICE_DB
+	notice.play()
 
 
 func click() -> void:
