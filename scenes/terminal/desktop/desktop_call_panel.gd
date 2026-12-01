@@ -265,28 +265,25 @@ func _boss_phone_controls(state: Dictionary) -> void:
 	var d := _desktop
 	var night := d.night
 	if state.status == "Ringing":
-		_focus_boss_button(d._button(actions, "Ответить", d.session.connect_call))
+		_focus_boss_button(d._button(actions, "Ответить", d.session.connect_call), "Прими звонок начальника.")
 	elif state.tag == NightOne.DEBRIEF:
 		if not state.messages.is_empty():
 			var finish := d._button(actions, "Завершить", d.session.end_call, "", "", 28)
 			finish.tooltip_text = "Закончить разговор"
-			_focus_boss_button(finish)
+			_focus_boss_button(finish, "В шесть утра итоги откроются сами.")
 	elif night.brief_step >= 0:
 		var step: Dictionary = night.briefing()[night.brief_step]
-		var caption := "К упражнению" if night.demo_viewed else "Открыть «%s»" % step.label
-		_focus_boss_button(d._button(actions, caption, d.briefing.show_brief_app.bind(step.app)))
+		if night.demo_viewed:
+			_focus_boss_button(d._button(actions, "К упражнению", d.briefing.show_brief_app.bind(step.app)),
+				"Вернись к подсказке в приложении.")
+		else:
+			_focus_boss_button(d._button(actions, "Открыть «%s»" % step.label, d.briefing.show_brief_app.bind(step.app)),
+				"Открой приложение, о котором говорит начальник.")
 	d._button(actions, "Свернуть", hide)
 
 
-func _focus_boss_button(button: Button) -> void:
+## Marks the boss call's main action for the tutorial pointer; each caller states its own hint.
+func _focus_boss_button(button: Button, hint: String) -> void:
 	button.set_meta("guide_target", "boss")
-	var hint := "Открой приложение, о котором говорит начальник."
-	match button.text:
-		"Ответить":
-			hint = "Прими звонок начальника."
-		"К упражнению":
-			hint = "Вернись к подсказке в приложении."
-		"Закончить разговор":
-			hint = "В шесть утра итоги откроются сами."
 	button.set_meta("guide_caption", hint)
 	TerminalUI.emphasis(button)
