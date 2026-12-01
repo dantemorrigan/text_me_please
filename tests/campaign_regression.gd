@@ -307,8 +307,8 @@ func _developer_completion(ui: DispatchDesktop) -> void:
 		_require(finale != null, "The fourth night's summary must offer the demo ending")
 		finale.pressed.emit()
 		var ending := ui.get_node_or_null("DemoEnd")
-		_require(ending != null and _button(ending, L10n.t("В главное меню")) != null, "The demo ending must lead back to the title")
-		_button(ending, L10n.t("Итоги смены")).pressed.emit()
+		_require(ending != null and _button(ending, TranslationServer.translate("Main Menu")) != null, "The demo ending must lead back to the title")
+		_button(ending, TranslationServer.translate("Shift Summary")).pressed.emit()
 
 
 func _run() -> void:
