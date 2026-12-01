@@ -377,9 +377,11 @@ func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, edi
 	if editable and record.address_id.is_empty():
 		var hint := TerminalUI.muted(card, "Адрес не сообщён. Отправить бригаду пока нельзя.", 12)
 		hint.add_theme_color_override("font_color", TerminalUI.AMBER)
-	var police := TerminalUI.button(card, tr("Contact Police"), _modal.bind("report", {"id": record.id}))
-	TerminalUI.emphasis(police, TerminalUI.BLUE)
-	police.disabled = session.dispatch_suspended or not editable
+	# The police line is introduced on night two; night one cases are handled by crews alone.
+	if night == null or night is NightTwo or not night.automatic_story:
+		var police := TerminalUI.button(card, tr("Contact Police"), _modal.bind("report", {"id": record.id}))
+		TerminalUI.emphasis(police, TerminalUI.BLUE)
+		police.disabled = session.dispatch_suspended or not editable
 	if night is NightTwo and editable and not str(record.address_id).is_empty():
 		var call := TerminalUI.button(card, "Позвонить дежурному", _call_about_case.bind(record.id), "", "phone", 30)
 		call.disabled = session.dispatch_suspended or not session.call.is_empty()
