@@ -327,16 +327,16 @@ func update_door_alarm() -> void:
 	if locked:
 		door_alarm_hint.text = "Дверь заперта. Держи её закрытой."
 	elif d.modal_kind == "office_door":
-		door_alarm_hint.text = "Закрой дверь и удерживай засов." if door == SurveillanceSystem.Door.OPEN else "Удерживай засов изнутри."
+		door_alarm_hint.text = "Закрой дверь и удерживай защёлку." if door == SurveillanceSystem.Door.OPEN else "Удерживай защёлку изнутри."
 	elif d.modal_kind in ROOM_VIEWS:
-		door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
+		door_alarm_hint.text = "Подойди к двери и удерживай защёлку изнутри."
 	elif surveillance.can_control_door(1) and surveillance.can_engage_lock(1):
 		var action := "Закрой и запри" if door == SurveillanceSystem.Door.OPEN else "Запри"
-		door_alarm_hint.text = "%s дверь на камере 02 или удерживай засов изнутри." % action
+		door_alarm_hint.text = "%s дверь на камере 02 или удерживай защёлку изнутри." % action
 	elif door == SurveillanceSystem.Door.OPEN:
-		door_alarm_hint.text = "Подойди к двери, закрой её и удерживай засов."
+		door_alarm_hint.text = "Подойди к двери, закрой её и удерживай защёлку."
 	else:
-		door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
+		door_alarm_hint.text = "Подойди к двери и удерживай защёлку изнутри."
 	door_alarm_progress.value = third.office_until - d.session.minute
 	layout_door_alarm()
 

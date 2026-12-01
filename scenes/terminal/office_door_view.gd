@@ -63,7 +63,7 @@ func _ready() -> void:
 	status.add_theme_constant_override("shadow_offset_x", 1)
 	status.add_theme_constant_override("shadow_offset_y", 2)
 	look = _action("Посмотреть в глазок", _toggle_look)
-	latch = _action("Удерживать засов", _operate_latch)
+	latch = _action("Удерживать защёлку", _operate_latch)
 	patrol = _action("Вызвать патруль", patrol_requested.emit)
 	confront = _action("Выйти в коридор", _confront)
 	confront.tooltip_text = "Уйдёт 38 пунктов бодрости."
@@ -203,8 +203,8 @@ func _refresh() -> void:
 	look.text = "Отойти от глазка" if looking else "Посмотреть в глазок"
 	look.visible = not open
 	look.disabled = open
-	latch.text = "Закрыть дверь" if open else ("Отпустить засов" if system.holding_office_latch else ("Отпереть изнутри" if locked else "Удерживать засов"))
-	latch.tooltip_text = "Ручной засов работает без света, пока ты остаёшься у двери."
+	latch.text = "Закрыть дверь" if open else ("Отпустить защёлку" if system.holding_office_latch else ("Отпереть изнутри" if locked else "Удерживать защёлку"))
+	latch.tooltip_text = "Ручная защёлка работает без света, пока ты остаёшься у двери."
 	var detail := ""
 	if intruder:
 		detail = "Шаги прямо за дверью."
@@ -213,7 +213,7 @@ func _refresh() -> void:
 	if pending:
 		detail = "Патруль в пути."
 	if system.holding_office_latch:
-		detail = "Если отойти, засов отпустит."
+		detail = "Если отойти, защёлка откроется."
 	elif night != null:
 		var warning := night.lock_load_hint(CHANNEL)
 		if not warning.is_empty():
