@@ -9,7 +9,8 @@
 [ext_resource type="Texture2D" path="res://assets/menu/effects/scanlines_tile.png" id="scanlines"]
 [ext_resource type="Texture2D" path="res://assets/menu/ui/selection_cursor.png" id="cursor"]
 [ext_resource type="FontFile" path="res://assets/menu/fonts/DejaVuSansMono.ttf" id="mono"]
-[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_dispatch.png" id="logo_dispatch"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_pager_on.png" id="logo_pager_on"]
+[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_pager_off.png" id="logo_pager_off"]
 [ext_resource type="Texture2D" path="res://assets/terminal/branding/terminal_os.png" id="terminal_os"]
 [ext_resource type="AudioStream" path="res://assets/audio/menu_theme.ogg" id="music"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/server_hum.wav" id="hum"]
@@ -123,11 +124,6 @@ shader_parameter/scanlines_tex = ExtResource("scanlines")
 shader_parameter/raster_size = Vector2(1008, 630)
 shader_parameter/use_screen_mask = false
 
-[sub_resource type="AtlasTexture" id="dispatch_wordmark"]
-atlas = ExtResource("logo_dispatch")
-region = Rect2(56, 254, 2076, 212)
-filter_clip = true
-
 [node name="MainMenu" type="Control"]
 anchors_preset = 15
 anchor_right = 1.0
@@ -159,11 +155,11 @@ mouse_filter = 2
 [node name="DispatchLogo" type="TextureRect" parent="Screen/Header"]
 texture_filter = 4
 offset_left = 124.0
-offset_top = 103.0
+offset_top = 98.0
 offset_right = 676.0
-offset_bottom = 160.0
+offset_bottom = 164.0
 mouse_filter = 2
-texture = SubResource("dispatch_wordmark")
+texture = ExtResource("logo_pager_on")
 expand_mode = 1
 stretch_mode = 5
 

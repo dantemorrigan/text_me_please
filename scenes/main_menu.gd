@@ -84,6 +84,16 @@ func _ready() -> void:
 	for slider in [music_slider, ambience_slider, effects_slider]:
 		slider.gui_input.connect(_on_slider_input.bind(slider))
 	get_viewport().gui_focus_changed.connect(_move_cursor)
+	_blink_logo()
+
+
+func _blink_logo() -> void:
+	var logo: TextureRect = $Screen/Header/DispatchLogo
+	var on: Texture2D = load("res://assets/menu/ui/logo_pager_on.png")
+	var off: Texture2D = load("res://assets/menu/ui/logo_pager_off.png")
+	var blink := create_tween().set_loops()
+	blink.tween_callback(func(): logo.texture = off).set_delay(0.55)
+	blink.tween_callback(func(): logo.texture = on).set_delay(0.55)
 
 
 func _layout_expanded_menu() -> void:
