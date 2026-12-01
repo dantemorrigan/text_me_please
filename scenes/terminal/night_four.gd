@@ -190,11 +190,21 @@ func ask_intercom(question: String) -> void:
 	session.changed.emit()
 
 
+func delivery_visitor_at_entrance() -> bool:
+	return delivery_at_entrance()
+
+
+## The false courier does not leave when told to: only a patrol or his own patience gets rid of him.
+func intercom_refused() -> bool:
+	return _entry_visit.get("refused", false)
+
+
 func dismiss_delivery() -> void:
 	if not intercom_available():
 		return
 	if courier_at_door():
-		_clear_courier()
+		_entry_visit.refused = true
+		intercom_changed.emit()
 	else:
 		_send_real_delivery_away()
 	session.changed.emit()

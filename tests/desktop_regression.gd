@@ -720,7 +720,10 @@ func _pantry_equipment_and_delivery_balance() -> void:
 	if fourth.outage:
 		fourth._restore_power()
 	fourth.dismiss_delivery()
-	ui.session.advance_minutes(2)
+	_require(fourth.courier_at_door(), "The impostor must ignore being told to leave")
+	ui.surveillance.force_door(0, SurveillanceSystem.Door.LOCKED)
+	fourth.request_entrance_police()
+	ui.session.advance_minutes(DispatchSession.TRAVEL_MINUTES.police + 2)
 	_require(shop.order_by_number(number).status == "arrived" and not fourth.courier_at_door(),
 		"The displaced genuine delivery must resume without another purchase")
 	ui.stop_audio()

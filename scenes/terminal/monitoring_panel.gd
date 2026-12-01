@@ -61,6 +61,7 @@ var _door_heat: Array[Segments] = []
 var _door_heat_text: Array[Label] = []
 var _door_notes: Array[Label] = []
 var _door_tags: Array[Label] = []
+var _line_heat: Label
 var _supplies_lamp: Lamp
 var _supply_pips: Dictionary[String, Pips] = {}
 var _supply_state: Dictionary[String, Label] = {}
@@ -256,6 +257,12 @@ func _build_locks() -> void:
 	var cell := _cell("ЭЛЕКТРОЗАМКИ")
 	var column: VBoxContainer = cell[0]
 	_locks_lamp = cell[1]
+	var line_row := TerminalUI.row(column, 6)
+	_mono(line_row, "НАГРЕВ ЛИНИИ", 11, DIM)
+	_line_heat = _mono(line_row, "", 12, TerminalUI.INK)
+	_line_heat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_line_heat.tooltip_text = "Старая ошибка проводки: коммутатор, замки и генератор на одной линии. Заявки без бригад греют замки вдвое быстрее."
+	_line_heat.mouse_filter = Control.MOUSE_FILTER_PASS
 	for index in range(2):
 		if index > 0:
 			var gap := Control.new()
@@ -361,7 +368,7 @@ func _refresh_generator() -> void:
 	_trend.samples = samples.slice(-TREND_MINUTES)
 	_trend.queue_redraw()
 	var state := "РАБОТА · НОРМА"
-	var note := "Нагрузка растёт с очередью вызовов. Ручной сброс у генератора доступен от %d%%." % NightTwo.GENERATOR_RESET_THRESHOLD
+	var note := "Старая проводка: генератор делит линию с коммутатором, очередь вызовов его грузит. Ручной сброс у генератора доступен от %d%%." % NightTwo.GENERATOR_RESET_THRESHOLD
 	if power == null:
 		pass
 	elif outage:
@@ -429,6 +436,9 @@ func _refresh_reserve() -> void:
 func _refresh_locks() -> void:
 	var power := power_of(night)
 	var worst: int = Level.OK
+	var queue := power.line_waiting if power != null else 0
+	_line_heat.text = ("×2 · %d заяв. без бригады" % queue) if queue >= 2 else ("×1 · норма" if queue == 0 else "×1 · 1 заявка без бригады")
+	_line_heat.add_theme_color_override("font_color", TerminalUI.AMBER if queue >= 2 else TerminalUI.INK)
 	for index in range(2):
 		var door := surveillance.door_state(index) if surveillance != null else SurveillanceSystem.Door.CLOSED
 		var shown: Array = DOOR_STATES[door]
@@ -445,7 +455,7 @@ func _refresh_locks() -> void:
 		_door_heat_text[index].text = "%d%%" % roundi(100.0 * (1.0 if cooling else heat))
 		_door_tags[index].text = "УСИЛЕН" if power != null and power.reinforced_lock(index) else ""
 		var lamp_color: Color = shown[1]
-		var note := "Норма. Запертый замок греется, особенно когда в очереди копятся заявки."
+		var note := "Норма. Запертый замок греется. Из-за старой проводки заявки без бригад греют его вдвое быстрее."
 		if cooling:
 			lamp_color = TerminalUI.RED
 			note = "Сработала защита. Дверь закрыта, но не заперта. Остывает ещё %d мин." % power.lock_cooldown_remaining(index)

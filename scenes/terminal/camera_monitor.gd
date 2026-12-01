@@ -204,7 +204,7 @@ func _build_controls(parent: Node) -> void:
 	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
 	TerminalUI.muted(maintenance, tr("Selected camera only."), 13)
 	if night_two != null:
-		visitor_panel = _section(side, "maintenance_panel", "Человек в коридоре", TerminalUI.AMBER)
+		visitor_panel = _section(side, "maintenance_panel", "Посторонний", TerminalUI.AMBER)
 		visitor_hint = TerminalUI.wrapped(visitor_panel, "", 13)
 		visitor_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 		var actions := TerminalUI.row(visitor_panel, 5)
@@ -256,7 +256,11 @@ func _refresh() -> void:
 
 
 func _request_corridor_patrol() -> void:
-	night_two.request_sleeper_police()
+	var third := night_two as NightThree
+	if third != null and third.can_call_entrance_patrol():
+		third.request_entrance_police()
+	else:
+		night_two.request_sleeper_police()
 	_refresh_visitor()
 
 
@@ -275,16 +279,24 @@ func _refresh_visitor() -> void:
 	var at_door := online and index == 1 and third != null and third.visitor_at_office_door()
 	_feed_material.set_shader_parameter("corridor_figure_visible", at_door)
 	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious or at_door)
-	visitor_panel.get_parent().visible = corridor or intruder
-	visitor_police.visible = corridor
-	maintenance.get_parent().visible = not (corridor or intruder)
+	# Any delivery visitor gets the same patrol option, so the panel never singles out the false courier.
+	var courier := index == 0 and third != null and third.delivery_visitor_at_entrance()
+	var patrol_pending := third != null and third.entrance_police_at != -1
+	visitor_panel.get_parent().visible = corridor or intruder or courier
+	visitor_police.visible = corridor or intruder or courier
+	maintenance.get_parent().visible = not (corridor or intruder or courier)
+	if courier:
+		visitor_hint.text = "Патруль в пути." if patrol_pending else "Не уверен в курьере? Запри дверь и вызови патруль."
 	if entrance:
 		channel_name.text = "Человек в длинном плаще" if _has_camera_upgrade() else "Силуэт у входа"
 	if corridor:
 		visitor_hint.text = "Патруль в пути." if night_two.sleeper_police_at != -1 else "Спит у стены."
 	if intruder:
-		visitor_hint.text = "Шаги за дверью. Заприте её, даже если нет изображения."
-	visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
+		visitor_hint.text = "Патруль в пути. Держи дверь запертой." if patrol_pending else "Шаги за дверью. Заприте её, даже если нет изображения."
+	if corridor:
+		visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
+	else:
+		visitor_police.disabled = third == null or not third.can_call_entrance_patrol()
 
 
 func _on_visitor_changed(channel: int, present: bool) -> void:

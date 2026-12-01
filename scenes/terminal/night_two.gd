@@ -95,7 +95,7 @@ const TRAINING := [
 			{"target": "shop/equipment", "tip": "Открой «Оборудование». Покупка для упражнения не нужна.", "action": "show_equipment"},
 			{"target": "shop/install_target", "tip": "У камеры, замка и резервного генератора можно выбрать канал, дверь или систему."},
 		]},
-	{"line": "На перегруженной линии иногда выбивает питание. От девяноста процентов можно спуститься к генератору и вручную сбросить нагрузку. Если заявок всё ещё много, разбери очередь, пока нагрузка снова не выросла. Когда питание уже выбило, запускай генератор на месте. Резервный генератор держит одну систему, которую ты сам выберешь в магазине.",
+	{"line": "И да, коммутатор, замки и генератор у нас сидят на одной линии. Это старая ошибка проводки, район про неё давно знает и не чинит. Пока заявки висят без бригад, генератор тянет сильнее, а замки греются быстрее. На перегруженной линии иногда выбивает питание. От девяноста процентов можно спуститься к генератору и вручную сбросить нагрузку. Если заявок всё ещё много, разбери очередь, пока нагрузка снова не выросла. Когда питание уже выбило, запускай генератор на месте. Резервный генератор держит одну систему, которую ты сам выберешь в магазине.",
 		"app": "", "label": "Рабочий стол", "steps": [
 			{"target": "desktop/stand", "tip": "Спустись к генератору и попробуй сброс нагрузки и ручной запуск.", "action": "practice_generator"},
 		]},
@@ -117,6 +117,9 @@ var _active_reserve := ""
 var _lock_heat: Array[int] = [0, 0]
 var _lock_cool_until: Array[int] = [-1, -1]
 var _developer_load := -1
+## Cases waiting for a crew on the last tick. An old wiring fault puts the call switchboard, the door locks
+## and the generator on one line, so a long queue loads the generator and heats the locks.
+var line_waiting := 0
 
 
 func briefing() -> Array:
@@ -330,6 +333,7 @@ func _check_line_load(now: int) -> void:
 		if record.status == "Open" and not str(record.address_id).is_empty() and str(record.crew).is_empty() and not dispatched_cases.has(record.id):
 			waiting += 1
 			waiting_case = record.id
+	line_waiting = waiting
 	_update_lock_load(now, waiting >= 2)
 	if now < LOAD_MONITOR_MINUTE or outage:
 		return

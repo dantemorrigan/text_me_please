@@ -81,6 +81,7 @@ const SAFETY_BRIEF := [
 ]
 
 var courier_until := -1
+var entrance_police_at := -1
 var courier_try_at := -1
 var office_until := -1
 var death_minute := -1
@@ -126,6 +127,7 @@ func snapshot() -> Dictionary:
 	var data := super.snapshot()
 	data.merge({"courier_until": courier_until, "courier_try_at": courier_try_at,
 		"office_until": office_until, "death_minute": death_minute, "silhouette": silhouette,
+		"entrance_police_at": entrance_police_at,
 		"attacker_outfit": attacker_outfit,
 		"courier_pried_street": _courier_pried_street, "courier_pried_office": _courier_pried_office})
 	return data
@@ -136,6 +138,7 @@ func restore(data: Dictionary) -> void:
 	courier_until = data.get("courier_until", -1)
 	courier_try_at = data.get("courier_try_at", -1)
 	office_until = data.get("office_until", -1)
+	entrance_police_at = data.get("entrance_police_at", -1)
 	death_minute = data.get("death_minute", -1)
 	attacker_outfit = data.get("attacker_outfit", "courier")
 	silhouette = data.get("silhouette", Silhouette.ABSENT)
@@ -174,6 +177,8 @@ func _scenario_tick(now: int) -> void:
 		_start_courier(now)
 	if automatic_story and now >= knock_minute() and silhouette == Silhouette.ABSENT:
 		_start_silhouette()
+	if entrance_police_at != -1 and now >= entrance_police_at:
+		_entrance_patrol_arrived()
 	if courier_until != -1:
 		if now >= courier_until:
 			_clear_courier()
@@ -281,6 +286,44 @@ func _dispatch_arrived(action: Dictionary) -> void:
 
 func _finish_police_visit(action: Dictionary, text: String) -> void:
 	session.finish_police_visit(action.responder, text)
+
+
+## A visitor at the outer door who claims to be a courier, real or not.
+func delivery_visitor_at_entrance() -> bool:
+	return not session.is_ended() and (courier_at_door() or not shop.entrance_order().is_empty())
+
+
+## The dispatcher cannot chase the false courier off alone: only a patrol removes him, or he leaves on his own.
+func can_call_entrance_patrol() -> bool:
+	return entrance_police_at == -1 and not session.dispatch_suspended and not session.is_ended() \
+		and (delivery_visitor_at_entrance() or intruder_in_corridor())
+
+
+func request_entrance_police() -> void:
+	if not can_call_entrance_patrol():
+		return
+	entrance_police_at = session.minute + DispatchSession.TRAVEL_MINUTES.police
+	var place := "в коридоре у диспетчерской посторонний" if intruder_in_corridor() else "у входа в диспетчерскую человек называет себя курьером"
+	session.add_police_message("Dispatcher", "Пришлите патруль: %s." % place)
+	presentation_changed.emit()
+	session.changed.emit()
+
+
+func _entrance_patrol_arrived() -> void:
+	entrance_police_at = -1
+	var text := "Патруль осмотрел вход и коридор. Посторонних нет."
+	if intruder_in_corridor():
+		office_until = -1
+		visitor_changed.emit(1, false)
+		text = "Патруль вывел из коридора мужчину с пустой коробкой. Он не назвал ни имени, ни службы доставки."
+	elif courier_at_door():
+		_clear_courier()
+		text = "У входа задержали мужчину с пустой коробкой. Накладной у него нет."
+	elif not shop.entrance_order().is_empty():
+		text = "У входа настоящий курьер, накладная в порядке. Патруль уехал."
+	session.add_police_message("Police Desk", text)
+	presentation_changed.emit()
+	session.changed.emit()
 
 
 ## What «Сверить заказ» finds for the man at the door: he never matches a real order.

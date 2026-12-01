@@ -298,13 +298,15 @@ func refresh_intercom() -> void:
 	var fourth := d.night as NightFour
 	var available := fourth.intercom_available()
 	_intercom_status.text = "Посетитель у входа. Сверь его ответы с заказом в магазине." if available else "Связь с посетителем прервалась."
+	if available and fourth.intercom_refused():
+		_intercom_status.text = "«Я никуда не уйду. Велели отдать лично в руки». Он остаётся у двери."
 	var number := fourth.intercom_answer("number")
 	var contents := fourth.intercom_answer("contents")
 	_intercom_number.text = number if not number.is_empty() else "—"
 	_intercom_contents.text = contents if not contents.is_empty() else "—"
 	_ask_number.disabled = not available or not number.is_empty()
 	_ask_contents.disabled = not available or not contents.is_empty()
-	_dismiss_courier.disabled = not available
+	_dismiss_courier.disabled = not available or fourth.intercom_refused()
 
 
 func _open_orders_from_intercom() -> void:
