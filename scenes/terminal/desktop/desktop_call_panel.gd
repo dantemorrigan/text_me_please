@@ -113,7 +113,7 @@ func call_changed() -> void:
 	elif panel.visible:
 		_render()
 	d.briefing.queue_guide_refresh()
-	d._refresh_page()
+	d.pages.refresh()
 
 
 func _render() -> void:

@@ -27,6 +27,7 @@ const DesktopCaseForms := preload("res://scenes/terminal/desktop/desktop_case_fo
 const DesktopNight := preload("res://scenes/terminal/desktop/desktop_night.gd")
 const DesktopSystem := preload("res://scenes/terminal/desktop/desktop_system.gd")
 const DesktopTaskbar := preload("res://scenes/terminal/desktop/desktop_taskbar.gd")
+const DesktopPages := preload("res://scenes/terminal/desktop/desktop_pages.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -50,6 +51,7 @@ const WALLPAPERS := {
 }
 
 var session := DispatchSession.new()
+# Helpers that hold the desktop's behaviour; see scenes/terminal/desktop/.
 var audio: DesktopAudio
 var calls: DesktopCallPanel
 var room: DesktopRoom
@@ -62,6 +64,7 @@ var forms: DesktopCaseForms
 var briefing: DesktopNight
 var system: DesktopSystem
 var taskbar: DesktopTaskbar
+var pages: DesktopPages
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -120,6 +123,11 @@ var _microsleep := false
 var _notifications: DispatchNotifications
 var _guide: DispatchGuide
 var _safe_rect: Rect2
+var _office_view: OfficeDoorView
+var _room_activity: ShiftActivity
+var _room_view: DispatchRoomView
+var _scare: AttackerScare
+# Read-only views of helper state, kept for the developer lab and the regression tests.
 var _office_knock: AudioStreamPlayer:
 	get: return audio.office_knock
 var _fatigue_audio: AudioStreamPlayer:
@@ -151,10 +159,7 @@ func _init() -> void:
 	briefing = DesktopNight.new(self)
 	system = DesktopSystem.new(self)
 	taskbar = DesktopTaskbar.new(self)
-var _office_view: OfficeDoorView
-var _room_activity: ShiftActivity
-var _room_view: DispatchRoomView
-var _scare: AttackerScare
+	pages = DesktopPages.new(self)
 
 
 func _ready() -> void:
@@ -206,7 +211,7 @@ func _ready() -> void:
 		personal_inbox.begin_shift(maxi(1, shop_account.shift), personal_carryover)
 	personal_inbox.changed.connect(func() -> void:
 		if active_app == "Dispatch":
-			_refresh_page()
+			pages.refresh()
 	)
 	personal_inbox.message_received.connect(notices.receive_personal_message)
 	personal_inbox.thread_deleted.connect(audio.play_cue.bind("computer_power_off"))
@@ -216,8 +221,8 @@ func _ready() -> void:
 	if night != null:
 		saves.capture_night_start(loaded_shift)
 	session.clock_changed.connect(taskbar.update_clock)
-	session.clock_changed.connect(_update_shop)
-	session.changed.connect(_refresh_page)
+	session.clock_changed.connect(pages.update_shop)
+	session.changed.connect(pages.refresh)
 	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(taskbar.update_notification_tasks)
@@ -243,7 +248,7 @@ func _ready() -> void:
 	replies.bind()
 	replies.crew_question_unlocked.connect(func(crew_id: String) -> void:
 		if active_app == "Crews" and apps.selected_crew == crew_id:
-			_refresh_page()
+			pages.refresh()
 	)
 	surveillance.door_actuated.connect(room.on_door_actuated)
 	surveillance.changed.connect(notices.notify_camera_faults)
@@ -411,7 +416,7 @@ func _activate_app(app_name: String) -> void:
 	if window.visible:
 		window_title.text = tr(active_app)
 		window_icon.texture = TerminalUI.icon(APP_ICONS[active_app])
-	_refresh_page()
+	pages.refresh()
 	match app_name:
 		"Dispatch":
 			if apps.showing_personal:
@@ -430,6 +435,8 @@ func _activate_app(app_name: String) -> void:
 	if night != null:
 		briefing.refresh_night()
 
+
+# --- Delegates kept for main_menu.gd, developer_lab.gd and tests ------------------------------
 
 func save_automatically() -> void:
 	saves.save_automatically()
@@ -503,10 +510,6 @@ func _show_workspace() -> void:
 	taskbar.show_workspace()
 
 
-func _taskbar_top() -> float:
-	return taskbar.taskbar_top()
-
-
 func _move_in_room(destination: String) -> void:
 	room.move_to(destination)
 
@@ -521,72 +524,6 @@ func _restart_camera(index: int) -> void:
 
 func _open_notification(app: String, target: String) -> void:
 	notices.open(app, target)
-
-
-func _refresh_page() -> void:
-	if active_app != "Cameras" and is_instance_valid(camera_view):
-		page.remove_child(camera_view)
-		camera_view.queue_free()
-		camera_view = null
-	if active_app != "Shop" and is_instance_valid(shop_view):
-		shop_tab = shop_view.tab
-		shop_selected_order = shop_view.selected_order
-		page.remove_child(shop_view)
-		shop_view.queue_free()
-		shop_view = null
-	match active_app:
-		"Cameras":
-			if not is_instance_valid(camera_view):
-				TerminalUI.clear(page)
-				camera_view = CameraMonitor.new()
-				camera_view.system = surveillance
-				camera_view.session = session
-				camera_view.shop_account = shop_account
-				camera_view.preview_upgrade = developer.camera_preview
-				if night is NightTwo:
-					camera_view.night_two = night as NightTwo
-				camera_view.restart_requested.connect(room.restart_camera)
-				camera_view.order_received.connect(notices.on_order_received)
-				camera_view.intercom_requested.connect(_open_dialog.bind("delivery_intercom", {}))
-				page.add_child(camera_view)
-				for index in range(camera_view.tabs.size()):
-					_notifications.add_badge(camera_view.tabs[index], "Cameras", "channel/" + str(index))
-				_connect_page_audio(camera_view)
-		"Shop":
-			if not is_instance_valid(shop_view):
-				TerminalUI.clear(page)
-				shop_view = ShopWindow.new()
-				shop_view.account = shop_account
-				shop_view.session = session
-				shop_view.tab = shop_tab
-				shop_view.selected_order = shop_selected_order
-				shop_view.selected_product = "camera" if shop_tab == "equipment" else "coffee"
-				if shop_tab == "equipment":
-					shop_view.target = "camera_01"
-				shop_view.checkout_requested.connect(_open_dialog.bind("shop_checkout", {}))
-				shop_view.cameras_requested.connect(notices.open_delivery_camera)
-				shop_view.rendered.connect(_connect_page_audio.bind(shop_view))
-				if night != null:
-					shop_view.rendered.connect(briefing.refresh_night, CONNECT_DEFERRED)
-				page.add_child(shop_view)
-		"":
-			pass
-		_:
-			apps.render(active_app, page)
-	briefing.queue_guide_refresh()
-
-
-func _update_shop() -> void:
-	var third := night as NightThree
-	if not session.is_ended() and (third == null or not third.arrival_blocked()):
-		shop_account.update_deliveries(session.minute, night is NightFour)
-	if modal_kind == "shop_checkout" and is_instance_valid(shop_confirm):
-		var problem := shop_account.checkout_problem(session.minute)
-		shop_confirm.disabled = not problem.is_empty()
-		shop_confirmation_error.text = problem
-
-
-## Refreshes the tutorial pointer once at the end of the frame, however many changes asked for it.
 
 
 func stop_audio() -> void:

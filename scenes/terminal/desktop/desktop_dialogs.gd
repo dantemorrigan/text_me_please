@@ -201,7 +201,7 @@ func _shop_checkout() -> void:
 	d.shop_confirmation_error = TerminalUI.status_label(d.modal_body, "", "Urgent")
 	d.shop_confirm = d._button(d.modal_buttons, "Оформить заказ", _confirm_shop_order, "", "check", 38)
 	TerminalUI.emphasis(d.shop_confirm)
-	d._update_shop()
+	d.pages.update_shop()
 	cancel_button().grab_focus()
 
 
@@ -209,7 +209,7 @@ func _confirm_shop_order() -> void:
 	var d := _desktop
 	var numbers := d.shop_account.checkout(d.session.minute)
 	if numbers.is_empty():
-		d._update_shop()
+		d.pages.update_shop()
 		return
 	close()
 	d.shop_view.show_order(numbers[0])
