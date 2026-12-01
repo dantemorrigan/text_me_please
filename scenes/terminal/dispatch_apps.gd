@@ -17,6 +17,11 @@ const EMOTES := {
 	":cry:": [preload("res://assets/terminal/emotes/cry.png"), "Плач"],
 }
 const PERSONAL_MESSAGE_WIDTH := 344.0
+const CALLER_AVATARS := {
+	"feminine": preload("res://assets/terminal/icons/caller_feminine_24.png"),
+	"masculine": preload("res://assets/terminal/icons/caller_masculine_24.png"),
+	"neutral": preload("res://assets/terminal/icons/caller_neutral_24.png"),
+}
 var selected_case := ""
 var transcript_case := ""
 var showing_personal := false
@@ -101,14 +106,18 @@ func _dispatch_cases(parent: Node) -> void:
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var heading_row := TerminalUI.row(lines, 4)
 		heading_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_caller_avatar(heading_row, record, 22)
 		var caller := TerminalUI.label(heading_row, name, 15, true)
 		caller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		if session.incoming.get(record.source_id, {}).get("channel") == "call":
-			var phone_tag := TerminalUI.label(heading_row, "Звонок", 12, true)
-			phone_tag.add_theme_color_override("font_color", TerminalUI.BLUE)
-		var issue := TerminalUI.label(lines, subject, 14)
+		var subject_row := TerminalUI.row(lines, 4)
+		subject_row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		var issue := TerminalUI.label(subject_row, subject, 14)
+		issue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		issue.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		if session.incoming.get(record.source_id, {}).get("channel") == "call":
+			var phone_tag := TerminalUI.label(subject_row, "Звонок", 12, true)
+			phone_tag.add_theme_color_override("font_color", TerminalUI.BLUE)
 		var metadata := TerminalUI.row(lines)
 		metadata.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var marker := TerminalUI.case_marker(record)
@@ -150,7 +159,7 @@ func _dispatch_cases(parent: Node) -> void:
 			"На линии" if session.call.get("source_id") == record.source_id else "Запись звонка", 12)
 		source_status.add_theme_color_override("font_color", TerminalUI.SOFT)
 		_messages(conversation, "transcript/" + record.id, record.call_transcript,
-			"Расшифровка появится после ответа на звонок.", record)
+			"Расшифровка появится после ответа на звонок.", record, true)
 		if session.call.get("source_id") == record.source_id:
 			TerminalUI.button(conversation, "Вернуться к звонку", _modal.bind("call", {}), "", "phone")
 	else:
@@ -251,7 +260,7 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 		var banner := TerminalUI.panel(conversation, "status_bar", 5, 6)
 		var label := TerminalUI.label(banner, DispatchSession.HANDOFF_LABEL, 13, true)
 		label.add_theme_color_override("font_color", TerminalUI.BLUE)
-	_messages(conversation, "case/" + record.id, record.messages, tr("No messages"))
+	_messages(conversation, "case/" + record.id, record.messages, tr("No messages"), record)
 	if night != null and night.can_call_boss(record.id):
 		TerminalUI.emphasis(TerminalUI.button(conversation, "Перезвонить начальнику", night.call_boss, "", "phone"))
 	if night != null and editable:
@@ -274,7 +283,12 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 
 func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, editable: bool) -> void:
 	var fields := TerminalUI.scrolling(card)
-	_field(fields, tr("Caller name"), _caller(record))
+	var identity := TerminalUI.row(fields, 7)
+	_caller_avatar(identity, record, 36)
+	var name := TerminalUI.column(identity, 1)
+	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TerminalUI.wrapped(name, tr("Caller name"), 13, true)
+	TerminalUI.wrapped(name, _caller(record), 15, true)
 	_field(fields, tr("Contact number"), record.phone)
 	_field(fields, tr("Reported address"), record.address)
 	_field(fields, tr("Unit / entrance"), record.unit)
@@ -549,13 +563,25 @@ func _end_of_shift() -> void:
 			open.custom_minimum_size.x = 92
 			open.disabled = case_id.is_empty()
 		var actions := TerminalUI.row(layout, 8)
-		TerminalUI.button(actions, "Журнал смены", _open_app.bind("Shift Log"), "", "log")
-		if night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
-			TerminalUI.button(actions, "Закупки к смене", _open_app.bind("Shop"), "", "cart")
-			TerminalUI.emphasis(TerminalUI.button(actions, "Начать ночь %d" % (night.shop.shift + 1), _modal.bind("next_night", {})))
+		var secondary := HFlowContainer.new()
+		secondary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		secondary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		secondary.add_theme_constant_override("h_separation", 8)
+		actions.add_child(secondary)
+		var has_next_night := not interrupted and night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT
+		TerminalUI.button(secondary, "Журнал смены", _open_app.bind("Shift Log"), "", "log")
+		if has_next_night:
+			TerminalUI.button(secondary, "Закупки к смене", _open_app.bind("Shop"), "", "cart")
 		if personal_inbox != null and not personal_inbox.messages.is_empty():
-			TerminalUI.emphasis(TerminalUI.button(actions, "Личные сообщения", _open_personal), TerminalUI.BLUE)
-		TerminalUI.emphasis(TerminalUI.button(actions, "В главное меню", _modal.bind("night_return", {})))
+			TerminalUI.emphasis(TerminalUI.button(secondary, "Личные сообщения", _open_personal), TerminalUI.BLUE)
+		TerminalUI.button(secondary, "В главное меню", _modal.bind("night_return", {}))
+		if has_next_night:
+			var next := TerminalUI.button(actions, "Начать ночь %d" % (night.shop.shift + 1),
+				_modal.bind("next_night", {}), "TabButton", "", 48)
+			next.custom_minimum_size.x = 216
+			next.add_theme_font_size_override("font_size", 17)
+			next.set_meta("focus_key", "next_night")
+			TerminalUI.select(next, "tab", TerminalUI.GREEN)
 		return
 	var layout := _section(_page, tr("Shift Handoff"))
 	TerminalUI.label(layout, tr("06:00 AM"), 22, true)
@@ -588,7 +614,7 @@ func _section(parent: Node, name: String, width: int = 0, guide_target: String =
 
 
 func _messages(parent: Node, channel: String, entries: Array, empty_text: String,
-		transcript: Dictionary = {}) -> void:
+		case_record: Dictionary = {}, transcript: bool = false) -> void:
 	var well := TerminalUI.panel(parent, "text_well", 6, 6)
 	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var layout := TerminalUI.column(well)
@@ -596,8 +622,8 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 	if entries.is_empty():
 		TerminalUI.muted(list, empty_text)
 	for message: Dictionary in entries:
-		if not transcript.is_empty():
-			TerminalUI.phone_entry(list, message, transcript.name, transcript.address)
+		if transcript:
+			TerminalUI.phone_entry(list, message, _caller(case_record), case_record.address)
 			continue
 		var asset: String = {
 			"Resident": "message_resident", "Dispatcher": "message_dispatcher",
@@ -605,13 +631,27 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		}.get(message.role, "message_system")
 		var block := TerminalUI.column(TerminalUI.panel(list, asset, 6, 6), 2)
 		var metadata := TerminalUI.row(block)
-		var role := TerminalUI.label(metadata, tr(message.role), 13, true)
+		var speaker := _caller(case_record) if message.role == "Resident" and not case_record.is_empty() else tr(message.role)
+		var role := TerminalUI.label(metadata, speaker, 13, true)
 		role.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		role.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var role_color: Color = {
 			"Resident": TerminalUI.BLUE, "Crew": TerminalUI.BLUE,
 			"Dispatcher": TerminalUI.GREEN, "System": TerminalUI.AMBER,
 		}.get(message.role, TerminalUI.INK)
 		role.add_theme_color_override("font_color", role_color)
+		var linked_case: String = message.get("case_id", "")
+		if channel.begins_with("crew/") and not session.case_by_id(linked_case).is_empty():
+			var link := LinkButton.new()
+			link.text = linked_case
+			link.tooltip_text = "Открыть заявку " + linked_case
+			link.focus_mode = Control.FOCUS_ALL
+			link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			link.add_theme_font_override("font", TerminalUI.BOLD)
+			link.add_theme_font_size_override("font_size", 13)
+			link.add_theme_color_override("font_color", TerminalUI.BLUE)
+			link.pressed.connect(_open_case.bind(linked_case))
+			metadata.add_child(link)
 		TerminalUI.timestamp(metadata, message.time)
 		_message_body(block, message.text, true)
 	var scroll := list.get_parent() as ScrollContainer
@@ -619,7 +659,7 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 	var jump := TerminalUI.button(layout, tr("New messages below"), Callable(), "TabButton", "down")
 	jump.visible = not previous.at_end and previous.seen < entries.size()
 	_restore_message_scroll(scroll, jump, channel, previous, entries.size())
-	if replies != null and transcript.is_empty():
+	if replies != null and not transcript:
 		var typing := DispatchTypingIndicator.new()
 		typing.thread = channel
 		layout.add_child(typing)
@@ -678,6 +718,19 @@ func _field(parent: Node, title: String, value: String, status: String = "") -> 
 
 func _caller(record: Dictionary) -> String:
 	return record.name if not str(record.name).is_empty() else tr("Unknown caller")
+
+
+func _caller_avatar(parent: Node, record: Dictionary, edge: int) -> void:
+	var kind := night.caller_avatar(record.source_id) if night != null else "neutral"
+	var portrait := TextureRect.new()
+	portrait.texture = CALLER_AVATARS.get(kind, CALLER_AVATARS.neutral)
+	portrait.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
+	portrait.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	portrait.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	portrait.custom_minimum_size = Vector2(edge, edge)
+	portrait.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	portrait.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(portrait)
 
 
 func _selected(button: Button, skin: String, active: bool) -> void:

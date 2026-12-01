@@ -114,7 +114,7 @@ func _on_message(channel: String, target: String, text: String) -> void:
 		"crew":
 			var reply := "Мы уже ответили. Дай нам немного времени, сами сообщим, если что-то изменится." \
 				if crew_question_locked(target, text) else _crew_reply(target, line)
-			_queue_chat("crew/" + target, tr(target), "Crew", reply)
+			_queue_chat("crew/" + target, tr(target), "Crew", reply, {"reference_case": session.crew_case_context(target)})
 		"police":
 			_queue_chat("police", tr("Police Desk"), "Police Desk", _police_reply(line))
 		"phone":
@@ -205,9 +205,10 @@ func _deliver_chat(thread: String, reply: Dictionary) -> void:
 		var crew_id := thread.trim_prefix("crew/")
 		if route.has("crew_case") and session.active_crew_dispatch(crew_id, route.crew_case).is_empty():
 			return
-		session.add_crew_message(crew_id, reply.role, reply.text)
 		if route.get("wrong_crew", false) and night != null:
 			night.reject_crew_update(crew_id, route.crew_case, reply.text)
+		else:
+			session.add_crew_message(crew_id, reply.role, reply.text, route.get("crew_case", route.get("reference_case")))
 	else:
 		session.add_police_message(reply.role, reply.text)
 

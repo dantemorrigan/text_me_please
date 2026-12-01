@@ -25,14 +25,14 @@ const SUPPLIES_MINUTE := 180
 enum FatigueCue { KNOCK, SHADOW, SCRATCH, BANG, WHISPER }
 const FATIGUE_SEQUENCE := [FatigueCue.KNOCK, FatigueCue.SHADOW, FatigueCue.SCRATCH, FatigueCue.WHISPER, FatigueCue.BANG]
 const EVENTS := [
-	{"id": CAT, "minute": FIRST_CASE_MINUTE, "name": "Лена Уолш", "address": "maple-14", "street": "Мейпл-стрит, 14", "unit": "Первый этаж",
+	{"id": CAT, "minute": FIRST_CASE_MINUTE, "name": "Лена Уолш", "avatar": "feminine", "address": "maple-14", "street": "Мейпл-стрит, 14", "unit": "Первый этаж",
 		"issue": "Кошка под лестницей", "crew": "Plumbing 01",
 		"text": "Здравствуйте. Моя кошка выскочила из квартиры и забилась под лестницу на первом этаже. Она шипит и меня не подпускает. Мейпл-стрит, 14. Можете помочь?"},
-	{"id": "n1-light", "minute": CAT_GUIDE_END_MINUTE, "name": "Гарольд Прайс", "address": "ash-6", "street": "Эш-авеню, 6", "unit": "Квартиры 2–4",
+	{"id": "n1-light", "minute": CAT_GUIDE_END_MINUTE, "name": "Гарольд Прайс", "avatar": "masculine", "address": "ash-6", "street": "Эш-авеню, 6", "unit": "Квартиры 2–4",
 		"issue": "Нет света на этаже", "crew": "Electric 01", "phone": true,
 		"text": "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно, это может плохо закончиться.",
 		"done": "Свет на площадке снова горит. Спасибо, теперь можно спуститься."},
-	{"id": "n1-water", "minute": 225, "name": "Марта Кинг", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
+	{"id": "n1-water", "minute": 225, "name": "Марта Кинг", "avatar": "feminine", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
 		"issue": "Нет холодной воды", "crew": "Plumbing 01", "priority": "routine", "phone": true, "voice": "female",
 		"text": "Эш-авеню, 27, третья квартира. Из холодного крана вода не идет, а горячая есть. Поможете?",
 		"done": "Холодная вода пошла. Спасибо вам!"},
@@ -71,7 +71,7 @@ const BRIEFING := [
 			{"target": "shop/supplies", "tip": "В «Расходниках» еда и напитки. Сумма рядом с корзиной — деньги, которые у тебя есть."},
 			{"target": "shop/cart", "tip": "В корзине меняешь количество и видишь итог. Деньги спишутся после подтверждения заказа."},
 			{"target": "shop/orders", "tip": "Открой «Мои заказы». Здесь видно, что в пути и что уже ждёт у двери.", "action": "show_orders"},
-			{"target": "desktop/supplies", "tip": "«Запасы» открывают то, что уже у тебя. Здесь можно выпить кофе, воды или перекусить."},
+			{"target": "desktop/stand", "tip": "Нажми «Встать из-за стола» и в каморке подойди к запасам. Там можно выпить кофе, воды или перекусить."},
 		]},
 ]
 const CAT_QUESTIONS := {
@@ -140,6 +140,15 @@ func briefing() -> Array:
 
 func incidents() -> Array:
 	return EVENTS + carried_cases
+
+
+func caller_avatar(source_id: String) -> String:
+	if source_id in [INTRO + "-chat", DEBRIEF + "-chat"]:
+		return "masculine"
+	for event: Dictionary in incidents():
+		if event.id == source_id:
+			return event.get("avatar", "neutral")
+	return "neutral"
 
 
 func first_case_minute() -> int:
@@ -264,6 +273,7 @@ func begin() -> void:
 	session.dispatch_resolved.connect(_dispatch_arrived)
 	session.call_changed.connect(_call_changed)
 	session.call_declined.connect(_call_declined)
+	session.case_declined.connect(_skip_declined_briefing)
 	surveillance.changed.connect(func() -> void: presentation_changed.emit())
 	if not session.is_ended():
 		if _intro_delay > 0.0 and not _finished_briefing:
@@ -401,6 +411,15 @@ func skip_briefing() -> void:
 	if session.call.get("tag") == INTRO:
 		session.end_call()
 	presentation_changed.emit()
+
+
+func _skip_declined_briefing(case_id: String) -> void:
+	if session.case_by_id(case_id).get("source_id") == INTRO + "-chat":
+		skip_briefing()
+
+
+func failed() -> bool:
+	return false
 
 
 func _offer(event: Dictionary) -> void:
@@ -557,18 +576,18 @@ func _dispatch_arrived(action: Dictionary) -> void:
 			if action.destination == "correct":
 				_fail_crew_dispatch(action, "Это не по нашей части. Сюда нужна бригада «%s». Возвращаемся на базу." % tr(event.crew))
 			else:
-				session.add_case_message(case_id, "Crew", "По этому адресу вызов не подтвердился. Возвращаемся.")
+				session.add_crew_message(crew_id, "Crew", "По этому адресу вызов не подтвердился. Возвращаемся.", case_id)
 				session.return_crew(crew_id)
 			return
 		if event.id == CAT:
 			var prepared: bool = action.details.has(CAT_QUESTIONS.looks[0]) and action.details.has(CAT_QUESTIONS.stay[0])
 			outcomes[CAT] = prepared
 			if prepared:
-				session.add_case_message(case_id, "Crew", "Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке.")
+				session.add_crew_message(crew_id, "Crew", "Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке.", case_id)
 				session.add_case_message(case_id, "Resident", "Плюша со мной! Спасибо вам огромное.")
 				session.add_case_message(case_id, "Resident", ":smile:")
 			else:
-				session.add_case_message(case_id, "Crew", "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно.")
+				session.add_crew_message(crew_id, "Crew", "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно.", case_id)
 				session.add_case_message(case_id, "Resident", "Плюша убежала на улицу…")
 				session.add_case_message(case_id, "Resident", ":cry:")
 		else:
@@ -578,7 +597,7 @@ func _dispatch_arrived(action: Dictionary) -> void:
 
 
 func _fail_crew_dispatch(action: Dictionary, explanation: String) -> void:
-	session.add_case_message(action.case_id, "Crew", explanation)
+	session.add_crew_message(action.responder, "Crew", explanation, action.case_id)
 	if session.has_active_police_report(action.case_id):
 		for event: Dictionary in incidents():
 			if event.id == action.source_id and event.get("police", false):
@@ -645,11 +664,11 @@ func _tick_fatigue(now: int) -> void:
 		misperception.emit(cue)
 
 
-func use_supply(index: int, local: bool = false) -> void:
+func use_supply(index: int, local: bool = false) -> bool:
 	var supply: Dictionary = SUPPLIES[index]
 	var available: int = shop.local_available(supply.id) if local else shop.inventory[supply.id]
 	if session.is_ended() or stamina[supply.need] >= 100.0 or available <= 0:
-		return
+		return false
 	stamina[supply.need] = minf(100.0, float(stamina[supply.need]) + float(supply.gain))
 	if local:
 		shop.consume_local(supply.id)
@@ -659,6 +678,7 @@ func use_supply(index: int, local: bool = false) -> void:
 	_update_supply_warnings()
 	presentation_changed.emit()
 
+	return true
 
 func _update_supply_warnings() -> void:
 	for need in NEED_WARNINGS:

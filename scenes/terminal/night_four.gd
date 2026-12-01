@@ -2,34 +2,37 @@ class_name NightFour
 extends NightThree
 
 signal final_message_due
+signal intercom_changed
 
 const FIRST_REQUEST := 48
 const FINAL_MESSAGE_MINUTE := 342
 const DITCH := "n4-ditch"
+const DITCH_MINUTE := 273
+const DELIVERY_WAIT_MINUTES := 44
 
 const REQUESTS := [
-	{"id": "n4-entrance", "minute": FIRST_REQUEST, "name": "Джулия Кент", "address": "cedar-43",
+	{"id": "n4-entrance", "minute": FIRST_REQUEST, "name": "Джулия Кент", "avatar": "feminine", "address": "cedar-43",
 		"street": "Сидар-стрит, 43", "unit": "Второй подъезд", "issue": "Нет света у входа",
 		"crew": "Electric 01",
 		"text": "Сидар-стрит, 43, второй подъезд. Фонарь над дверью погас, а ступеньки обледенели. В самом подъезде свет есть.",
 		"done": "Фонарь снова горит. Теперь со двора видно, где начинаются ступеньки."},
-	{"id": "n4-hot-water", "minute": 107, "name": "Айрин Уэллс", "address": "park-31",
+	{"id": "n4-hot-water", "minute": 107, "name": "Айрин Уэллс", "avatar": "feminine", "address": "park-31",
 		"street": "Парк-авеню, 31", "unit": "Квартира 6", "issue": "Нет горячей воды",
 		"crew": "Plumbing 01", "phone": true, "voice": "female",
 		"text": "Парк-авеню, 31, шестая квартира. Горячая вода утром ещё была, а теперь из крана идёт только холодная. У соседей снизу то же самое.",
 		"done": "Сантехники проверили стояк. Горячая вода снова пошла."},
-	{"id": "n4-water-meter", "minute": 163, "name": "Роберт Грин", "address": "mill-17",
+	{"id": "n4-water-meter", "minute": 163, "name": "Роберт Грин", "avatar": "masculine", "address": "mill-17",
 		"street": "Милл-стрит, 17", "unit": "Подвал", "issue": "Вода поднимается в подвале",
 		"crew": "Plumbing 01", "priority": "urgent", "window": 51,
 		"text": "У нас на Милл-стрит, 17, течёт перед счётчиком в подвале. Вода уже у ножек стеллажа. Ключ от подвала у меня.",
 		"done": "Протечку перекрыли до того, как вода дошла до лестницы.",
 		"expiry": "Аварийная служба здания перекрыла воду. Подвал успело затопить."},
-	{"id": "n4-flicker", "minute": 179, "name": "Луис Морган", "address": "grove-29",
+	{"id": "n4-flicker", "minute": 179, "name": "Луис Морган", "avatar": "masculine", "address": "grove-29",
 		"street": "Гроув-стрит, 29", "unit": "Подъезд", "issue": "Мигает свет в подъезде",
 		"crew": "Electric 01",
 		"text": "Гроув-стрит, 29. На первом этаже гаснут лампы, хотя в квартирах свет есть. Запаха гари нет.",
 		"done": "Электрики нашли неисправность в линии подъезда. Свет больше не гаснет."},
-	{"id": DITCH, "minute": 273, "name": "Ночной сторож", "address": "lake-58",
+	{"id": DITCH, "minute": DITCH_MINUTE, "name": "Ночной сторож", "avatar": "masculine", "address": "lake-58",
 		"street": "Лейк-роуд, 58", "unit": "Поворот за остановкой", "issue": "Фары светят из кювета",
 		"phone": true, "police": true, "priority": "urgent", "window": 57,
 		"text": "Лейк-роуд, 58, за остановкой. Из кювета светят фары. С дороги машины не видно. Мне спуститься посмотреть?",
@@ -61,11 +64,12 @@ const REQUEST_QUESTIONS := {
 }
 
 const FOURTH_BRIEF := [
-	{"line": "Привет. Вчера жаловались на свет в двух домах. Если заявки пойдут одновременно, начни с тех, где есть срок. И держи наружную дверь на замке. Утром заберу журнал.",
+	{"line": "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок. Курьеров теперь можно проверить через домофон на первой камере. Спроси номер и состав, потом сверь их в магазине. Дверь запирай, пока кто-то у входа. Утром заберу журнал.",
 		"app": "Dispatch", "label": "Очередь заявок", "steps": [
 			{"target": "dispatch/queue", "tip": "У срочных заявок указан срок. Если помощь нужна сразу, разбери их в первую очередь."},
 		]},
 ]
+var _entry_visit: Dictionary = {}
 
 
 func briefing() -> Array:
@@ -99,11 +103,168 @@ func knock_minute() -> int:
 	return 251
 
 
+func snapshot() -> Dictionary:
+	var data := super.snapshot()
+	data.entry_visit = _entry_visit.duplicate(true)
+	return data
+
+
+func restore(data: Dictionary) -> void:
+	super.restore(data)
+	_entry_visit = data.get("entry_visit", {})
+	if not data.has("entry_visit") and session.minute >= courier_minute():
+		scene_events.false_courier = true
+
+
+func begin() -> void:
+	if _entry_visit.is_empty() and courier_at_door():
+		_prepare_entry_visit({}, session.minute)
+	if int(_entry_visit.get("order", 0)) > 0:
+		_visitor_feed(0, courier_feed_name())
+	super.begin()
+
+
+func can_start_false_delivery(now: int) -> bool:
+	return now >= courier_minute() and now < DITCH_MINUTE and not scene_events.has("false_courier") \
+		and shop.entrance_order().is_empty()
+
+
+func arrival_blocked() -> bool:
+	return super.arrival_blocked() or can_start_false_delivery(session.minute)
+
+
+func courier_feed_name() -> String:
+	return _entry_visit.get("feed", "cam_01_courier")
+
+
+func courier_wait_minutes() -> int:
+	return 48
+
+
+func courier_try_delay() -> int:
+	return 30
+
+
+func _start_courier(now: int) -> void:
+	scene_events.false_courier = true
+	_prepare_entry_visit({}, now)
+	super._start_courier(now)
+	intercom_changed.emit()
+
+
+func _clear_courier() -> void:
+	_entry_visit.clear()
+	super._clear_courier()
+	intercom_changed.emit()
+
+
 func _scenario_tick(now: int) -> void:
+	_update_real_delivery(now)
 	super._scenario_tick(now)
 	if now >= FINAL_MESSAGE_MINUTE and not scene_events.has("final_message"):
 		scene_events.final_message = true
 		final_message_due.emit()
+
+
+func delivery_at_entrance() -> bool:
+	return not _entry_visit.is_empty() and not session.is_ended()
+
+
+func intercom_available() -> bool:
+	return delivery_at_entrance() and (not outage or surveillance.emergency_doors)
+
+
+func intercom_answer(question: String) -> String:
+	return str(_entry_visit.get(question, "")) if _entry_visit.get(question + "_asked", false) else ""
+
+
+func ask_intercom(question: String) -> void:
+	if not intercom_available() or question not in ["number", "contents"] or _entry_visit.get(question + "_asked", false):
+		return
+	_entry_visit[question + "_asked"] = true
+	intercom_changed.emit()
+	session.changed.emit()
+
+
+func dismiss_delivery() -> void:
+	if not intercom_available():
+		return
+	if courier_at_door():
+		_clear_courier()
+	else:
+		_send_real_delivery_away()
+	session.changed.emit()
+
+
+func collect_delivery() -> bool:
+	var number := int(_entry_visit.get("order", 0))
+	if not delivery_at_entrance() or number <= 0 or surveillance.door_state(0) != SurveillanceSystem.Door.OPEN:
+		return false
+	if not shop.collect_order(number):
+		return false
+	_clear_real_delivery()
+	return true
+
+
+func _update_real_delivery(now: int) -> void:
+	if courier_at_door() or intruder_in_corridor():
+		return
+	var order := shop.entrance_order()
+	if order.is_empty():
+		if int(_entry_visit.get("order", 0)) > 0:
+			_clear_real_delivery()
+		return
+	if _entry_visit.is_empty():
+		_prepare_entry_visit(order, now)
+		_visitor_feed(0, courier_feed_name())
+		visitor_changed.emit(0, true)
+		session.notice.emit("Cameras", "channel/0", "Стук у входа", "За дверью говорят: «Доставка».")
+		intercom_changed.emit()
+	elif now >= int(_entry_visit.until):
+		_send_real_delivery_away()
+
+
+func _send_real_delivery_away() -> void:
+	if shop.send_delivery_away(int(_entry_visit.get("order", 0)), session.minute):
+		_clear_real_delivery()
+
+
+func _clear_real_delivery() -> void:
+	_entry_visit.clear()
+	surveillance.set_feed(0, null)
+	visitor_changed.emit(0, false)
+	intercom_changed.emit()
+
+
+func _prepare_entry_visit(order: Dictionary, now: int) -> void:
+	var real := not order.is_empty()
+	var actual_number := int(order.get("number", 0))
+	var stated_number := actual_number
+	var items := PackedStringArray()
+	if real:
+		var error := randi_range(0, 7)
+		if error == 0:
+			stated_number += 1
+		for line: Dictionary in order.lines:
+			var quantity := int(line.quantity) + int(error == 1 and items.is_empty())
+			items.append("%s ×%d" % [ShopAccount.PRODUCTS[line.id].name, quantity])
+	else:
+		stated_number = shop.next_number + 1
+		var expected_order: Dictionary = {}
+		for expected in shop.orders:
+			if expected.group == "supplies" and expected.status in ["placed", "transit", "delayed"]:
+				expected_order = expected
+				break
+		if expected_order.is_empty():
+			var guessed_item: String = ["coffee", "water", "food"].pick_random()
+			items.append("%s ×%d" % [ShopAccount.PRODUCTS[guessed_item].name, randi_range(1, 2)])
+		else:
+			stated_number = int(expected_order.number) + randi_range(0, 2)
+			for line: Dictionary in expected_order.lines:
+				items.append("%s ×%d" % [ShopAccount.PRODUCTS[line.id].name, int(line.quantity) + int(items.is_empty())])
+	var coat := randi_range(0, 2) < (1 if real else 2)
+	_entry_visit = {"order": actual_number, "number": shop.order_caption(stated_number), "contents": ", ".join(items),
+		"feed": "cam_01_stranger" if coat else "cam_01_courier", "until": now + DELIVERY_WAIT_MINUTES}
 
 
 func _dispatch_arrived(action: Dictionary) -> void:

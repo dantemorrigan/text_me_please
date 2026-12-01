@@ -16,6 +16,8 @@ const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 @onready var main_panel: Control = %Main
 @onready var settings_panel: Control = %Settings
 @onready var shift_panel: Control = %Shift
+@onready var night_number: Label = %NightNumber
+@onready var boot_progress: ProgressBar = %BootProgress
 @onready var start_button: Button = %Start
 @onready var continue_button: Button = %Continue
 @onready var no_save: Label = %NoSave
@@ -215,14 +217,11 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	main_panel.hide()
 	save_panel.hide()
 	header.hide()
-	shift_panel.show()
 	_stop_menu_music()
-	terminal_feedback.play()
-	hard_drive_boot.play()
-	await get_tree().create_timer(0.42).timeout
+	_show_gameplay(true)
+	await _play_shift_intro(1 if carried_account == null else carried_account.shift, data.is_empty())
 	if quitting:
 		return
-	shift_panel.hide()
 	desktop = DESKTOP.instantiate() as DispatchDesktop
 	desktop.play_night_one = true
 	desktop.saving_enabled = true
@@ -233,30 +232,92 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	desktop.loaded_shift = data
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.next_night_requested.connect(_start_next_night)
+	desktop.restart_night_requested.connect(_restart_night)
 	desktop.shutdown_finished.connect(_exit_game)
 	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
 	desktop.wallpaper_changed.connect(_on_wallpaper_changed)
-	_show_gameplay(true)
 	$Gameplay.add_child(desktop)
 	$Gameplay.move_child(desktop, 0)
+	var reveal := create_tween()
+	reveal.tween_property(shift_panel, "modulate:a", 0.0, 0.26)
+	await reveal.finished
+	shift_panel.hide()
 	_starting_shift = false
 
 
+func _play_shift_intro(number: int, new_night: bool) -> void:
+	var card: Control = $Shift/NightCard
+	var line: ColorRect = $Shift/Phosphor
+	var boot: Control = $Shift/Boot
+	shift_panel.modulate.a = 1.0
+	shift_panel.show()
+	boot.hide()
+	line.hide()
+	card.visible = new_night
+	if new_night:
+		night_number.text = "Ночь %d" % number
+		card.modulate.a = 0.0
+		var title := create_tween().set_trans(Tween.TRANS_SINE)
+		title.tween_property(card, "modulate:a", 1.0, 0.18)
+		title.tween_interval(1.05)
+		title.tween_property(card, "modulate:a", 0.0, 0.22)
+		await title.finished
+		card.hide()
+	if quitting:
+		return
+	terminal_feedback.play()
+	line.modulate.a = 1.0
+	line.show()
+	var turn_on := create_tween()
+	turn_on.tween_property(line, "modulate:a", 0.0, 0.20)
+	await turn_on.finished
+	line.hide()
+	if quitting:
+		return
+	hard_drive_boot.play()
+	boot.modulate.a = 0.0
+	boot.pivot_offset = boot.size * 0.5
+	boot.scale.y = 0.015
+	boot_progress.value = 0
+	boot.show()
+	var booting := create_tween().set_parallel(true)
+	booting.tween_property(boot, "modulate:a", 1.0, 0.18)
+	booting.tween_property(boot, "scale:y", 1.0, 0.22).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	booting.tween_property(boot_progress, "value", 100.0, 0.83).set_trans(Tween.TRANS_QUAD)
+	await booting.finished
+
+
 func _start_next_night() -> void:
-	if (_starting_shift or not is_instance_valid(desktop) or not desktop.night.summary_ready
+	if (_starting_shift or not is_instance_valid(desktop) or not desktop.night.summary_ready or desktop.night.failed()
 			or desktop.shop_account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT):
 		return
 	var account := desktop.shop_account
 	var angry := desktop.personal_inbox.answered_angry()
 	var carryover := desktop.night.handoff_cases()
 	var personal_carryover := desktop.personal_inbox.blue_cat_state()
+	_discard_desktop()
+	account.start_shift()
+	_start_shift({}, account, angry, carryover, personal_carryover)
+
+
+func _restart_night() -> void:
+	if _starting_shift or not is_instance_valid(desktop) or not desktop.night.failed():
+		return
+	var checkpoint := desktop.restart_checkpoint()
+	var account := ShopAccount.new()
+	account.restore(checkpoint.shop)
+	var carryover: Array[Dictionary] = []
+	carryover.assign(checkpoint.carried_cases)
+	_discard_desktop()
+	_start_shift({}, account, checkpoint.johnny_angry, carryover, checkpoint.personal)
+
+
+func _discard_desktop() -> void:
 	desktop.saving_enabled = false
 	desktop.stop_audio()
 	desktop.hide()
 	desktop.queue_free()
 	desktop = null
-	account.start_shift()
-	_start_shift({}, account, angry, carryover, personal_carryover)
 
 
 func _show_gameplay(active: bool) -> void:

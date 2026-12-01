@@ -18,6 +18,7 @@ const COURIER_FEED := FEED_PATH + "cam_01_courier"
 var selected := 0
 var doors_without_power := false
 var emergency_doors := false
+var lock_is_cooling: Callable
 var _signals: Array[SignalState] = [SignalState.ONLINE, SignalState.ONLINE, SignalState.ONLINE]
 var _restart_generations: Array[int] = [0, 0, 0]
 var _replacement_feeds: Dictionary[int, Texture2D] = {}
@@ -25,10 +26,14 @@ var _replacement_videos: Dictionary[int, VideoStream] = {}
 var _feed_images: Dictionary[String, Texture2D] = {}
 var _feed_videos: Dictionary[String, VideoStream] = {}
 var _doors: Dictionary[StringName, Door] = {&"street": Door.CLOSED, &"office": Door.CLOSED}
+var holding_office_latch := false
 
 
 func snapshot() -> Dictionary:
-	return {"selected": selected, "signals": _signals, "doors": _doors}
+	var saved_doors := _doors.duplicate()
+	if holding_office_latch:
+		saved_doors[&"office"] = Door.CLOSED
+	return {"selected": selected, "signals": _signals, "doors": saved_doors}
 
 
 func restore(data: Dictionary) -> void:
@@ -37,6 +42,7 @@ func restore(data: Dictionary) -> void:
 		# An interrupted restart will be started again after the monitor is bound.
 		_signals[index] = SignalState.OFFLINE if data.signals[index] == SignalState.RESTARTING else data.signals[index]
 	_doors.assign(data.doors)
+	holding_office_latch = false
 
 
 func channel(index: int) -> Dictionary:
@@ -120,6 +126,14 @@ func door_state(index: int) -> Door:
 	return _doors.get(CHANNELS[index].door, Door.CLOSED)
 
 
+func can_engage_lock(index: int) -> bool:
+	return CHANNELS[index].door != &"" and (not lock_is_cooling.is_valid() or not lock_is_cooling.call(index))
+
+
+func powered_lock_engaged(index: int) -> bool:
+	return door_state(index) == Door.LOCKED and (index != 1 or not holding_office_latch)
+
+
 func toggle_door(index: int) -> void:
 	if not can_control_door(index):
 		return
@@ -147,19 +161,32 @@ func force_door(index: int, state: Door) -> void:
 
 
 func toggle_office_lock_from_inside() -> void:
-	_toggle_local_lock(1)
+	match door_state(1):
+		Door.CLOSED:
+			holding_office_latch = true
+			_set_door(1, Door.LOCKED)
+		Door.LOCKED:
+			_set_door(1, Door.CLOSED)
+
+
+func release_office_latch() -> void:
+	if holding_office_latch:
+		_set_door(1, Door.CLOSED)
 
 
 func _toggle_local_lock(index: int) -> void:
 	match door_state(index):
 		Door.CLOSED:
-			_set_door(index, Door.LOCKED)
+			if can_engage_lock(index):
+				_set_door(index, Door.LOCKED)
 		Door.LOCKED:
 			_set_door(index, Door.CLOSED)
 
 
 func _set_door(index: int, state: Door) -> void:
 	var door: StringName = CHANNELS[index].door
+	if door == &"office" and state != Door.LOCKED:
+		holding_office_latch = false
 	_doors[door] = state
 	changed.emit()
 	door_actuated.emit(door, state)

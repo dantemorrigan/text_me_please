@@ -261,7 +261,7 @@ func _build_orders() -> void:
 		var number: int = order.number
 		var entry := TerminalUI.button(list, "", _select_order.bind(number), "QueueButton", "", 70)
 		entry.set_meta("shop_focus", "order/%d" % number)
-		var status: String = ShopAccount.STATUS_LABELS[order.status]
+		var status := _order_status_label(order)
 		var wrapper := TerminalUI.column(TerminalUI.button_content(entry, "%s · %s" % [account.order_caption(number), status]), 2)
 		wrapper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var heading := TerminalUI.row(wrapper)
@@ -269,13 +269,13 @@ func _build_orders() -> void:
 		var name := TerminalUI.label(heading, account.order_caption(number), 15, true)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		_money_label(heading, order.total, 13)
-		_status(wrapper, order.status)
+		_status(wrapper, order.status, status)
 		TerminalUI.timestamp(wrapper, account.time_window(order))
 		if number == selected_order:
 			TerminalUI.select(entry, "queue_row")
 	var order := account.order_by_number(selected_order)
 	_total_row(detail, account.order_caption(order.number), order.total, 21, TerminalUI.GREEN)
-	_status(detail, order.status)
+	_status(detail, order.status, _order_status_label(order))
 	TerminalUI.muted(detail, "Смена %d · оформлен в %s" % [order.ordered_shift, account.time_label(order.placed)])
 	TerminalUI.muted(detail, account.time_window(order))
 	TerminalUI.label(detail, "Состав", 15, true)
@@ -290,8 +290,8 @@ func _build_orders() -> void:
 		var name := TerminalUI.wrapped(row, description)
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		TerminalUI.label(row, "×%d" % line.quantity, 15, true)
-	if order.status == "arrived":
-		TerminalUI.muted(detail, "Заказ ждёт у главного входа.")
+	if order.status == "arrived" or (account.shift >= 4 and order.group == "supplies" and order.status in ["placed", "transit", "delayed"]):
+		TerminalUI.muted(detail, "Сверь номер и состав заказа через домофон." if account.shift >= 4 else "Заказ ждёт у главного входа.")
 		var cameras := TerminalUI.button(detail, "Открыть камеры", _open_cameras, "", "camera", 40)
 		TerminalUI.emphasis(cameras, TerminalUI.BLUE)
 
@@ -336,12 +336,20 @@ func _product_icon(parent: Node, id: String) -> void:
 	parent.add_child(icon)
 
 
-func _status(parent: Node, key: String) -> void:
+func _order_status_label(order: Dictionary) -> String:
+	if account.shift >= 4 and order.group == "supplies" and order.status in ["placed", "transit", "delayed", "arrived"]:
+		return "Доставка ожидается"
+	return ShopAccount.STATUS_LABELS[order.status]
+
+
+func _status(parent: Node, key: String, caption: String = "") -> void:
 	var accent: String = {
 		"placed": "Sent", "transit": "Returning", "arrived": "Verified", "received": "Verified",
-		"delayed": "Urgent", "waiting": "Sent", "installed": "Verified",
+		"delayed": "Urgent", "waiting": "Sent", "installed": "Verified", "returned": "Declined",
 	}.get(key, "")
-	TerminalUI.status_label(parent, ShopAccount.STATUS_LABELS[key], accent)
+	if caption == "Доставка ожидается":
+		accent = "Returning"
+	TerminalUI.status_label(parent, ShopAccount.STATUS_LABELS[key] if caption.is_empty() else caption, accent)
 
 
 func _money_label(parent: Node, cents: int, size: int, color: Color = TerminalUI.GREEN) -> Label:

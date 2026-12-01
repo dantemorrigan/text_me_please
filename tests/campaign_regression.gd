@@ -1,0 +1,262 @@
+extends SceneTree
+## Run with Godot's --headless --path <project> --script res://tests/campaign_regression.gd.
+## The title screen and autosave use a separate user directory for this run.
+
+const MENU := preload("res://scenes/main_menu.tscn")
+const TEST_DIRECTORY := "Fallsboro Campaign QA"
+
+var _menu: Control
+
+
+func _initialize() -> void:
+	ProjectSettings.set_setting("application/config/use_custom_user_dir", true)
+	ProjectSettings.set_setting("application/config/custom_user_dir_name", "%s %d" % [TEST_DIRECTORY, OS.get_process_id()])
+	call_deferred("_run")
+
+
+func _require(condition: bool, detail: String) -> void:
+	if not condition:
+		push_error(detail)
+		quit(1)
+		assert(condition, detail)
+
+
+func _advance(ui: DispatchDesktop, minute: int) -> void:
+	_require(minute >= ui.session.minute, "Test clock cannot go backwards")
+	ui.session.advance_minutes(minute - ui.session.minute)
+
+
+func _case(ui: DispatchDesktop, source: String) -> Dictionary:
+	var id: String = ui.session.incoming.get(source, {}).get("case_id", "")
+	var record := ui.session.case_by_id(id)
+	_require(not record.is_empty(), "Expected case for " + source)
+	return record
+
+
+func _crew(ui: DispatchDesktop, source: String, crew: String) -> void:
+	_require(ui.session.assign_crew(_case(ui, source).id, crew), "Assignment failed for " + source)
+
+
+func _patrol(ui: DispatchDesktop, source: String) -> void:
+	var id: String = _case(ui, source).id
+	var reason := ui.night.referral_reason(id)
+	_require(ui.session.send_police_report("", reason, "Urgent", id), "Police request failed for " + source)
+	_require(not ui.session.send_police_report("", reason, "Urgent", id), "Duplicate patrol request must be rejected")
+	var report: Dictionary = ui.session.police_reports[0]
+	ui.session.deliver_police_reply(report.id, "Unit Dispatched", "Патруль выехал.")
+
+
+func _button(parent: Node, caption: String) -> Button:
+	for candidate: Button in parent.find_children("*", "Button", true, false):
+		if candidate.text == caption:
+			return candidate
+	return null
+
+
+func _opening(number: int) -> DispatchDesktop:
+	await create_timer(0.45).timeout
+	_require(_menu.night_number.is_visible_in_tree() and _menu.night_number.text == "Ночь %d" % number, "Missing title card")
+	await create_timer(1.40).timeout
+	_require(_menu.get_node("Shift/Boot").is_visible_in_tree() and not _menu.night_number.is_visible_in_tree(), "Missing boot screen")
+	await create_timer(1.10).timeout
+	var ui: DispatchDesktop = _menu.desktop
+	_require(ui != null and ui.shop_account.shift == number and ui.session.minute == 0, "Wrong starting shift")
+	_require(ui.active_app.is_empty(), "Night must start on the desktop")
+	ui.clock_timer.stop()
+	ui.night.skip_briefing()
+	return ui
+
+
+func _finish(ui: DispatchDesktop, next: int) -> void:
+	_advance(ui, DispatchSession.SHIFT_END)
+	await process_frame
+	_require(ui.active_app == "End of Shift" and ui.night.summary_ready, "Shift must reach a successful handoff")
+	var balance := ui.shop_account.balance
+	_require(ui.night.summary_wage > 0 and ui.shop_account.paid_shift == ui.shop_account.shift, "Pay must reflect completed work")
+	ui.session.finish_shift()
+	_require(ui.shop_account.balance == balance, "Shift must pay only once")
+	if next > ShopAccount.LAST_CAMPAIGN_SHIFT:
+		_require(_button(ui.page, "Начать ночь %d" % next) == null, "The demo must end after the fourth shift")
+		return
+	var button := _button(ui.page, "Начать ночь %d" % next)
+	_require(button != null and button.get_global_rect().size.y >= 48, "Missing primary next-night button")
+	button.pressed.emit()
+
+
+func _night_one(ui: DispatchDesktop) -> void:
+	_require(ui.shop_account.balance == 500, "New campaign starting balance")
+	_advance(ui, 45)
+	var cat := _case(ui, NightOne.CAT)
+	for entry: Array in NightOne.CAT_QUESTIONS.values():
+		ui.session.add_case_message(cat.id, "Resident", entry[1])
+	_require(not ui.session.assign_crew(cat.id, "Electric 01"), "Known mismatch must be rejected before departure")
+	_require(ui.session.crew_by_id("Electric 01").messages.back().case_id == cat.id, "Refusal must link the case in the crew chat")
+	_crew(ui, NightOne.CAT, "Plumbing 01")
+	_require(not ui.session.assign_crew(cat.id, "Electric 01"), "Duplicate crew assignment must be rejected")
+	for entry: Array in NightOne.CAT_QUESTIONS.values():
+		ui.night.forward_crew_update("Plumbing 01", cat.id, entry[0])
+	_advance(ui, 100)
+	_require(ui.night.outcomes.get(NightOne.CAT, false), "Crew must rescue Lena's cat after both tips")
+	_require(not cat.messages.any(func(message: Dictionary) -> bool: return message.role == "Crew"), "Crew chat leaked into applicant history")
+	_advance(ui, 135)
+	_crew(ui, "n1-light", "Electric 01")
+	_advance(ui, 225)
+	_crew(ui, "n1-water", "Plumbing 01")
+	_advance(ui, NightOne.PERSONAL_MESSAGE_MINUTE)
+	_require(ui.personal_inbox.contact_name() == "Джонни", "Johnny must appear near shift end")
+	ui.personal_inbox.answer(true)
+	ui._stand_button.pressed.emit()
+	ui._move_in_room("office_door")
+	ui._office_view.latch.pressed.emit()
+	await create_timer(4.6).timeout
+	_require(ui.personal_inbox.answered_angry() and ui.rebooting, "Angry reply must reboot the PC")
+	_require(ui.modal_kind == "office_door" and ui.surveillance.holding_office_latch, "PC reboot must leave the player and latch at the door")
+	await create_timer(1.9).timeout
+	_require(not ui.rebooting and ui.modal_kind == "office_door", "PC recovery must leave the physical scene open")
+	ui.android_back()
+	ui.android_back()
+	_require(ui.modal_kind.is_empty() and not ui.surveillance.holding_office_latch, "Back must traverse the room and release the latch")
+	await _finish(ui, 2)
+
+
+func _night_two(ui: DispatchDesktop) -> void:
+	var night := ui.night as NightTwo
+	_advance(ui, 48)
+	_patrol(ui, NightTwo.PIZZA)
+	_advance(ui, 71)
+	_require(not night.outcomes.has(NightTwo.PIZZA), "Police must spend time travelling")
+	_advance(ui, 103)
+	_require(night.outcomes.get(NightTwo.PIZZA, false), "Patrol must rescue Emily")
+	_crew(ui, NightTwo.ROOF, "Plumbing 01")
+	_advance(ui, 145)
+	_patrol(ui, NightTwo.SUBSTATION)
+	_advance(ui, 170)
+	_require(_case(ui, NightTwo.SUBSTATION).resolution == "resolved", "Patrol must close Ray's original case")
+	_crew(ui, NightTwo.SUBSTATION_CHECK, "Electric 01")
+	_advance(ui, NightTwo.SCHEDULED_OUTAGE_MINUTE)
+	_require(night.outage and ui.session.dispatch_suspended, "Overload must suspend dispatch")
+	night.restart_generator()
+	_advance(ui, 207)
+	_require(not night.outage, "Generator must restore power")
+	_advance(ui, 235)
+	ui.session.close_case(_case(ui, NightTwo.FALSE_CALL).id)
+	_require(_case(ui, NightTwo.FALSE_CALL).resolution == "false_call_declined", "Correct whiskey refusal must not count as a failure")
+	_advance(ui, 274)
+	night.request_sleeper_police()
+	_advance(ui, NightTwo.PHOTO_MINUTE)
+	_require(night.sleeper_until == -1 and ui.personal_inbox.contact_name() != "Джонни", "Sleeper patrol and crash-photo branch")
+	_require(ui.personal_inbox.messages.size() == 1, "Angry Johnny branch must unlock the crash photo")
+	ui.personal_inbox.open_photo()
+	_require(ui.personal_inbox.photo_opened, "Crash photo must be viewable")
+	await _finish(ui, 3)
+
+
+func _night_three(ui: DispatchDesktop) -> void:
+	var night := ui.night as NightThree
+	_advance(ui, 61)
+	_crew(ui, NightThree.RED_LEAK, "Plumbing 01")
+	_advance(ui, 126)
+	_require(_case(ui, NightThree.RED_LEAK).status == "Closed", "Martin's case must resolve")
+	_crew(ui, "n3-no-heat", "Plumbing 01")
+	_advance(ui, 140)
+	_patrol(ui, NightThree.PARTY)
+	_advance(ui, 190)
+	_require(not _case(ui, NightThree.PARTY).messages.any(func(message: Dictionary) -> bool: return message.role == "Police Desk"),
+		"Police follow-up must stay in the police channel")
+	_require(ui.session.police_messages.any(func(message: Dictionary) -> bool: return message.text.contains("подростки")),
+		"Police follow-up must be present in the police channel")
+	_require(ui.personal_inbox.is_blue_cat(), "Blue Cat must appear in Personal")
+	ui._stand_button.pressed.emit()
+	ui._move_in_room("office_door")
+	ui._office_view.latch.pressed.emit()
+	_advance(ui, NightThree.COURIER_MINUTE + 1)
+	_require(night.courier_at_door() and night.outage, "False courier must appear even during a power outage")
+	_advance(ui, 225)
+	_require(not night.failed() and not night.intruder_in_corridor(), "Manual latch must repel an intruder during the outage")
+	ui.android_back()
+	ui.android_back()
+	_advance(ui, NightThree.KNOCK_MINUTE)
+	night.peek_at_silhouette()
+	_require(night.silhouette == NightThree.Silhouette.SEEN, "Silhouette must be visible on the first look")
+	night.look_away_from_silhouette()
+	night.peek_at_silhouette()
+	_require(night.silhouette == NightThree.Silhouette.GONE, "Silhouette must disappear after looking away")
+	_advance(ui, 301)
+	_crew(ui, "n3-hall", "Electric 01")
+	await _finish(ui, 4)
+
+
+func _night_four(ui: DispatchDesktop) -> void:
+	var night := ui.night as NightFour
+	_require(ui.personal_inbox.is_blue_cat(), "Blue Cat must persist across the night transition")
+	_require(ui.shop_account.add("water", 1), "Water is available")
+	var orders := ui.shop_account.checkout(0)
+	_require(orders.size() == 1, "Checkout must produce one order")
+	_advance(ui, 15)
+	_require(night.intercom_available() and night.intercom_answer("number").is_empty(), "Genuine courier must answer on request")
+	night.ask_intercom("number")
+	night.ask_intercom("contents")
+	_require(night.intercom_answer("number").contains("%03d" % orders[0]), "Courier must know the order number")
+	_require(not night.collect_delivery(), "Collection through a closed door must fail")
+	ui.surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
+	var water: int = ui.shop_account.inventory.water
+	_require(night.collect_delivery() and not night.collect_delivery() and ui.shop_account.inventory.water == water + 1, "Delivery must be collected exactly once")
+	ui.surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
+	_advance(ui, 48)
+	_crew(ui, "n4-entrance", "Electric 01")
+	_advance(ui, 107)
+	_crew(ui, "n4-hot-water", "Plumbing 01")
+	_advance(ui, 179)
+	_crew(ui, "n4-flicker", "Electric 01")
+	_advance(ui, 195)
+	if night.outage:
+		night.restart_generator()
+	_advance(ui, night.courier_minute())
+	_require(night.courier_at_door() and night.intercom_available(), "False courier at the intercom")
+	night.dismiss_delivery()
+	_require(not night.courier_at_door() and not night.intruder_in_corridor(), "Player can reject the false courier")
+	_require(_case(ui, "n4-water-meter").resolution == "expired", "Unanswered urgent call must expire")
+	_advance(ui, NightFour.DITCH_MINUTE)
+	_patrol(ui, NightFour.DITCH)
+	_advance(ui, NightFour.FINAL_MESSAGE_MINUTE)
+	_require(night.outcomes.get(NightFour.DITCH, false) and night.scene_events.has("final_message"), "Ditch call and final story beat")
+	_require(ui.session.police_reports[0].status == "Closed"
+		and ui.session.police_messages.any(func(message: Dictionary) -> bool: return message.text.contains("ограждение")),
+		"The fourth-night patrol must deliver its result before the case closes")
+	await _finish(ui, 5)
+
+
+func _run() -> void:
+	_require(OS.get_user_data_dir().contains(TEST_DIRECTORY), "QA must run with isolated save data")
+	TranslationServer.set_locale("ru")
+	seed(31)
+	Engine.time_scale = 3.0
+	_menu = MENU.instantiate()
+	root.add_child(_menu)
+	_menu._start_shift()
+	await _night_one(await _opening(1))
+	await _night_two(await _opening(2))
+	await _night_three(await _opening(3))
+	await _night_four(await _opening(4))
+	_menu.desktop.save_automatically()
+	var saved := ShiftSaves.read(ShiftSaves.AUTO)
+	_require(saved.shop.shift == 4 and saved.session.minute == DispatchSession.SHIFT_END, "Final autosave must preserve the completed demo")
+	var ui: DispatchDesktop = _menu.desktop
+	ui._open_dialog("save_shift", {})
+	_require(_button(ui.modal_buttons, "Сохранить") != null, "Manual save button is available")
+	_require(ui.modal_body.get_child(0).text.begins_with("Ночь 4"), "Manual save must show the actual night")
+	_button(ui.modal_buttons, "Сохранить").pressed.emit()
+	_require(ShiftSaves.read(ShiftSaves.MANUAL).shop.shift == 4, "Manual save must preserve the completed demo")
+	_menu._return_from_desktop()
+	_menu._load_shift(ShiftSaves.MANUAL)
+	await create_timer(2.0).timeout
+	_require(_menu.desktop.active_app == "End of Shift" and _menu.desktop.shop_account.balance == saved.shop.balance,
+		"Reloading a completed night must keep the summary and paid balance")
+	_menu._return_from_desktop()
+	_menu._delete_save(ShiftSaves.MANUAL)
+	_require(not ShiftSaves.exists(ShiftSaves.MANUAL) and ShiftSaves.exists(ShiftSaves.AUTO), "Deleting the manual save must preserve autosave")
+	_menu._delete_save(ShiftSaves.AUTO)
+	_menu.queue_free()
+	await create_timer(4.0).timeout
+	print("PASS: four consecutive playable nights, branching story, dispatch, deliveries, survival, payout and autosave")
+	quit()

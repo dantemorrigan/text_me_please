@@ -10,7 +10,7 @@
 [ext_resource type="Texture2D" path="res://assets/menu/ui/selection_cursor.png" id="cursor"]
 [ext_resource type="FontFile" path="res://assets/menu/fonts/DejaVuSansMono.ttf" id="mono"]
 [ext_resource type="Texture2D" path="res://assets/menu/ui/logo_dispatch.png" id="logo_dispatch"]
-[ext_resource type="Texture2D" path="res://assets/menu/ui/logo_stepped.png" id="logo_stepped"]
+[ext_resource type="Texture2D" path="res://assets/terminal/branding/terminal_os.png" id="terminal_os"]
 [ext_resource type="AudioStream" path="res://assets/audio/menu_theme.ogg" id="music"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/server_hum.wav" id="hum"]
 [ext_resource type="AudioStream" path="res://assets/audio/sfx/tape_hiss.wav" id="hiss"]
@@ -126,11 +126,6 @@ shader_parameter/use_screen_mask = false
 [sub_resource type="AtlasTexture" id="dispatch_wordmark"]
 atlas = ExtResource("logo_dispatch")
 region = Rect2(56, 254, 2076, 212)
-filter_clip = true
-
-[sub_resource type="AtlasTexture" id="stepped_wordmark"]
-atlas = ExtResource("logo_stepped")
-region = Rect2(60, 20, 2040, 680)
 filter_clip = true
 
 [node name="MainMenu" type="Control"]
@@ -353,36 +348,6 @@ alignment = 0
 focus_neighbor_top = NodePath("../ResetSettings")
 focus_neighbor_bottom = NodePath("../MusicVolume")
 
-[node name="Shift" type="Control" parent="Screen"]
-unique_name_in_owner = true
-offset_left = 0.0
-offset_top = 0.0
-offset_right = 800.0
-offset_bottom = 600.0
-visible = false
-mouse_filter = 2
-
-[node name="SteppedLogo" type="TextureRect" parent="Screen/Shift"]
-texture_filter = 4
-offset_left = 128.0
-offset_top = 87.0
-offset_right = 672.0
-offset_bottom = 269.0
-mouse_filter = 2
-texture = SubResource("stepped_wordmark")
-expand_mode = 1
-stretch_mode = 5
-
-[node name="Status" type="Label" parent="Screen/Shift"]
-offset_left = 128.0
-offset_top = 303.0
-offset_right = 672.0
-offset_bottom = 350.0
-mouse_filter = 2
-text = "CONNECTING TO TERMINAL..."
-vertical_alignment = 1
-theme_override_font_sizes/font_size = 22
-
 [node name="VHS" type="ColorRect" parent="."]
 unique_name_in_owner = true
 offset_left = 106.0
@@ -423,6 +388,94 @@ anchor_right = 1.0
 anchor_bottom = 1.0
 material = SubResource("gameplay_crt_material")
 mouse_filter = 2
+
+[node name="Shift" type="ColorRect" parent="."]
+unique_name_in_owner = true
+visible = false
+z_index = 32
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0, 0, 0, 1)
+
+[node name="NightCard" type="CenterContainer" parent="Shift"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="Labels" type="VBoxContainer" parent="Shift/NightCard"]
+layout_mode = 2
+theme_override_constants/separation = 9
+
+[node name="Midnight" type="Label" parent="Shift/NightCard/Labels"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.69, 0.72, 0.68, 1)
+theme_override_fonts/font = ExtResource("mono")
+theme_override_font_sizes/font_size = 19
+text = "12:00 AM"
+horizontal_alignment = 1
+
+[node name="NightNumber" type="Label" parent="Shift/NightCard/Labels"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.91, 0.94, 0.88, 1)
+theme_override_fonts/font = ExtResource("mono")
+theme_override_font_sizes/font_size = 34
+horizontal_alignment = 1
+
+[node name="Phosphor" type="ColorRect" parent="Shift"]
+visible = false
+anchor_left = 0.18
+anchor_top = 0.5
+anchor_right = 0.82
+anchor_bottom = 0.5
+offset_top = -1.0
+offset_bottom = 1.0
+mouse_filter = 2
+color = Color(0.72, 0.86, 0.67, 1)
+
+[node name="Boot" type="ColorRect" parent="Shift"]
+visible = false
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0.018, 0.044, 0.029, 1)
+
+[node name="Center" type="CenterContainer" parent="Shift/Boot"]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+
+[node name="BootLayout" type="VBoxContainer" parent="Shift/Boot/Center"]
+layout_mode = 2
+custom_minimum_size = Vector2(240, 0)
+theme_override_constants/separation = 12
+
+[node name="OSLogo" type="TextureRect" parent="Shift/Boot/Center/BootLayout"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 53)
+mouse_filter = 2
+texture = ExtResource("terminal_os")
+expand_mode = 1
+stretch_mode = 5
+
+[node name="BootStatus" type="Label" parent="Shift/Boot/Center/BootLayout"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.68, 0.83, 0.64, 1)
+theme_override_fonts/font = ExtResource("mono")
+theme_override_font_sizes/font_size = 15
+text = "Загрузка терминала…"
+horizontal_alignment = 1
+
+[node name="BootProgress" type="ProgressBar" parent="Shift/Boot/Center/BootLayout"]
+unique_name_in_owner = true
+custom_minimum_size = Vector2(0, 4)
+layout_mode = 2
+mouse_filter = 2
+show_percentage = false
 
 [node name="Music" type="AudioStreamPlayer" parent="."]
 stream = ExtResource("music")

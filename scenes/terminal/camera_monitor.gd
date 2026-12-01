@@ -3,7 +3,7 @@ extends VBoxContainer
 
 signal restart_requested(index: int)
 signal order_received
-signal office_requested
+signal intercom_requested
 
 const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
@@ -19,7 +19,6 @@ var maintenance: VBoxContainer
 var visitor_panel: VBoxContainer
 var visitor_hint: Label
 var visitor_police: Button
-var visitor_door: Button
 var system: SurveillanceSystem
 var session: DispatchSession
 var shop_account: ShopAccount
@@ -90,8 +89,9 @@ func _ready() -> void:
 	system.changed.connect(_refresh)
 	session.clock_changed.connect(_update_timestamp)
 	if night_two != null:
-		night_two.visitor_changed.connect(_refresh.unbind(2))
+		night_two.visitor_changed.connect(_on_visitor_changed)
 		night_two.power_changed.connect(_refresh)
+		night_two.lock_load_changed.connect(_refresh)
 		session.changed.connect(_refresh_visitor)
 	if shop_account != null:
 		_courier_waiting = not shop_account.entrance_order().is_empty()
@@ -208,10 +208,7 @@ func _build_controls(parent: Node) -> void:
 		var actions := TerminalUI.row(visitor_panel, 5)
 		visitor_police = TerminalUI.button(actions, "Патруль", _request_corridor_patrol, "", "phone", 30)
 		visitor_police.tooltip_text = "Вызвать патруль в диспетчерскую."
-		visitor_door = TerminalUI.button(actions, "К двери", office_requested.emit, "", "", 30)
 		visitor_police.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		visitor_door.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		visitor_door.tooltip_text = "Подойти к двери и проверить коридор в глазок."
 
 
 func _refresh() -> void:
@@ -270,6 +267,8 @@ func _refresh_visitor() -> void:
 	var entrance := online and index == 0 and night_two.stranger_until > session.minute
 	var third := night_two as NightThree
 	var suspicious := online and index == 0 and third != null and third.courier_at_door()
+	if night_two is NightFour:
+		suspicious = online and index == 0 and (night_two as NightFour).delivery_at_entrance()
 	var intruder := index == 1 and third != null and third.intruder_in_corridor()
 	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious)
 	visitor_panel.get_parent().visible = corridor or intruder
@@ -282,6 +281,12 @@ func _refresh_visitor() -> void:
 	if intruder:
 		visitor_hint.text = "Шаги за дверью. Заприте её, даже если нет изображения."
 	visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
+
+
+func _on_visitor_changed(channel: int, _present: bool) -> void:
+	if night_two is NightFour and channel == 0 and system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
+		_play_delivery_glitch()
+	_refresh()
 
 
 func _refresh_feed(index: int, online: bool) -> void:
@@ -310,12 +315,16 @@ func _on_delivery_changed() -> void:
 	var waiting := not shop_account.entrance_order().is_empty()
 	if waiting != _courier_waiting:
 		_courier_waiting = waiting
-		if system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
-			video.paused = true
-			_glitch.show()
-			_glitch_timer.start(SIGNAL_GLITCH_SECONDS)
-			_glitch_audio.play()
+		if not night_two is NightFour and system.selected == 0 and system.signal_state(0) == SurveillanceSystem.SignalState.ONLINE:
+			_play_delivery_glitch()
 	_refresh_delivery()
+
+
+func _play_delivery_glitch() -> void:
+	video.paused = true
+	_glitch.show()
+	_glitch_timer.start(SIGNAL_GLITCH_SECONDS)
+	_glitch_audio.play()
 
 
 func _refresh_quality() -> void:
@@ -348,7 +357,7 @@ func _refresh_door(index: int, online: bool) -> void:
 		else:
 			lock_button.add_theme_stylebox_override(style, _lock_styles[style])
 	door_button.disabled = not system.can_control_door(index) or is_locked
-	lock_button.disabled = not system.can_control_door(index) or is_open
+	lock_button.disabled = not system.can_control_door(index) or is_open or (not is_locked and not system.can_engage_lock(index))
 	var door_color := TerminalUI.SOFT
 	if observation_only:
 		door_label.text = tr("Observation Only")
@@ -368,10 +377,28 @@ func _refresh_door(index: int, online: bool) -> void:
 			door_hint.text = ""
 	door_label.add_theme_color_override("font_color", door_color)
 	door_indicator.color = door_color
+	if night_two != null and not observation_only:
+		var warning := night_two.lock_load_hint(index)
+		if not warning.is_empty():
+			door_hint.text = warning
+		door_hint.add_theme_color_override("font_color", TerminalUI.AMBER if not warning.is_empty() else TerminalUI.SOFT)
 	door_hint.visible = not door_hint.text.is_empty()
 
 
 func _refresh_delivery() -> void:
+	if night_two is NightFour:
+		var fourth := night_two as NightFour
+		var at_entrance := system.selected == 0 and fourth.delivery_at_entrance()
+		delivery_button.visible = at_entrance
+		delivery_button.disabled = not _can_receive_order()
+		delivery_button.tooltip_text = "Открой наружную дверь, чтобы забрать доставку." if delivery_button.disabled else ""
+		verify_delivery.text = "Домофон"
+		verify_delivery.visible = at_entrance
+		verify_delivery.disabled = not fourth.intercom_available()
+		verify_delivery.tooltip_text = "Нет питания домофона." if verify_delivery.disabled else "Спросить номер и состав заказа."
+		delivery_hint.text = "Посетитель у входа"
+		delivery_hint.visible = at_entrance
+		return
 	var order := shop_account.entrance_order() if shop_account != null else {}
 	var third := night_two as NightThree
 	var impostor := system.selected == 0 and third != null and third.courier_at_door()
@@ -398,6 +425,10 @@ func _refresh_delivery() -> void:
 
 
 func _check_visitor() -> void:
+	if night_two is NightFour:
+		if (night_two as NightFour).intercom_available():
+			intercom_requested.emit()
+		return
 	var third := night_two as NightThree
 	if third != null and third.courier_at_door():
 		_checked_visitor = third.courier_until
@@ -413,6 +444,10 @@ func _can_receive_order() -> bool:
 
 
 func _receive_order() -> void:
+	if night_two is NightFour:
+		if _can_receive_order() and (night_two as NightFour).collect_delivery():
+			order_received.emit()
+		return
 	var order := shop_account.entrance_order()
 	if _can_receive_order() and not order.is_empty() and shop_account.collect_order(order.number):
 		order_received.emit()

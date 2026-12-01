@@ -72,6 +72,7 @@ func restore(data: Dictionary) -> void:
 	for report in police_reports:
 		if report.status == "On Site" and case_by_id(report.case_id).get("status") == "Closed":
 			report.status = "Closed"
+	_restore_service_threads()
 	var carried_ids := {}
 	for record in cases:
 		if not record.get("carried", false):
@@ -89,6 +90,59 @@ func restore(data: Dictionary) -> void:
 
 func time_label() -> String:
 	return format_time(minute)
+
+
+func _restore_service_threads() -> void:
+	for record in cases:
+		var conversation: Array = []
+		for message: Dictionary in record.messages:
+			if message.role == "Crew":
+				_restore_case_crew_message(record.id, message)
+			elif message.role != "Police Desk":
+				conversation.append(message)
+		record.messages = conversation
+	for crew in crews:
+		var caption := tr(crew.id)
+		for message: Dictionary in crew.messages:
+			if message.has("case_id"):
+				continue
+			for entry in journal:
+				if entry.kind == "Messages" and not str(entry.case_id).is_empty() and entry.time == message.time \
+						and entry.detail == message.text and (str(entry.title).begins_with(caption) or str(entry.title).begins_with(crew.id)):
+					message.case_id = entry.case_id
+					break
+
+
+func _restore_case_crew_message(case_id: String, message: Dictionary) -> void:
+	for crew in crews:
+		for existing: Dictionary in crew.messages:
+			if existing.role == "Crew" and existing.time == message.time and existing.text == message.text \
+					and existing.get("case_id", case_id) == case_id:
+				existing.case_id = case_id
+				return
+	var sent: Dictionary = {}
+	var at := _saved_message_minute(message.time)
+	for action in dispatch_actions:
+		if action.service == "crew" and action.case_id == case_id and action.minute <= at \
+				and (sent.is_empty() or action.minute >= sent.minute):
+			sent = action
+	if sent.is_empty():
+		return
+	var crew := crew_by_id(sent.responder)
+	if crew.is_empty():
+		return
+	var position: int = crew.messages.size()
+	for index in crew.messages.size():
+		if _saved_message_minute(crew.messages[index].time) > at:
+			position = index
+			break
+	var moved := message.duplicate()
+	moved.case_id = case_id
+	crew.messages.insert(position, moved)
+
+
+static func _saved_message_minute(stamp: String) -> int:
+	return stamp.get_slice(":", 0).to_int() % 12 * 60 + stamp.get_slice(":", 1).to_int()
 
 
 static func format_time(at: int) -> String:
@@ -200,7 +254,7 @@ func _mark_case_closed(record: Dictionary) -> void:
 
 func add_case_message(id: String, role: String, text: String) -> bool:
 	var record := case_by_id(id)
-	if not _editable(record) or text.strip_edges().is_empty():
+	if role in ["Crew", "Police Desk"] or not _editable(record) or text.strip_edges().is_empty():
 		return false
 	_add_message(record.messages, role, text)
 	_record("Messages", id, tr("%s message") % tr(role), text.strip_edges())
@@ -250,7 +304,6 @@ func assign_crew(case_id: String, crew_id: String) -> bool:
 	var refusal := crew_assignment_refusal(case_id, crew_id)
 	if not refusal.is_empty():
 		add_crew_message(crew_id, "Crew", refusal, case_id)
-		add_case_message(case_id, "Crew", refusal)
 		return false
 	crew.case_id = case_id
 	crew.status = "En Route"
@@ -276,25 +329,31 @@ func return_crew(id: String, recovery_minutes: int = 0) -> void:
 	if not record.is_empty():
 		record.crew = ""
 	crew.case_id = ""
+	crew.return_case_id = case_id
 	crew.status = "Returning"
 	_crew_return_due[id] = minute + CREW_RETURN_MINUTES + recovery_minutes
 	_record("Dispatches", case_id, "%s · %s" % [tr(id), tr("Returning")])
 	changed.emit()
 
 
-func add_crew_message(id: String, role: String, text: String, detail_case_id: String = "",
+func crew_case_context(id: String) -> String:
+	var crew := crew_by_id(id)
+	return crew.get("return_case_id", "") if crew.get("status") == "Returning" else crew.get("case_id", "")
+
+
+func add_crew_message(id: String, role: String, text: String, related_case: Variant = null,
 		reveals_specialty: bool = false) -> bool:
 	var crew := crew_by_id(id)
 	if is_ended() or crew.is_empty() or text.strip_edges().is_empty():
 		return false
-	_add_message(crew.messages, role, text)
-	var case_id: String = crew.case_id if detail_case_id.is_empty() else detail_case_id
+	var case_id := crew_case_context(id) if related_case == null else str(related_case)
+	_add_message(crew.messages, role, text, case_id)
 	_record("Messages", case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
 		notice.emit("Crews", id, tr(id), text)
-	elif not detail_case_id.is_empty():
-		crew_detail_forwarded.emit(id, detail_case_id, reveals_specialty)
+	elif related_case != null and not case_id.is_empty():
+		crew_detail_forwarded.emit(id, case_id, reveals_specialty)
 	else:
 		player_message.emit("crew", id, text.strip_edges())
 	return true
@@ -316,7 +375,7 @@ func forward_crew_detail(crew_id: String, case_id: String, question: String, tex
 	if action.is_empty() or action.details.has(question):
 		return
 	action.details[question] = true
-	add_crew_message(crew_id, "Dispatcher", "Уточнение по заявке %s. %s" % [case_id, text], case_id, reveals_specialty)
+	add_crew_message(crew_id, "Dispatcher", "Уточнение. %s" % text, case_id, reveals_specialty)
 
 
 func send_police_report(address_id: String, reason: String, priority: String, case_id: String = "") -> bool:
@@ -411,6 +470,7 @@ func _resolve_travel() -> void:
 			_crew_return_due.erase(id)
 			var crew := crew_by_id(id)
 			crew.status = "Available"
+			crew.erase("return_case_id")
 			_add_message(crew.messages, "Crew", "На базе. Готовы к следующему выезду.")
 			_record("Dispatches", "", "%s · %s" % [tr(id), crew_status_label(crew.status)])
 			changed.emit()
@@ -426,14 +486,14 @@ func _arrive_at_address(action: Dictionary) -> void:
 		var crew := crew_by_id(action.responder)
 		crew.status = "On Site"
 		action.state = "on_site"
-		_add_message(crew.messages, "Crew", message)
+		_add_message(crew.messages, "Crew", message, action.case_id)
 		_record("Messages", action.case_id, "%s · %s" % [tr(crew.id), tr("On Site")], message)
 		changed.emit()
 		notice.emit("Crews", action.responder, tr(action.responder), message)
 		return
 	action.state = "arrived"
 	changed.emit()
-	if action.source_id.begins_with("n2-") or action.source_id.begins_with("n3-"):
+	if action.source_id.begins_with("n2-") or action.source_id.begins_with("n3-") or action.source_id.begins_with("n4-"):
 		deliver_police_reply(action.responder, "On Site", message)
 	else:
 		police_reply_requested.emit(action.responder, "On Site", message)
@@ -451,7 +511,7 @@ func _finish_crew_work(action: Dictionary) -> void:
 		if record.status != "Closed":
 			_mark_case_closed(record)
 		var message := "Работа завершена. Возвращаемся на базу."
-		_add_message(crew.messages, "Crew", message)
+		_add_message(crew.messages, "Crew", message, action.case_id)
 		notice.emit("Crews", action.responder, tr(action.responder), message)
 	return_crew(action.responder)
 
@@ -624,8 +684,11 @@ func _editable(record: Dictionary) -> bool:
 	return not is_ended() and not record.is_empty() and record.status != "Closed"
 
 
-func _add_message(list: Array, role: String, text: String) -> void:
-	list.append({"time": time_label(), "role": role, "text": text.strip_edges()})
+func _add_message(list: Array, role: String, text: String, case_id: String = "") -> void:
+	var entry := {"time": time_label(), "role": role, "text": text.strip_edges()}
+	if not case_id.is_empty():
+		entry.case_id = case_id
+	list.append(entry)
 
 
 func _record(kind: String, id: String, title: String, detail: String = "") -> void:

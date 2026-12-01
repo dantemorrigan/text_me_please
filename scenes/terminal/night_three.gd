@@ -7,44 +7,45 @@ const COURIER_MINUTE := 194
 const KNOCK_MINUTE := 272
 const VISIT_MINUTES := 24
 const OFFICE_MINUTES := 10
+const REINFORCED_DOOR_DELAY := 7
 const RED_LEAK := "n3-red-leak"
 const PARTY := "n3-party"
 const BURNING := "n3-burning"
 enum Silhouette { ABSENT, WAITING, SEEN, GONE }
 
 const CALLS := [
-	{"id": RED_LEAK, "minute": 61, "name": "Мартин Хейл", "address": "west-37",
+	{"id": RED_LEAK, "minute": 61, "name": "Мартин Хейл", "avatar": "masculine", "address": "west-37",
 		"street": "Уэст-стрит, 37", "unit": "Квартира 8", "issue": "Красная жидкость с потолка",
 		"phone": true, "crew": "Plumbing 01", "police": true,
 		"text": "Уэст-стрит, 37, восьмая квартира. В ванной с потолка капает что-то красное. Прямо в раковину. Сверху никого не слышно.",
 		"done": "Пятно перестало расти. Сантехники сказали, что наверху опрокинули банку краски. Спасибо, что прислали их."},
-	{"id": "n3-no-heat", "minute": 110, "name": "Дана Брукс", "address": "west-14",
+	{"id": "n3-no-heat", "minute": 110, "name": "Дана Брукс", "avatar": "feminine", "address": "west-14",
 		"street": "Уэст-стрит, 14", "unit": "Квартира 5", "issue": "Батареи остыли", "crew": "Plumbing 01",
 		"text": "На Уэст-стрит, 14, батареи ледяные. У соседей снизу то же самое.",
 		"done": "Тепло вернулось. Спасибо, что прислали людей."},
-	{"id": PARTY, "minute": 140, "name": "Лорен Прайс", "address": "oak-25",
+	{"id": PARTY, "minute": 140, "name": "Лорен Прайс", "avatar": "feminine", "address": "oak-25",
 		"street": "Оук-роуд, 25", "unit": "Квартира 12", "issue": "Шумная вечеринка",
 		"priority": "urgent", "window": 62, "any_crew": true, "police": true,
 		"text": "Оук-роуд, 25, музыка из двенадцатой. Компания подростков, орут уже второй час. Они утром разойдутся, а мне через два часа вставать.",
 		"expiry": "Музыка стихла. Жительница говорит, что подростки разбежались ещё до приезда помощи."},
-	{"id": BURNING, "minute": 198, "name": "Мэй Фишер", "address": "park-8",
+	{"id": BURNING, "minute": 198, "name": "Мэй Фишер", "avatar": "feminine", "address": "park-8",
 		"street": "Парк-авеню, 8", "unit": "Квартира 4", "issue": "Запах гари из квартиры",
 		"phone": true, "voice": "female", "crew": "Electric 01", "police": true,
 		"priority": "urgent", "window": 53,
 		"text": "Парк-авеню, 8. От четвёртой квартиры несёт гарью. Похоже на жжёную кожу. Я стучала. Он обычно открывает сразу.",
 		"expiry": "Соседи дозвонились в экстренную службу сами. Мужчину нашли погибшим в ванной."},
-	{"id": "n3-hall", "minute": 301, "name": "Нил Беннет", "address": "birch-19",
+	{"id": "n3-hall", "minute": 301, "name": "Нил Беннет", "avatar": "masculine", "address": "birch-19",
 		"street": "Бёрч-стрит, 19", "unit": "Второй этаж", "issue": "Выбивает свет на площадке", "crew": "Electric 01",
 		"text": "На Бёрч-стрит, 19, свет на площадке то загорается, то гаснет. В квартирах всё в порядке.",
 		"done": "Освещение починили. Больше не мигает."},
 ]
 # Keep already registered cases from earlier builds playable in saved shifts.
 const LEGACY_CALLS := [
-	{"id": "n3-dark-entry", "minute": 150, "name": "Оуэн Кларк", "address": "oak-42",
+	{"id": "n3-dark-entry", "minute": 150, "name": "Оуэн Кларк", "avatar": "masculine", "address": "oak-42",
 		"street": "Оук-роуд, 42", "unit": "Подъезд", "issue": "Нет света у входа", "crew": "Electric 01",
 		"text": "На Оук-роуд, 42, не горит ничего у входа. В квартирах свет есть.",
 		"done": "У входа снова светло. Теперь видно ступеньки."},
-	{"id": "n3-water", "minute": 198, "name": "Мэй Фишер", "address": "park-8",
+	{"id": "n3-water", "minute": 198, "name": "Мэй Фишер", "avatar": "feminine", "address": "park-8",
 		"street": "Парк-авеню, 8", "unit": "Подвал", "issue": "Вода льётся в подвале", "crew": "Plumbing 01",
 		"priority": "urgent", "window": 49,
 		"text": "На Парк-авеню, 8, под дверью подвала течёт вода. Она уже дошла до первой ступеньки.",
@@ -68,10 +69,10 @@ const QUESTIONS_NIGHT_THREE := {
 	],
 }
 const SAFETY_BRIEF := [
-	{"line": "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сначала сверь заказ в магазине, потом решай, открывать ли. Если он уже в коридоре, запри внутреннюю дверь. Изнутри замок работает и без света.",
+	{"line": "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ в магазине, прежде чем открывать. Если кто-то уже в коридоре, держи засов изнутри. Он работает даже без света.",
 		"app": "Cameras", "label": "Проверка доставки", "steps": [
 			{"target": "camera/0", "tip": "Первая камера смотрит на наружную дверь. Когда заказ действительно доставлен, его номер появится в «Камерах» и «Моих заказах»."},
-			{"target": "camera/1", "tip": "Вторая камера смотрит в коридор. Кнопка «К двери» на панели задач позволяет запереть её вручную."},
+			{"target": "camera/1", "tip": "Вторая камера смотрит в коридор. Чтобы взяться за ручной засов, встань из-за стола и подойди к двери из каморки."},
 		]},
 ]
 
@@ -79,7 +80,10 @@ var courier_until := -1
 var courier_try_at := -1
 var office_until := -1
 var death_minute := -1
+var attacker_outfit := "courier"
 var silhouette := Silhouette.ABSENT
+var _courier_pried_street := false
+var _courier_pried_office := false
 
 
 func briefing() -> Array:
@@ -117,7 +121,9 @@ func knock_minute() -> int:
 func snapshot() -> Dictionary:
 	var data := super.snapshot()
 	data.merge({"courier_until": courier_until, "courier_try_at": courier_try_at,
-		"office_until": office_until, "death_minute": death_minute, "silhouette": silhouette})
+		"office_until": office_until, "death_minute": death_minute, "silhouette": silhouette,
+		"attacker_outfit": attacker_outfit,
+		"courier_pried_street": _courier_pried_street, "courier_pried_office": _courier_pried_office})
 	return data
 
 
@@ -127,14 +133,17 @@ func restore(data: Dictionary) -> void:
 	courier_try_at = data.get("courier_try_at", -1)
 	office_until = data.get("office_until", -1)
 	death_minute = data.get("death_minute", -1)
+	attacker_outfit = data.get("attacker_outfit", "courier")
 	silhouette = data.get("silhouette", Silhouette.ABSENT)
+	_courier_pried_street = data.get("courier_pried_street", false)
+	_courier_pried_office = data.get("courier_pried_office", false)
 	if silhouette == Silhouette.SEEN:
 		silhouette = Silhouette.GONE
 
 
 func begin() -> void:
 	if courier_at_door():
-		_visitor_feed(0, "cam_01_courier")
+		_visitor_feed(0, courier_feed_name())
 	super.begin()
 
 
@@ -150,7 +159,7 @@ func _scenario_tick(now: int) -> void:
 	_check_line_load(now)
 	if (recovery_at != -1 and now >= recovery_at) or (fallback_at != -1 and now >= fallback_at):
 		_restore_power()
-	if now == courier_minute() and courier_until == -1 and office_until == -1:
+	if can_start_false_delivery(now) and courier_until == -1 and office_until == -1:
 		_start_courier(now)
 	if now >= knock_minute() and silhouette == Silhouette.ABSENT:
 		silhouette = Silhouette.WAITING
@@ -160,24 +169,46 @@ func _scenario_tick(now: int) -> void:
 			_clear_courier()
 		elif now >= courier_try_at:
 			var street := surveillance.door_state(0)
-			if street == SurveillanceSystem.Door.OPEN or (street == SurveillanceSystem.Door.CLOSED and not _reinforced_lock("street")):
+			if street == SurveillanceSystem.Door.CLOSED and _reinforced_lock("street") and not _courier_pried_street:
+				_courier_pried_street = true
+				courier_try_at = now + REINFORCED_DOOR_DELAY
+				session.notice.emit("Cameras", "channel/0", "Защёлка выдержала", "Человек дёрнул ручку и остался у входа.")
+			elif street != SurveillanceSystem.Door.LOCKED:
 				surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
 				if courier_at_door():
 					_enter_corridor()
-			elif now == courier_try_at and street == SurveillanceSystem.Door.CLOSED:
-				session.notice.emit("Cameras", "channel/0", "Защёлка выдержала", "Человек дёрнул ручку. Усиленный замок держит.")
 	if office_until != -1 and now >= office_until:
-		office_until = -1
 		var office := surveillance.door_state(1)
-		if office == SurveillanceSystem.Door.LOCKED or (office == SurveillanceSystem.Door.CLOSED and _reinforced_lock("office")):
+		if office == SurveillanceSystem.Door.LOCKED:
+			office_until = -1
 			visitor_changed.emit(1, false)
 			session.notice.emit("Cameras", "channel/1", "Шаги стихли", "Дверь диспетчерской выдержала. Человек уходит.")
+		elif office == SurveillanceSystem.Door.CLOSED and _reinforced_lock("office") and not _courier_pried_office:
+			_courier_pried_office = true
+			office_until = now + REINFORCED_DOOR_DELAY
+			session.notice.emit("Cameras", "channel/1", "Дверь выдержала удар", "Защёлка пока держит. Удерживай засов изнутри.")
 		else:
 			_die()
 
 
 func arrival_blocked() -> bool:
 	return session.minute == courier_minute() or courier_at_door() or intruder_in_corridor()
+
+
+func can_start_false_delivery(now: int) -> bool:
+	return now == courier_minute()
+
+
+func courier_feed_name() -> String:
+	return "cam_01_courier"
+
+
+func courier_wait_minutes() -> int:
+	return VISIT_MINUTES
+
+
+func courier_try_delay() -> int:
+	return 10
 
 
 func _fatigue_can_interrupt() -> bool:
@@ -202,11 +233,10 @@ func _dispatch_arrived(action: Dictionary) -> void:
 	if action.destination != "correct" or session.case_by_id(action.case_id).get("status") == "Closed":
 		return
 	var police: bool = action.service == "police"
-	var speaker := "Police Desk" if police else "Crew"
 	if action.source_id == RED_LEAK:
 		if not police:
 			if action.responder == "Plumbing 01":
-				session.add_crew_message(action.responder, "Crew", "Нашли источник. Сосед сверху пролил красную краску. Протечку остановили.")
+				session.add_crew_message(action.responder, "Crew", "Нашли источник. Сосед сверху пролил красную краску. Протечку остановили.", action.case_id)
 			super._dispatch_arrived(action)
 			return
 		_finish_police_visit(action, "Ложный вызов для патруля. Следов преступления нет. По поводу протечки направьте сантехников.")
@@ -224,22 +254,21 @@ func _dispatch_arrived(action: Dictionary) -> void:
 	if police:
 		_finish_police_visit(action, text)
 	else:
-		session.add_case_message(action.case_id, speaker, text)
-		session.add_crew_message(action.responder, "Crew", text)
+		session.add_crew_message(action.responder, "Crew", text, action.case_id)
 	session.settle_case(action.case_id, "resolved")
 
 
 func _finish_police_visit(action: Dictionary, text: String) -> void:
-	session.add_case_message(action.case_id, "Police Desk", text)
 	session.finish_police_visit(action.responder, text)
 
 
 func _start_courier(now: int) -> void:
-	courier_until = now + VISIT_MINUTES
-	courier_try_at = now + 10
-	_visitor_feed(0, "cam_01_courier")
+	_courier_pried_street = false
+	courier_until = now + courier_wait_minutes()
+	courier_try_at = now + courier_try_delay()
+	_visitor_feed(0, courier_feed_name())
 	visitor_changed.emit(0, true)
-	session.notice.emit("Cameras", "channel/0", "Стук у входа", "За дверью говорят: «Доставка». Сверь номер заказа, прежде чем открывать.")
+	session.notice.emit("Cameras", "channel/0", "Стук у входа", "За дверью говорят: «Доставка».")
 	if surveillance.door_state(0) == SurveillanceSystem.Door.OPEN:
 		_enter_corridor()
 
@@ -252,6 +281,8 @@ func _clear_courier() -> void:
 
 
 func _enter_corridor() -> void:
+	_courier_pried_office = false
+	attacker_outfit = "coat" if courier_feed_name() == "cam_01_stranger" else "courier"
 	office_until = session.minute + OFFICE_MINUTES
 	_clear_courier()
 	surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
@@ -268,11 +299,17 @@ func _door_changed(door: StringName, state: SurveillanceSystem.Door) -> void:
 
 
 func _die() -> void:
+	if failed():
+		return
 	death_minute = session.minute
 	office_until = -1
 	visitor_changed.emit(1, false)
 	session.finish_shift()
 
 
+func failed() -> bool:
+	return death_minute != -1
+
+
 func _shift_pay() -> int:
-	return 0 if death_minute != -1 else super._shift_pay()
+	return 0 if failed() else super._shift_pay()

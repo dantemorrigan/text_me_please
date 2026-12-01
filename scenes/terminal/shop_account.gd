@@ -66,6 +66,7 @@ const PRODUCTS := {
 const STATUS_LABELS := {
 	"placed": "Оформлен", "transit": "В пути", "arrived": "У входа", "received": "Получен",
 	"delayed": "Задерживается", "waiting": "Ожидает установки", "installed": "Установлено",
+	"returned": "Возвращён",
 }
 
 var balance := STARTING_BALANCE
@@ -136,7 +137,7 @@ func start_shift() -> void:
 			order.status = "received"
 		elif order.group == "equipment" and order.status == "waiting":
 			order.status = "installed"
-		elif order.group == "supplies" and order.status != "received":
+		elif order.group == "supplies" and order.status not in ["received", "returned"]:
 			order.status = "placed"
 			order.delivery_shift = shift
 			order.arrival = DELIVERY_MINUTES
@@ -278,16 +279,19 @@ func checkout(minute: int) -> Array[int]:
 	return numbers
 
 
-func update_deliveries(minute: int) -> void:
+func update_deliveries(minute: int, one_at_a_time: bool = false) -> void:
 	var updated := false
-	for order in orders:
+	var entrance_occupied := one_at_a_time and not entrance_order().is_empty()
+	for index in range(orders.size() - 1, -1, -1):
+		var order := orders[index]
 		if order.group != "supplies" or order.delivery_shift != shift:
 			continue
 		if order.status not in ["placed", "transit", "delayed"]:
 			continue
 		var next: String = order.status
-		if minute >= order.arrival:
+		if minute >= order.arrival and not entrance_occupied:
 			next = "arrived"
+			entrance_occupied = one_at_a_time
 		elif order.status == "placed" and minute >= order.departure:
 			next = "transit"
 		if next != order.status:
@@ -322,6 +326,21 @@ func collect_order(number: int) -> bool:
 	for line: Dictionary in order.lines:
 		inventory[line.id] += line.quantity
 	order.status = "received"
+	_update(true)
+	return true
+
+
+func send_delivery_away(number: int, minute: int) -> bool:
+	var order := order_by_number(number)
+	if order.is_empty() or order.status != "arrived":
+		return false
+	order.attempts = int(order.get("attempts", 0)) + 1
+	if order.attempts >= 2 or minute + 30 >= DispatchSession.SHIFT_END:
+		order.status = "returned"
+		balance += int(order.total)
+	else:
+		order.status = "delayed"
+		order.arrival = minute + 30
 	_update(true)
 	return true
 
