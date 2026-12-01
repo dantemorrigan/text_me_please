@@ -1232,3 +1232,21 @@ msgstr "мало"
 
 msgid "Each supply refills its own bar: water, a sandwich or coffee."
 msgstr "Каждый запас пополняет свою шкалу: вода, бутерброд или кофе."
+
+msgid "Fallsboro, January 1999"
+msgstr "Фоллсборо, январь 1999"
+
+msgid "You are the night dispatcher of the Fallsboro emergency service. From midnight until morning, nobody else is in the dispatch room."
+msgstr "Вы — ночной диспетчер аварийной службы Фоллсборо. С полуночи до утра в диспетчерской больше никого нет."
+
+msgid "Take calls, find out what happened and send the right crew before time runs out."
+msgstr "Принимайте звонки, выясняйте, что случилось, и отправляйте нужную бригаду, пока не вышло время."
+
+msgid "Watch the cameras and decide whom to let in. Not everyone who knocks at night needs help."
+msgstr "Следите за камерами и решайте, кому открывать дверь. Не каждый, кто стучит ночью, просит о помощи."
+
+msgid "Your boss will call in a moment and walk you through the shift."
+msgstr "Сейчас позвонит начальник и введёт вас в курс дела."
+
+msgid "Enter or Space: continue"
+msgstr "Enter или Пробел — продолжить"

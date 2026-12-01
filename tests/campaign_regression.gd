@@ -70,18 +70,69 @@ func _button(parent: Node, caption: String) -> Button:
 	return null
 
 
-func _opening(number: int) -> DispatchDesktop:
-	await create_timer(0.45).timeout
-	_require(_menu.night_number.is_visible_in_tree() and _menu.night_number.text == L10n.t("Ночь %d") % number, "Missing title card")
-	await create_timer(1.40).timeout
-	_require(_menu.get_node("Shift/Boot").is_visible_in_tree() and not _menu.night_number.is_visible_in_tree(), "Missing boot screen")
-	await create_timer(1.10).timeout
+## Polls `condition` every frame instead of guessing a delay: slow frames cannot break the order checks.
+func _wait_until(condition: Callable, seconds: float, detail: String) -> void:
+	var deadline := Time.get_ticks_msec() + int(seconds * 1000.0)
+	while not condition.call():
+		_require(Time.get_ticks_msec() < deadline, detail)
+		await process_frame
+
+
+## Night start: title card, then the boot screen, then the desktop. With `boss_call`, also waits for
+## night 1's automatic boss call (about a second after the desktop appears) before skipping the briefing.
+func _opening(number: int, boss_call: bool = false) -> DispatchDesktop:
+	await _wait_until(func() -> bool: return _menu.night_number.is_visible_in_tree(), 10.0, "Missing title card")
+	_require(_menu.night_number.text == L10n.t("Ночь %d") % number, "Wrong title card")
+	await _wait_until(func() -> bool: return _menu.get_node("Shift/Boot").is_visible_in_tree(), 10.0, "Missing boot screen")
+	_require(not _menu.night_number.is_visible_in_tree(), "Title card must be gone during boot")
+	await _wait_until(func() -> bool: return is_instance_valid(_menu.desktop) and not _menu.shift_panel.visible, 10.0,
+		"Desktop did not appear")
 	var ui: DispatchDesktop = _menu.desktop
-	_require(ui != null and ui.shop_account.shift == number and ui.session.minute == 0, "Wrong starting shift")
+	_require(ui.shop_account.shift == number and ui.session.minute == 0, "Wrong starting shift")
 	_require(ui.active_app.is_empty(), "Night must start on the desktop")
+	if boss_call:
+		await _wait_until(func() -> bool: return ui.session.call.get("tag", "") == NightOne.INTRO, 10.0,
+			"The boss must call on his own after the onboarding")
 	ui.clock_timer.stop()
 	ui.night.skip_briefing()
 	return ui
+
+
+## Новая игра → onboarding (who the player is) → night 1 title card. It waits for the player and
+## ignores the very key press that started the game.
+func _onboarding() -> void:
+	_require(not ShiftSaves.exists(ShiftSaves.AUTO), "Fixture: a fresh profile has no autosave")
+	_menu._request_new_shift()
+	await process_frame
+	var card: OnboardingCard = _menu.onboarding
+	_require(card != null and card.is_visible_in_tree(), "New game must open the onboarding screen")
+	_require(card.continue_button.has_focus(), "Continue must have focus on the onboarding screen")
+	_require(not _menu.night_number.is_visible_in_tree() and not is_instance_valid(_menu.desktop),
+		"Onboarding comes before the night title and the shift")
+	_require(not _menu.open_pause(), "Onboarding must not pause")
+	var heading: Label = card.find_child("Heading", true, false)
+	var expected := "Fallsboro, January 1999" if GameLocale.current() == "en" else "Фоллсборо, январь 1999"
+	_require(heading != null and heading.text == expected, "Onboarding heading must be translated: " + heading.text)
+	for index in OnboardingCard.LINES.size():
+		var line: Label = card.find_child("Line%d" % index, true, false)
+		_require(line != null and line.text == TranslationServer.translate(OnboardingCard.LINES[index]),
+			"Onboarding line %d must be shown translated" % index)
+	_press(KEY_ENTER)
+	await process_frame
+	_require(_menu.onboarding == card and not card._done, "The key that started the game must not skip the onboarding")
+	await _wait_until(card.ready_for_input, 5.0, "Onboarding never accepted input")
+	await create_timer(3.0).timeout
+	_require(_menu.onboarding == card and not is_instance_valid(_menu.desktop), "Onboarding must wait for the player")
+	_press(KEY_SPACE)
+	await _wait_until(func() -> bool: return _menu.onboarding == null, 5.0, "Space must close the onboarding")
+
+
+func _press(keycode: Key) -> void:
+	for pressed in [true, false]:
+		var key := InputEventKey.new()
+		key.keycode = keycode
+		key.pressed = pressed
+		root.push_input(key)
 
 
 func _finish(ui: DispatchDesktop, next: int) -> void:
@@ -322,8 +373,8 @@ func _run() -> void:
 	Engine.time_scale = 3.0
 	_menu = MENU.instantiate()
 	root.add_child(_menu)
-	_menu._start_shift()
-	await _night_one(await _opening(1))
+	await _onboarding()
+	await _night_one(await _opening(1, true))
 	await _night_two(await _opening(2))
 	await _night_three(await _opening(3))
 	await _night_four(await _opening(4))

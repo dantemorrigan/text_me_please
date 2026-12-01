@@ -312,7 +312,8 @@ func begin() -> void:
 			_intro_timer.one_shot = true
 			add_child(_intro_timer)
 			_intro_timer.timeout.connect(func() -> void:
-				_intro_due = true
+				# A briefing skipped during the delay must not still ring.
+				_intro_due = not _finished_briefing
 				try_scheduled_call()
 				_intro_timer.queue_free()
 			)
@@ -456,6 +457,8 @@ func skip_briefing() -> void:
 		return
 	_finished_briefing = true
 	_intro_due = false
+	if is_instance_valid(_intro_timer):
+		_intro_timer.stop()
 	demo_viewed = false
 	if _boss_callback == INTRO:
 		_boss_callback = ""

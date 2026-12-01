@@ -326,6 +326,12 @@ func _room_hotspots() -> void:
 	var ui := _start(1)
 	ui._stand_button.pressed.emit()
 	var room := ui._room_view
+	# Pointer events only reach controls inside the window. Headless, the root window keeps the
+	# project's 1008×630, so the right part of the 1400 px layout would get no hover at all:
+	# size the window to the widest layout so every hotspot is reachable with or without a display.
+	var window_size := root.size
+	root.size = Vector2i(1400, 630)
+	await process_frame
 	var targets := {"pc": Vector2(0.411, 0.505), "desk": Vector2(0.22, 0.61),
 		"office_door": Vector2(0.85, 0.74), "break_room": Vector2(0.80, 0.74), "generator": Vector2(0.12, 0.47)}
 	for dimensions: Vector2 in [Vector2(840, 630), Vector2(1008, 630), Vector2(1400, 630)]:
@@ -365,6 +371,7 @@ func _room_hotspots() -> void:
 	_require(ui.modal_kind == "desk", "Clicking the tabletop must open the overhead view")
 	ui.stop_audio()
 	ui.queue_free()
+	root.size = window_size
 	await process_frame
 
 

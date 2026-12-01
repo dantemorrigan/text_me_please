@@ -53,8 +53,16 @@ func _night(number: int) -> void:
 	account.shift = number - 1
 	account.start_shift()
 	var carried: Array[Dictionary] = []
-	_menu._start_shift({}, account, false, carried, {}, {})
-	await create_timer(4.0).timeout
+	if number == 1:
+		# A new game opens on the onboarding screen first; its text must fit too.
+		_menu._start_new_game()
+		await _look(_menu, "n1_onboarding")
+		_menu.onboarding.confirm()
+		await _menu.onboarding.finished
+	else:
+		_menu._start_shift({}, account, false, carried, {}, {})
+	while not is_instance_valid(_menu.desktop) or _menu.shift_panel.visible:
+		await process_frame
 	var ui: DispatchDesktop = _menu.desktop
 	ui.clock_timer.stop()
 	ui.night.skip_briefing()

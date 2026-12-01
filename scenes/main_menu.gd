@@ -33,6 +33,8 @@ var settings_file: ConfigFile:
 var settings_list: SettingsPanel
 var quitting := false
 var _starting_shift := false
+## The «who you are» screen of a new game (OnboardingCard), alive only while it is shown.
+var onboarding: OnboardingCard
 var desktop: DispatchDesktop
 var music_fade: Tween
 var save_panel: VBoxContainer
@@ -236,10 +238,34 @@ func _flush_settings() -> void:
 
 func _request_new_shift() -> void:
 	if not ShiftSaves.exists(ShiftSaves.AUTO):
-		_start_shift()
+		_start_new_game()
 	else:
 		_confirm_save_action(tr("A new game will replace the autosave."), tr("New Game"),
-			_start_shift, _show_main.bind(start_button))
+			_start_new_game, _show_main.bind(start_button))
+
+
+## New campaign: the onboarding screen first, then night 1 as usual (title card, boot, boss call).
+## Continue/load and the later nights go straight to _start_shift.
+func _start_new_game() -> void:
+	if quitting or _starting_shift or is_instance_valid(desktop) or is_instance_valid(onboarding):
+		return
+	main_panel.hide()
+	save_panel.hide()
+	header.hide()
+	_stop_menu_music()
+	_show_gameplay(true)
+	for child: CanvasItem in [$Shift/NightCard, $Shift/Phosphor, $Shift/Boot]:
+		child.hide()
+	shift_panel.modulate.a = 1.0
+	shift_panel.show()
+	onboarding = OnboardingCard.new()
+	shift_panel.add_child(onboarding)
+	await onboarding.finished
+	onboarding.queue_free()
+	onboarding = null
+	if quitting:
+		return
+	_start_shift()
 
 
 func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, angry: bool = false,
