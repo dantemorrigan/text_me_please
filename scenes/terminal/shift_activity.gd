@@ -16,8 +16,6 @@ const COFFEE_LOW := 0.67
 const COFFEE_HIGH := 0.87
 const MACHINE_FILL := 0.77
 const MACHINE_BREW_RATE := 0.09
-## Brew progress at which the carafe starts pouring (matches PantryView.update_brew).
-const MACHINE_POUR_START := 0.6
 const COFFEE_POUR_RATE := 0.22
 const GENERATOR_LOW := 0.40
 const GENERATOR_HIGH := 0.73
@@ -398,7 +396,7 @@ func _refresh_coffee(dark: bool) -> void:
 	elif _moving:
 		if _local_coffee:
 			var progress := clampf(_level / MACHINE_FILL, 0.0, 1.0)
-			_status.text = "Кофемашина прогревается…" if progress < MACHINE_POUR_START else "Кофемашина наливает кофе…"
+			_status.text = "Кофемашина варит кофе…" if progress < PantryView.POUR_START else "Кофе готов. Наливаю в кружку…"
 		else:
 			_status.text = "Останови струю, когда уровень войдёт в отмеченную зону."
 	elif _overflowed:
@@ -413,7 +411,7 @@ func _refresh_coffee(dark: bool) -> void:
 	if _spilled:
 		_action.text = "Вытереть стол" if _overflowed else "Вылить кофе"
 	elif _local_coffee and _moving:
-		_action.text = "Прогрев…" if _level / MACHINE_FILL < MACHINE_POUR_START else "Наливает…"
+		_action.text = "Варится…" if _level / MACHINE_FILL < PantryView.POUR_START else "Наливает…"
 	else:
 		_action.text = "Остановить струю" if _moving else ("Кофе налит" if _coffee_ready() else start)
 	_action.disabled = _busy or (_local_coffee and _moving) \
@@ -638,7 +636,8 @@ func _machine_lights(dark: bool) -> Array:
 	var progress := clampf(_level / MACHINE_FILL, 0.0, 1.0)
 	var blink := 0.55 + 0.45 * sin(_pour_age * TAU * 1.6)
 	if _moving:
-		return [1.0, blink, 0.0] if progress < MACHINE_POUR_START else [1.0, 1.0, blink]
+		# Amber blinks while brewing; green comes on only once the coffee is ready to pour.
+		return [1.0, blink, 0.0] if progress < PantryView.POUR_START else [1.0, 0.0, 1.0]
 	if _coffee_ready():
 		return [1.0, 0.0, 1.0]
 	return [0.0, 0.0, 0.0]

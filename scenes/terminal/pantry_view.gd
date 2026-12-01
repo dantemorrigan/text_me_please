@@ -11,7 +11,7 @@ const DISPLAY_BAGS := 4
 const CABINET_JUG_HEIGHT := 0.230
 # The bottle's neck sinks into the cooler's collar instead of floating on top of it.
 const COOLER_SEAT := 0.95
-const BREWER_MUG := Vector3(1.18, 0.0, 1.025)
+const BREWER_MUG := Vector3(1.08, 0.0, 0.93)
 const MUG_SCALE := 1.4
 const MUG_RIM_HEIGHT := 0.167
 # Center of the pouring lip in the carafe mesh's local coordinates.
@@ -20,6 +20,15 @@ const CARAFE_LIP := Vector3(0.0, 0.370, -0.234)
 const MACHINE_LIGHTS := [Vector3(-0.19, 0.72, 0.532), Vector3(-0.12, 0.72, 0.532), Vector3(-0.05, 0.72, 0.532)]
 const MACHINE_LIGHT_COLORS := [Color("#ff5a3c"), Color("#ffb13d"), Color("#4dffa6")]
 const LIGHT_OFF := Color("#1a1716")
+## Brew progress (0..1) at which the coffee is fully brewed and the carafe may be poured.
+const POUR_START := 0.6
+## Brew progress range in which the stream runs from the carafe into the mug.
+const STREAM := Vector2(0.78, 0.92)
+# Bean hatch on the machine's lid, in the housing's local space.
+const HATCH := Vector3(0.0, 1.0, -0.06)
+const HATCH_SIZE := 0.26
+# The brewer close-up leans the counter toward the camera so the mug's contents stay visible.
+const BREWER_TILT := 0.24
 
 var _viewport: SubViewport
 var _props: Node3D
@@ -35,6 +44,7 @@ var _stream: MeshInstance3D
 var _brew_progress := -1.0
 var _lights: Array[StandardMaterial3D] = []
 var _light_levels: Array = []
+var _hatch_lid: Node3D
 
 
 func _ready() -> void:
@@ -92,6 +102,7 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 	_brew_progress = -1.0
 	_lights.clear()
 	_light_levels.clear()
+	_hatch_lid = null
 	if view == View.CUPBOARD:
 		_place("open_cabinet", Vector2(0.50, 0.87), 0.70, 1.22)
 		for index in jugs:
@@ -102,19 +113,19 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 		for index in bags:
 			_place("coffee_bag", Vector2(0.566 + 0.053 * index, 0.803), 0.109, 0.53, 0.08 - 0.09 * index, 0.61)
 	elif view == View.BREWER:
-		_machine = _place("coffee_machine", Vector2(0.390, 0.847), 0.63, 1.0, -0.19)
+		_machine = _place("coffee_machine", Vector2(0.390, 0.800), 0.63, 1.0, -0.19, 0.0, BREWER_TILT)
 		_carafe = _machine.find_child("Carafe", true, false) as Node3D
 		if _carafe != null:
 			_carafe_rest = _carafe.position
 		_build_brewer_mug()
-		_build_machine_lights()
+		_build_machine_details()
 	else:
 		var close := view == View.COUNTER
 		if machine:
 			var origin := Vector2(0.322, 0.795) if close else Vector2(0.661, 0.571)
 			var height := 0.424 if close else 0.140
 			_machine = _place("coffee_machine", origin, height, 1.0, -0.035)
-			_build_machine_lights()
+			_build_machine_details()
 			set_machine_lights([1.0 if account.local_available("coffee") > 0 else 0.0, 0.0, 0.0])
 		if cooler:
 			var origin := Vector2(0.687, 0.770) if close else Vector2(0.769, 0.565)
@@ -137,15 +148,7 @@ func animate_refill(id: String) -> void:
 		_refill_motion.tween_property(_bottle, "position", seat, 0.48)
 		_refill_motion.parallel().tween_property(_bottle, "rotation:z", 0.0, 0.38)
 	elif id == "coffee" and is_instance_valid(_machine):
-		var bag := (load(MODELS + "coffee_bag.glb") as PackedScene).instantiate() as Node3D
-		bag.position = Vector3(0.28, 1.06, -0.10)
-		bag.scale = Vector3.ONE * 0.51
-		_machine.add_child(bag)
-		_refill_motion = create_tween().set_trans(Tween.TRANS_SINE)
-		_refill_motion.tween_property(bag, "rotation:z", 1.06, 0.32)
-		_refill_motion.tween_interval(0.12)
-		_refill_motion.tween_property(bag, "position", Vector3(0.48, 0.70, 0.18), 0.25)
-		_refill_motion.tween_callback(bag.queue_free)
+		_animate_beans()
 	else:
 		return
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -158,27 +161,27 @@ func update_brew(progress: float) -> void:
 	if not is_instance_valid(_mug_coffee) or is_equal_approx(_brew_progress, progress):
 		return
 	_brew_progress = progress
-	# The complete pour has a visible preparation, steady stream and return phase.
-	# It stays deliberately slow enough for the player to read the machine's LEDs.
-	var filled := smoothstep(0.60, 0.92, progress)
+	# The machine brews until POUR_START with the carafe in place. Only once the coffee is
+	# ready does the carafe slide out, lift, pour into the mug and return to the hot plate.
+	var filled := smoothstep(STREAM.x, STREAM.y, progress)
 	_mug_coffee.visible = filled > 0.0
-	_mug_coffee.position.y = lerpf(0.025, 0.143, filled)
+	_mug_coffee.position.y = lerpf(0.025, 0.150, filled)
 	var surface_mesh := _mug_coffee.mesh as CylinderMesh
 	surface_mesh.top_radius = lerpf(0.070, 0.087, filled)
 	surface_mesh.bottom_radius = surface_mesh.top_radius
 	if is_instance_valid(_carafe):
 		# Slide the carafe out from beneath the housing before lifting and turning it.
-		var slide := smoothstep(0.28, 0.50, progress) * (1.0 - smoothstep(0.95, 1.0, progress))
-		var lift := smoothstep(0.46, 0.60, progress) * (1.0 - smoothstep(0.92, 0.98, progress))
-		var tilt := smoothstep(0.55, 0.64, progress) * (1.0 - smoothstep(0.92, 0.97, progress))
+		var slide := smoothstep(POUR_START, 0.68, progress) * (1.0 - smoothstep(0.95, 1.0, progress))
+		var lift := smoothstep(0.66, 0.74, progress) * (1.0 - smoothstep(0.93, 0.98, progress))
+		var tilt := smoothstep(0.72, STREAM.x, progress) * (1.0 - smoothstep(STREAM.y, 0.96, progress))
 		var carry := _carafe_rest + Vector3(0.58 * lift, 0.17 * lift, 0.74 * slide)
 		_carafe.rotation = Vector3(-0.89 * tilt, -1.35 * lift, 0)
 		var lip_offset := _carafe.basis * CARAFE_LIP
-		var aim := smoothstep(0.58, 0.65, progress) * (1.0 - smoothstep(0.92, 0.97, progress))
+		var aim := smoothstep(0.70, STREAM.x, progress) * (1.0 - smoothstep(STREAM.y, 0.96, progress))
 		var pouring_height := MUG_RIM_HEIGHT * MUG_SCALE + 0.135
 		var over_mug := Vector3(_mug.position.x - lip_offset.x, pouring_height - lip_offset.y, _mug.position.z - lip_offset.z)
 		_carafe.position = carry.lerp(over_mug, aim)
-		_stream.visible = progress > 0.60 and progress < 0.92
+		_stream.visible = progress > STREAM.x and progress < STREAM.y
 		if _stream.visible:
 			var lip := _carafe.transform * CARAFE_LIP
 			var surface := _mug.transform * (_mug_coffee.position + Vector3(0, 0.008, 0))
@@ -199,6 +202,72 @@ func set_machine_lights(levels: Array) -> void:
 		_lights[index].albedo_color = LIGHT_OFF.lerp(lit, 0.22 + 0.5 * level)
 		_lights[index].emission_energy_multiplier = 1.1 * level
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _build_machine_details() -> void:
+	_build_machine_lights()
+	_build_bean_hatch()
+
+
+func _build_bean_hatch() -> void:
+	var shadow := StandardMaterial3D.new()
+	shadow.albedo_color = Color("#0d0c0c")
+	shadow.roughness = 1.0
+	var opening := BoxMesh.new()
+	opening.size = Vector3(HATCH_SIZE - 0.03, 0.004, HATCH_SIZE - 0.03)
+	_prop_mesh(_machine, opening, shadow, HATCH + Vector3(0, 0.002, 0))
+	var plastic := StandardMaterial3D.new()
+	plastic.albedo_color = Color("#2e2f31")
+	plastic.roughness = 0.55
+	# The lid hinges along its back edge so it swings up and away from the camera.
+	_hatch_lid = Node3D.new()
+	_hatch_lid.position = HATCH + Vector3(0, 0.006, -HATCH_SIZE * 0.5)
+	_machine.add_child(_hatch_lid)
+	var lid := BoxMesh.new()
+	lid.size = Vector3(HATCH_SIZE, 0.012, HATCH_SIZE)
+	_prop_mesh(_hatch_lid, lid, plastic, Vector3(0, 0.006, HATCH_SIZE * 0.5))
+	var grip := BoxMesh.new()
+	grip.size = Vector3(0.09, 0.014, 0.022)
+	_prop_mesh(_hatch_lid, grip, plastic, Vector3(0, 0.016, HATCH_SIZE - 0.02))
+
+
+## The bag comes in from the side, the lid opens, beans fall into the hatch and the lid closes.
+func _animate_beans() -> void:
+	var bag := (load(MODELS + "coffee_bag.glb") as PackedScene).instantiate() as Node3D
+	bag.scale = Vector3.ONE * 0.51
+	bag.position = Vector3(0.62, 1.04, HATCH.z)
+	_machine.add_child(bag)
+	# Bag origin sits at its base; the opening is 0.5 units up the model.
+	var mouth_height := 0.5 * bag.scale.y
+	var pour_angle := 2.25
+	var mouth := HATCH + Vector3(0.02, 0.17, 0.0)
+	var held := mouth - Vector3(-sin(pour_angle), cos(pour_angle), 0.0) * mouth_height
+	var beans_material := StandardMaterial3D.new()
+	beans_material.albedo_color = Color("#3b2414")
+	beans_material.roughness = 0.6
+	var beans: Array[MeshInstance3D] = []
+	for index in 9:
+		var bean := SphereMesh.new()
+		bean.radius = 0.016
+		bean.height = 0.024
+		var piece := _prop_mesh(_machine, bean, beans_material, mouth)
+		piece.hide()
+		beans.append(piece)
+	_refill_motion = create_tween().set_trans(Tween.TRANS_SINE)
+	_refill_motion.tween_property(_hatch_lid, "rotation:x", -1.75, 0.26)
+	_refill_motion.parallel().tween_property(bag, "position", held, 0.36)
+	_refill_motion.tween_property(bag, "rotation:z", pour_angle, 0.28)
+	for index in beans.size():
+		var piece := beans[index]
+		var spread := Vector3(randf_range(-0.05, 0.05), 0.0, randf_range(-0.05, 0.05))
+		_refill_motion.tween_callback(piece.show)
+		_refill_motion.tween_property(piece, "position", HATCH + spread + Vector3(0, -0.01, 0), 0.16) \
+			.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+		_refill_motion.tween_callback(piece.queue_free)
+	_refill_motion.tween_property(bag, "rotation:z", 0.0, 0.24)
+	_refill_motion.tween_property(bag, "position", Vector3(0.66, 1.10, HATCH.z), 0.28)
+	_refill_motion.parallel().tween_property(_hatch_lid, "rotation:x", 0.0, 0.24).set_delay(0.08)
+	_refill_motion.tween_callback(bag.queue_free)
 
 
 func _build_machine_lights() -> void:
@@ -269,11 +338,11 @@ func _prop_mesh(parent: Node3D, mesh: PrimitiveMesh, material: Material, at: Vec
 	return prop
 
 
-func _place(id: String, point: Vector2, height: float, model_height: float, yaw: float = 0.0, depth: float = 0.0) -> Node3D:
+func _place(id: String, point: Vector2, height: float, model_height: float, yaw: float = 0.0, depth: float = 0.0, tilt: float = 0.10) -> Node3D:
 	var model := (load(MODELS + id + ".glb") as PackedScene).instantiate() as Node3D
 	model.position = Vector3((point.x - 0.5) * CAMERA_HEIGHT * float(FRAME.x) / FRAME.y,
 		(0.5 - point.y) * CAMERA_HEIGHT, depth)
-	model.rotation = Vector3(0.10, yaw, 0.0)
+	model.rotation = Vector3(tilt, yaw, 0.0)
 	model.scale = Vector3.ONE * (height * CAMERA_HEIGHT / model_height)
 	_props.add_child(model)
 	return model

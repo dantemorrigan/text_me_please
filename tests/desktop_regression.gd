@@ -665,11 +665,11 @@ func _pantry_equipment_and_delivery_balance() -> void:
 	for vertex in carafe_vertices:
 		_require(vertex.y > 0.002 or Vector2(vertex.x, vertex.z).length() < 0.19,
 			"The wide hot plate beneath the carafe must stay on the coffee machine")
-	for progress: float in [0.65, 0.76, 0.84]:
+	for progress: float in [0.76, 0.84, 0.90]:
 		models.update_brew(progress)
 		var moving_bounds := carafe.transform * carafe.get_aabb()
 		_require(moving_bounds.position.z > 0.61, "The elevated carafe must clear the front of the machine")
-	models.update_brew(0.76)
+	models.update_brew(0.85)
 	var lip := carafe.transform * PantryView.CARAFE_LIP
 	var stream_top := models._stream.transform * Vector3(0, (models._stream.mesh as CylinderMesh).height * 0.5, 0)
 	_require(models._stream.visible and lip.is_equal_approx(stream_top)
