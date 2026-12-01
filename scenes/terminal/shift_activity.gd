@@ -15,6 +15,10 @@ const VHS := preload("res://scenes/terminal/peephole.gdshader")
 const COFFEE_LOW := 0.67
 const COFFEE_HIGH := 0.87
 const MACHINE_FILL := 0.77
+const MACHINE_BREW_RATE := 0.09
+## Brew progress at which the carafe starts pouring (matches PantryView.update_brew).
+const MACHINE_POUR_START := 0.6
+const COFFEE_POUR_RATE := 0.22
 const GENERATOR_LOW := 0.40
 const GENERATOR_HIGH := 0.73
 const VISIBLE_STOCK_LIMIT := 3
@@ -255,6 +259,7 @@ func _refresh() -> void:
 	if is_instance_valid(_pantry) and _in_coffee and _local_coffee:
 		_pantry.show_stock(_surface, night.shop, PantryView.View.BREWER, dark)
 		_pantry.update_brew(_level / MACHINE_FILL)
+		_pantry.set_machine_lights(_machine_lights(dark))
 	elif is_instance_valid(_pantry) and not _in_coffee:
 		_pantry.show_stock(_surface, night.shop, PantryView.View.CUPBOARD if _in_cupboard else PantryView.View.COUNTER, dark)
 	else:
@@ -296,7 +301,7 @@ func _refresh() -> void:
 			roundi(night.stamina.awake), roundi(night.stamina.full), roundi(100.0 - night.stamina.thirst)]
 	_surface.set_shader_parameter("cup_level", _level)
 	_surface.set_shader_parameter("cup_overflow", _in_coffee and _overflowed)
-	_surface.set_shader_parameter("pour_progress", clampf(_pour_age / 0.14, 0.0, 1.0) if _in_coffee and _moving else 0.0)
+	_surface.set_shader_parameter("pour_progress", clampf(_pour_age / 0.32, 0.0, 1.0) if _in_coffee and _moving else 0.0)
 	_layout()
 	_visual.queue_redraw()
 
@@ -391,7 +396,11 @@ func _refresh_coffee(dark: bool) -> void:
 			elif night.shop.spare_refills("coffee") > 0:
 				_status.text = "Засыпь зёрна из шкафчика припасов."
 	elif _moving:
-		_status.text = "Кофемашина готовит порцию." if _local_coffee else "Останови струю, когда уровень войдёт в отмеченную зону."
+		if _local_coffee:
+			var progress := clampf(_level / MACHINE_FILL, 0.0, 1.0)
+			_status.text = "Кофемашина прогревается…" if progress < MACHINE_POUR_START else "Кофемашина наливает кофе…"
+		else:
+			_status.text = "Останови струю, когда уровень войдёт в отмеченную зону."
 	elif _overflowed:
 		_status.text = "Кофе пролился. Вытри стол и попробуй снова."
 	elif _spilled:
@@ -404,7 +413,7 @@ func _refresh_coffee(dark: bool) -> void:
 	if _spilled:
 		_action.text = "Вытереть стол" if _overflowed else "Вылить кофе"
 	elif _local_coffee and _moving:
-		_action.text = "Готовится…"
+		_action.text = "Прогрев…" if _level / MACHINE_FILL < MACHINE_POUR_START else "Наливает…"
 	else:
 		_action.text = "Остановить струю" if _moving else ("Кофе налит" if _coffee_ready() else start)
 	_action.disabled = _busy or (_local_coffee and _moving) \
@@ -469,7 +478,8 @@ func _operate() -> void:
 func _process(delta: float) -> void:
 	if _in_coffee:
 		_pour_age += delta
-	_level = fposmod(_level + delta * 0.52, 1.0) if generator else minf(1.0, _level + delta * (0.42 if _local_coffee else 0.31))
+	_level = fposmod(_level + delta * 0.52, 1.0) if generator else minf(1.0,
+		_level + delta * (MACHINE_BREW_RATE if _local_coffee else COFFEE_POUR_RATE))
 	if _in_coffee and _local_coffee and _level >= MACHINE_FILL:
 		_level = MACHINE_FILL
 		_set_motion(false)
@@ -569,12 +579,13 @@ func _layout() -> void:
 		_anchor(_reload_coffee, _point(Vector2(0.67, 0.84)), bounds, 0.5)
 	else:
 		_anchor(_choices[0], _point(Vector2(0.30, 0.55)) - Vector2(16, 0), bounds, 1.0)
-		_anchor(_choices[1], _point(Vector2(0.30, 0.55)) - Vector2(16, 0), bounds, 1.0)
-		_anchor(_choices[2], _point(Vector2(0.54, 0.63)), bounds, 0.5)
+		# Captions sit beside the props on the empty wall and worktop, never over a model.
+		_anchor(_choices[1], _point(Vector2(0.228, 0.43)), bounds, 1.0)
+		_anchor(_choices[2], _point(Vector2(0.555, 0.47)), bounds, 0.5)
 		_anchor(_choices[3], _point(Vector2(0.737, 0.50)), bounds)
 		_anchor(_choices[4], _point(Vector2(0.84, 0.70)), bounds, 0.5)
 		_anchor(_cupboard_button, _point(Vector2(0.51, 0.92)), bounds, 0.5)
-		_anchor(_ready_coffee, _point(Vector2(0.30, 0.63)) - Vector2(16, 0), bounds, 1.0)
+		_anchor(_ready_coffee, _point(Vector2(0.228, 0.51)), bounds, 1.0)
 	_visual.queue_redraw()
 
 
@@ -617,3 +628,17 @@ func _draw_instruments() -> void:
 		if _level > 0.0:
 			var pointer := bottom.lerp(top, _level)
 			_visual.draw_line(pointer - Vector2(7, 0), pointer + Vector2(7, 0), Color("#e4c8a0"), 2, true)
+
+
+
+## Power, heating and pour lights on the machine's panel follow the brewing stages.
+func _machine_lights(dark: bool) -> Array:
+	if dark:
+		return [0.0, 0.0, 0.0]
+	var progress := clampf(_level / MACHINE_FILL, 0.0, 1.0)
+	var blink := 0.55 + 0.45 * sin(_pour_age * TAU * 1.6)
+	if _moving:
+		return [1.0, blink, 0.0] if progress < MACHINE_POUR_START else [1.0, 1.0, blink]
+	if _coffee_ready():
+		return [1.0, 0.0, 1.0]
+	return [0.0, 0.0, 0.0]

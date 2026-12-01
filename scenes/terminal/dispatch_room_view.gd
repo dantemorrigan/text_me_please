@@ -23,10 +23,9 @@ const ROOM_OUTLINES := {
 		Vector2(0.472, 0.568), Vector2(0.565, 0.563), Vector2(0.610, 0.629),
 		Vector2(0.607, 0.656), Vector2(0.596, 0.658), Vector2(0.586, 0.894), Vector2(0.481, 0.894),
 		Vector2(0.479, 0.657), Vector2(0.133, 0.657)],
-	"break_room": [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vector2(0.636, 0.430),
-		Vector2(0.646, 0.416), Vector2(0.668, 0.416), Vector2(0.677, 0.432), Vector2(0.676, 0.555),
-		Vector2(0.810, 0.555), Vector2(0.832, 0.581), Vector2(0.829, 0.600),
-		Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)],
+	"break_room": [Vector2(0.607, 0.554), Vector2(0.810, 0.554), Vector2(0.832, 0.581),
+		Vector2(0.829, 0.600), Vector2(0.820, 0.603), Vector2(0.810, 0.834),
+		Vector2(0.607, 0.834), Vector2(0.605, 0.665)],
 	"office_door": [Vector2(0.782, 0.162), Vector2(0.993, 0.162), Vector2(0.958, 0.765),
 		Vector2(0.813, 0.771), Vector2(0.820, 0.603), Vector2(0.829, 0.600), Vector2(0.832, 0.581),
 		Vector2(0.812, 0.553), Vector2(0.772, 0.551)],
@@ -34,16 +33,22 @@ const ROOM_OUTLINES := {
 const DESK_PC_OUTLINE := [Vector2(0.478, 0.226), Vector2(0.679, 0.226), Vector2(0.722, 0.417),
 	Vector2(0.726, 0.695), Vector2(0.762, 0.727), Vector2(0.780, 0.931), Vector2(0.382, 0.931),
 	Vector2(0.390, 0.725), Vector2(0.422, 0.694), Vector2(0.428, 0.372), Vector2(0.456, 0.362)]
+const COUNTER_HIT_OUTLINE := [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vector2(0.636, 0.430),
+	Vector2(0.646, 0.416), Vector2(0.668, 0.416), Vector2(0.677, 0.432), Vector2(0.676, 0.555),
+	Vector2(0.810, 0.555), Vector2(0.832, 0.581), Vector2(0.829, 0.600),
+	Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)]
 const INK := Color("#e3dbca")
 
 class Hotspot extends Button:
 	var outline := PackedVector2Array()
+	var visual_outline := PackedVector2Array()
 
 	func _has_point(point: Vector2) -> bool:
 		return outline.size() >= 3 and Geometry2D.is_point_in_polygon(point, outline)
 
-	func fit_to_outline(points: PackedVector2Array) -> void:
+	func fit_to_outline(points: PackedVector2Array, display_points: PackedVector2Array = PackedVector2Array()) -> void:
 		outline.clear()
+		visual_outline.clear()
 		if points.size() < 3:
 			hide()
 			return
@@ -53,6 +58,10 @@ class Hotspot extends Button:
 		TerminalUI.place(self, bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y)
 		for point in points:
 			outline.append(point - bounds.position)
+		if display_points.is_empty():
+			display_points = points
+		for point in display_points:
+			visual_outline.append(point - bounds.position)
 		show()
 
 var overhead := false
@@ -181,7 +190,7 @@ func _refresh_scene() -> void:
 	_pantry.show_stock(_lens, shop, PantryView.View.ROOM, _lens.get_shader_parameter("dimmed") == true)
 	var machine := shop.equipment_status("machine") == "installed"
 	var cooler := shop.equipment_status("cooler") == "installed"
-	var base_outline: Array = ROOM_OUTLINES.break_room
+	var base_outline: Array = COUNTER_HIT_OUTLINE
 	var outline := base_outline.slice(0, 7)
 	if machine:
 		outline = [Vector2(0.611, 0.554), Vector2(0.623, 0.466), Vector2(0.631, 0.440),
@@ -232,18 +241,26 @@ func _layout() -> void:
 	else:
 		for id: String in actions:
 			var outline: Array = _counter_outline if id == "break_room" and not _counter_outline.is_empty() else ROOM_OUTLINES[id]
-			_fit_to_art(actions[id], outline, crop, safe)
+			var display_outline: Array = ROOM_OUTLINES.break_room if id == "break_room" else outline
+			_fit_to_art(actions[id], outline, crop, safe, display_outline)
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - (86.0 if overhead else 50.0),
 		bounds.size.x, 42.0)
 	_highlights.queue_redraw()
 
 
-func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2) -> void:
+func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2, display_outline: Array = []) -> void:
+	if display_outline.is_empty():
+		display_outline = outline
 	var projected := PackedVector2Array()
 	for uv: Vector2 in outline:
 		projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
 	var clipped := Geometry2D.intersect_polygons(projected, _corners(safe))
-	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array())
+	var display_projected := PackedVector2Array()
+	for uv: Vector2 in display_outline:
+		display_projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
+	var display_clipped := Geometry2D.intersect_polygons(display_projected, _corners(safe))
+	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array(),
+		display_clipped[0] if not display_clipped.is_empty() else PackedVector2Array())
 
 
 func _corners(rect: Rect2) -> PackedVector2Array:
@@ -260,7 +277,7 @@ func _draw_highlights() -> void:
 		var accent: Color = _alert_colors.get(id, INK)
 		if highlighted:
 			var points := PackedVector2Array()
-			for point in hotspot.outline:
+			for point in hotspot.visual_outline:
 				points.append(point + hotspot.position)
 			_highlights.draw_colored_polygon(points, Color(accent, 0.12))
 			points.append(points[0])

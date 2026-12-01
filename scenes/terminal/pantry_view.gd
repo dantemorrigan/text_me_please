@@ -9,11 +9,17 @@ const CAMERA_HEIGHT := 6.3
 const DISPLAY_JUGS := 3
 const DISPLAY_BAGS := 4
 const CABINET_JUG_HEIGHT := 0.230
+# The bottle's neck sinks into the cooler's collar instead of floating on top of it.
+const COOLER_SEAT := 0.95
 const BREWER_MUG := Vector3(1.18, 0.0, 1.025)
 const MUG_SCALE := 1.4
 const MUG_RIM_HEIGHT := 0.167
 # Center of the pouring lip in the carafe mesh's local coordinates.
 const CARAFE_LIP := Vector3(0.0, 0.370, -0.234)
+# Indicator sockets painted on the machine's front panel (power, heating, pour).
+const MACHINE_LIGHTS := [Vector3(-0.19, 0.72, 0.532), Vector3(-0.12, 0.72, 0.532), Vector3(-0.05, 0.72, 0.532)]
+const MACHINE_LIGHT_COLORS := [Color("#ff5a3c"), Color("#ffb13d"), Color("#4dffa6")]
+const LIGHT_OFF := Color("#1a1716")
 
 var _viewport: SubViewport
 var _props: Node3D
@@ -27,6 +33,8 @@ var _mug: Node3D
 var _mug_coffee: MeshInstance3D
 var _stream: MeshInstance3D
 var _brew_progress := -1.0
+var _lights: Array[StandardMaterial3D] = []
+var _light_levels: Array = []
 
 
 func _ready() -> void:
@@ -82,6 +90,8 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 	_mug_coffee = null
 	_stream = null
 	_brew_progress = -1.0
+	_lights.clear()
+	_light_levels.clear()
 	if view == View.CUPBOARD:
 		_place("open_cabinet", Vector2(0.50, 0.87), 0.70, 1.22)
 		for index in jugs:
@@ -97,12 +107,15 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 		if _carafe != null:
 			_carafe_rest = _carafe.position
 		_build_brewer_mug()
+		_build_machine_lights()
 	else:
 		var close := view == View.COUNTER
 		if machine:
 			var origin := Vector2(0.322, 0.795) if close else Vector2(0.661, 0.571)
 			var height := 0.424 if close else 0.140
 			_machine = _place("coffee_machine", origin, height, 1.0, -0.035)
+			_build_machine_lights()
+			set_machine_lights([1.0 if account.local_available("coffee") > 0 else 0.0, 0.0, 0.0])
 		if cooler:
 			var origin := Vector2(0.687, 0.770) if close else Vector2(0.769, 0.565)
 			var height := 0.282 if close else 0.115
@@ -110,7 +123,7 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 			if has_water:
 				_bottle = (load(MODELS + "water_jug.glb") as PackedScene).instantiate() as Node3D
 				dispenser.add_child(_bottle)
-				_bottle.position.y = 1.0
+				_bottle.position.y = COOLER_SEAT
 	if machine or cooler or view == View.CUPBOARD:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 
@@ -145,7 +158,9 @@ func update_brew(progress: float) -> void:
 	if not is_instance_valid(_mug_coffee) or is_equal_approx(_brew_progress, progress):
 		return
 	_brew_progress = progress
-	var filled := smoothstep(0.72, 0.88, progress)
+	# The complete pour has a visible preparation, steady stream and return phase.
+	# It stays deliberately slow enough for the player to read the machine's LEDs.
+	var filled := smoothstep(0.60, 0.92, progress)
 	_mug_coffee.visible = filled > 0.0
 	_mug_coffee.position.y = lerpf(0.025, 0.143, filled)
 	var surface_mesh := _mug_coffee.mesh as CylinderMesh
@@ -153,17 +168,17 @@ func update_brew(progress: float) -> void:
 	surface_mesh.bottom_radius = surface_mesh.top_radius
 	if is_instance_valid(_carafe):
 		# Slide the carafe out from beneath the housing before lifting and turning it.
-		var slide := smoothstep(0.33, 0.54, progress) * (1.0 - smoothstep(0.93, 1.0, progress))
-		var lift := smoothstep(0.53, 0.68, progress) * (1.0 - smoothstep(0.86, 0.93, progress))
-		var tilt := smoothstep(0.62, 0.72, progress) * (1.0 - smoothstep(0.86, 0.92, progress))
+		var slide := smoothstep(0.28, 0.50, progress) * (1.0 - smoothstep(0.95, 1.0, progress))
+		var lift := smoothstep(0.46, 0.60, progress) * (1.0 - smoothstep(0.92, 0.98, progress))
+		var tilt := smoothstep(0.55, 0.64, progress) * (1.0 - smoothstep(0.92, 0.97, progress))
 		var carry := _carafe_rest + Vector3(0.58 * lift, 0.17 * lift, 0.74 * slide)
 		_carafe.rotation = Vector3(-0.89 * tilt, -1.35 * lift, 0)
 		var lip_offset := _carafe.basis * CARAFE_LIP
-		var aim := smoothstep(0.64, 0.72, progress) * (1.0 - smoothstep(0.86, 0.92, progress))
+		var aim := smoothstep(0.58, 0.65, progress) * (1.0 - smoothstep(0.92, 0.97, progress))
 		var pouring_height := MUG_RIM_HEIGHT * MUG_SCALE + 0.135
 		var over_mug := Vector3(_mug.position.x - lip_offset.x, pouring_height - lip_offset.y, _mug.position.z - lip_offset.z)
 		_carafe.position = carry.lerp(over_mug, aim)
-		_stream.visible = progress > 0.72 and progress < 0.86
+		_stream.visible = progress > 0.60 and progress < 0.92
 		if _stream.visible:
 			var lip := _carafe.transform * CARAFE_LIP
 			var surface := _mug.transform * (_mug_coffee.position + Vector3(0, 0.008, 0))
@@ -171,6 +186,39 @@ func update_brew(progress: float) -> void:
 			(_stream.mesh as CylinderMesh).height = axis.length()
 			_stream.transform = Transform3D(Basis(Quaternion(Vector3.UP, axis.normalized())), (lip + surface) * 0.5)
 	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+## Levels from 0 (dark) to 1 (fully lit) for the power, heating and pour lights.
+func set_machine_lights(levels: Array) -> void:
+	if _lights.is_empty() or levels == _light_levels:
+		return
+	_light_levels = levels.duplicate()
+	for index in _lights.size():
+		var level := clampf(float(levels[index]) if index < levels.size() else 0.0, 0.0, 1.0)
+		var lit: Color = MACHINE_LIGHT_COLORS[index]
+		_lights[index].albedo_color = LIGHT_OFF.lerp(lit, 0.22 + 0.5 * level)
+		_lights[index].emission_energy_multiplier = 1.1 * level
+	_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func _build_machine_lights() -> void:
+	_lights.clear()
+	_light_levels.clear()
+	for index in MACHINE_LIGHTS.size():
+		var glass := StandardMaterial3D.new()
+		glass.roughness = 0.25
+		glass.emission_enabled = true
+		glass.emission = MACHINE_LIGHT_COLORS[index]
+		glass.emission_energy_multiplier = 0.0
+		glass.albedo_color = LIGHT_OFF.lerp(MACHINE_LIGHT_COLORS[index], 0.25)
+		var dome := SphereMesh.new()
+		dome.radius = 0.016
+		dome.height = 0.032
+		dome.radial_segments = 16
+		dome.rings = 8
+		var light := _prop_mesh(_machine, dome, glass, MACHINE_LIGHTS[index])
+		light.scale.z = 0.45
+		_lights.append(glass)
 
 
 func _build_brewer_mug() -> void:

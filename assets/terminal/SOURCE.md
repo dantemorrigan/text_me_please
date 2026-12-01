@@ -18,5 +18,5 @@
 
 Пачка зёрен и открытый шкафчик в `room/pantry/` смоделированы в Blender для каморки диспетчера. Godot применяет к моделям свет и VHS-эффекты комнаты.
 
-- Кофемашина предоставлена пользователем. Автор maxdragonn. В Blender нормализован масштаб и отделён кофейник для анимации. [Coffee machine](https://sketchfab.com/3d-models/coffee-machine-6784e4f16a7248518cd5ef1118a2198a) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
-- Кулер предоставлен пользователем. Автор GroundZer0. Нижняя часть корпуса укорочена под столешницу, бутыль отделена для ручной замены и хранения в шкафчике. [Water-Cooler](https://sketchfab.com/3d-models/water-cooler-52946497074c4c669d620ce5f431a3da) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Кофемашина предоставлена пользователем. Автор maxdragonn. В Blender нормализован масштаб и отделён кофейник для анимации. Передняя панель перерисована (надпись, гнёзда индикаторов), клавиши выровнены, красные пятна на кофейнике убраны; индикаторы — отдельные 3D-лампы в Godot. [Coffee machine](https://sketchfab.com/3d-models/coffee-machine-6784e4f16a7248518cd5ef1118a2198a) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- Кулер предоставлен пользователем. Автор GroundZer0. Нижняя часть корпуса укорочена под столешницу, бутыль отделена для ручной замены и хранения в шкафчике. Текстура бутыли перекрашена в голубой пластик. [Water-Cooler](https://sketchfab.com/3d-models/water-cooler-52946497074c4c669d620ce5f431a3da) · [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)

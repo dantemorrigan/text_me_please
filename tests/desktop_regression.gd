@@ -676,7 +676,7 @@ func _pantry_equipment_and_delivery_balance() -> void:
 		and (carafe.basis * Vector3.FORWARD).y < -0.5
 		and Vector2(lip.x, lip.z).is_equal_approx(Vector2(models._mug.position.x, models._mug.position.z)),
 		"The spout must tilt down toward the mug and the stream must start at its lip")
-	pantry._process(2.0)
+	pantry._process(ShiftActivity.MACHINE_FILL / ShiftActivity.MACHINE_BREW_RATE + 0.5)
 	_require(carafe.position.is_equal_approx(models._carafe_rest) and models._mug_coffee.visible,
 		"The carafe must return to the hot plate and leave the mug filled")
 	pantry._drink.pressed.emit()
