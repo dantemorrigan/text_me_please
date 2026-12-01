@@ -36,7 +36,8 @@ PROFILES = {
     "female_bright":  dict(f0=222, rng=5.5, rate=10.5, tract=1.22, breath=0.06, jitter=0.010, end=0.2,  shake=0.0,  line=(300, 3400), drive=1.4, seed=97),
 }
 
-SIZES = {"s": (3, 5), "m": (7, 10), "l": (12, 16)}  # syllables per phrase
+SIZES = {"s": (3, 5), "m": (6, 9), "l": (10, 14)}  # syllables per phrase
+TEMPO = 0.82  # global speed: 1.0 was too fast in play
 TAKES = 3
 
 
@@ -81,7 +82,7 @@ def band_noise(n, low, high, rng):
 
 
 def syllable(p, f0, stress, rng):
-    beat = 1.0 / p["rate"]
+    beat = 1.0 / (p["rate"] * TEMPO)
     parts = []
     kind = rng.choice(["stop", "fric", "nasal", "none"], p=[0.38, 0.22, 0.22, 0.18])
     if kind == "stop":
