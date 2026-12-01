@@ -1279,11 +1279,14 @@ msgstr "«Дальше» в обучении"
 msgid "In the rooms"
 msgstr "В комнатах"
 
-msgid "Peephole / latch / patrol (at the door)"
-msgstr "Глазок / защёлка / патруль (у двери)"
+msgid "Peephole / close the door / patrol (at the door)"
+msgstr "Глазок / закрыть дверь / патруль (у двери)"
 
 msgid "Generator starter, coffee machine"
 msgstr "Стартер генератора, кофемашина"
+
+msgid "Hold the door during a break-in: press fast"
+msgstr "Держать дверь при взломе: жми быстро"
 
 msgid "Arrows"
 msgstr "Стрелки"

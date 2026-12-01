@@ -68,6 +68,7 @@ func _run() -> void:
 	await _overtime()
 	await _ditch_patrol()
 	await _door_noise_alerts()
+	await _door_hold_minigame()
 	await _crew_question()
 	await _uncollected_orders()
 	await _controls()
@@ -163,6 +164,63 @@ func _door_noise_alerts() -> void:
 		ui.fatigue.play_misperception(cue)
 		_require(_has_notice(ui, "Cameras", "channel/1", expected[cue]), "Hallucinated door noise must be announced: " + str(expected[cue]))
 	ui.audio.fatigue.stop()
+	await _finish(ui)
+
+
+## A break-in at the dispatch-room door: run there and mash Space / tap until the blows stop.
+func _door_hold_minigame() -> void:
+	var ui := _start(3)
+	var night := ui.night as NightThree
+	night._enter_corridor()
+	ui.session.advance_minutes(NightThree.OFFICE_MINUTES - 1)
+	_require(night.intruder_in_corridor() and not night.siege_active and ui._door_alarm.visible,
+		"The approach must give a warning before the break-in starts")
+	ui._stand_button.pressed.emit()
+	ui._move_in_room("office_door")
+	var view := ui._office_view
+	_require(not view.hold.is_visible_in_tree(), "The hold minigame waits for the first blow")
+	ui._notifications._previews.clear()
+	ui.session.advance_minutes(1)
+	_require(night.siege_active and view.hold.is_visible_in_tree() and not view.look.visible,
+		"The break-in shows the hold minigame instead of the peephole")
+	_require(_has_notice(ui, "Cameras", "channel/1", L10n.t("Ломятся в дверь диспетчерской")), "The break-in keeps its alert")
+	night.advance_siege(1.0)
+	var before := night.siege_pressure
+	_require(before > 0.0, "Blows must push the door in")
+	await _key(ui, KEY_SPACE)
+	_require(night.siege_pressure < before, "Space pushes the door back")
+	before = night.siege_pressure
+	var tap := InputEventMouseButton.new()
+	tap.button_index = MOUSE_BUTTON_LEFT
+	tap.pressed = true
+	view._gui_input(tap)
+	_require(night.siege_pressure < before, "A tap anywhere on the door pushes it back")
+	var locked := night.siege_blow_strength(1.0)
+	ui.surveillance.force_door(1, SurveillanceSystem.Door.LOCKED)
+	_require(night.siege_blow_strength(1.0) < locked, "A powered lock soaks part of every blow")
+	var steps := 0
+	while night.siege_active and steps < 1000:
+		night.advance_siege(0.05)
+		if steps % 3 == 0:
+			view.hold.pressed.emit()
+		steps += 1
+	_require(not night.failed() and not night.intruder_in_corridor() and not ui._door_alarm.visible,
+		"Holding the door until the blows stop sends the intruder away")
+	_require(_has_notice(ui, "Cameras", "channel/1", L10n.t("Шаги стихли")), "The end of the break-in is announced")
+	_require(is_instance_valid(view) and not view.hold.is_visible_in_tree() and view.look.visible, "The door calms down after the break-in")
+	await _finish(ui)
+	# Nobody at the door, even with the powered lock on: the door gives way before the blows stop.
+	ui = _start(3)
+	night = ui.night as NightThree
+	night._enter_corridor()
+	ui.surveillance.force_door(1, SurveillanceSystem.Door.LOCKED)
+	ui.session.advance_minutes(NightThree.OFFICE_MINUTES)
+	_require(night.siege_active, "The break-in starts on a locked door too")
+	var seconds := 0.0
+	while night.siege_active and seconds < NightThree.SIEGE_SECONDS + 1.0:
+		night.advance_siege(0.05)
+		seconds += 0.05
+	_require(night.failed() and seconds < NightThree.SIEGE_SECONDS, "An unheld door must give way before the break-in ends")
 	await _finish(ui)
 
 

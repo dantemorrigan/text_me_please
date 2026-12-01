@@ -26,14 +26,10 @@ var _replacement_videos: Dictionary[int, VideoStream] = {}
 var _feed_images: Dictionary[String, Texture2D] = {}
 var _feed_videos: Dictionary[String, VideoStream] = {}
 var _doors: Dictionary[StringName, Door] = {&"street": Door.CLOSED, &"office": Door.CLOSED}
-var holding_office_latch := false
 
 
 func snapshot() -> Dictionary:
-	var saved_doors := _doors.duplicate()
-	if holding_office_latch:
-		saved_doors[&"office"] = Door.CLOSED
-	return {"selected": selected, "signals": _signals, "doors": saved_doors}
+	return {"selected": selected, "signals": _signals, "doors": _doors.duplicate()}
 
 
 func restore(data: Dictionary) -> void:
@@ -42,7 +38,6 @@ func restore(data: Dictionary) -> void:
 		# An interrupted restart will be started again after the monitor is bound.
 		_signals[index] = SignalState.OFFLINE if data.signals[index] == SignalState.RESTARTING else data.signals[index]
 	_doors.assign(data.doors)
-	holding_office_latch = false
 
 
 func channel(index: int) -> Dictionary:
@@ -131,7 +126,7 @@ func can_engage_lock(index: int) -> bool:
 
 
 func powered_lock_engaged(index: int) -> bool:
-	return door_state(index) == Door.LOCKED and (index != 1 or not holding_office_latch)
+	return door_state(index) == Door.LOCKED
 
 
 func toggle_door(index: int) -> void:
@@ -160,20 +155,6 @@ func force_door(index: int, state: Door) -> void:
 		_set_door(index, state)
 
 
-func toggle_office_lock_from_inside() -> void:
-	match door_state(1):
-		Door.CLOSED:
-			holding_office_latch = true
-			_set_door(1, Door.LOCKED)
-		Door.LOCKED:
-			_set_door(1, Door.CLOSED)
-
-
-func release_office_latch() -> void:
-	if holding_office_latch:
-		_set_door(1, Door.CLOSED)
-
-
 func _toggle_local_lock(index: int) -> void:
 	match door_state(index):
 		Door.CLOSED:
@@ -185,8 +166,6 @@ func _toggle_local_lock(index: int) -> void:
 
 func _set_door(index: int, state: Door) -> void:
 	var door: StringName = CHANNELS[index].door
-	if door == &"office" and state != Door.LOCKED:
-		holding_office_latch = false
 	_doors[door] = state
 	changed.emit()
 	door_actuated.emit(door, state)

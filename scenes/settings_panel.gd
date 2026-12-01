@@ -37,8 +37,9 @@ const CONTROLS := [
 		["Enter", "Next tip in the tutorial"],
 	]],
 	["In the rooms", [
-		["E / F / R", "Peephole / latch / patrol (at the door)"],
+		["E / F / R", "Peephole / close the door / patrol (at the door)"],
 		["Space", "Generator starter, coffee machine"],
+		["Space / LMB", "Hold the door during a break-in: press fast"],
 		["Arrows / Enter", "Pick an object without the mouse"],
 	]],
 	["Other", [

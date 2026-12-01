@@ -175,15 +175,14 @@ func _night_one(ui: DispatchDesktop) -> void:
 	ui.personal_inbox.answer(true)
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
-	ui._office_view.latch.pressed.emit()
 	await create_timer(4.6).timeout
 	_require(ui.personal_inbox.answered_angry() and ui.rebooting, "Angry reply must reboot the PC")
-	_require(ui.modal_kind == "office_door" and ui.surveillance.holding_office_latch, "PC reboot must leave the player and latch at the door")
+	_require(ui.modal_kind == "office_door", "PC reboot must leave the player at the door")
 	await create_timer(1.9).timeout
 	_require(not ui.rebooting and ui.modal_kind == "office_door", "PC recovery must leave the physical scene open")
 	ui.android_back()
 	ui.android_back()
-	_require(ui.modal_kind.is_empty() and not ui.surveillance.holding_office_latch, "Back must traverse the room and release the latch")
+	_require(ui.modal_kind.is_empty(), "Back must traverse the room")
 	await _finish(ui, 2)
 
 
@@ -248,11 +247,21 @@ func _night_three(ui: DispatchDesktop) -> void:
 	_require(ui.personal_inbox.is_blue_cat(), "Blue Cat must appear in Personal")
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
-	ui._office_view.latch.pressed.emit()
 	_advance(ui, NightThree.COURIER_MINUTE + 1)
 	_require(night.courier_at_door() and night.outage, "False courier must appear even during a power outage")
+	while not night.intruder_in_corridor() and ui.session.minute < NightThree.COURIER_MINUTE + NightThree.VISIT_MINUTES:
+		_advance(ui, ui.session.minute + 1)
+	_require(night.intruder_in_corridor(), "The false courier must get into the corridor during the outage")
+	_advance(ui, night.office_until)
+	_require(night.siege_active and ui._office_view.hold.is_visible_in_tree(), "The break-in must start the hold minigame at the door")
+	var steps := 0
+	while night.siege_active and steps < 1000:
+		night.advance_siege(0.05)
+		if steps % 3 == 0:
+			ui._office_view.hold.pressed.emit()
+		steps += 1
 	_advance(ui, NightThree.COURIER_MINUTE + NightThree.VISIT_MINUTES + 1)
-	_require(not night.failed() and not night.intruder_in_corridor(), "Manual latch must repel an intruder during the outage")
+	_require(not night.failed() and not night.intruder_in_corridor(), "Holding the door must repel an intruder during the outage")
 	ui.android_back()
 	ui.android_back()
 	_advance(ui, NightThree.KNOCK_MINUTE)

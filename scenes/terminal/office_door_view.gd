@@ -22,7 +22,10 @@ var usable_rect: Rect2:
 			_layout_actions()
 var picture: TextureRect
 var look: Button
-var latch: Button
+## Closes an open door from inside (no lock: the lock is worked from the camera).
+var close_door: Button
+## The break-in minigame: every press or tap pushes back against the door.
+var hold: Button
 var patrol: Button
 var confront: Button
 var status: Label
@@ -37,6 +40,12 @@ var _lens := ShaderMaterial.new()
 var _figure_time := 0.0
 var _phantom_present := false
 var _phantom_time := 0.0
+var _hold_panel: PanelContainer
+var _hold_readout: Label
+var _hold_bar: ProgressBar
+var _hold_fill: StyleBoxFlat
+var _hold_note: Label
+var _shake: Tween
 
 
 func _ready() -> void:
@@ -64,13 +73,14 @@ func _ready() -> void:
 	status.add_theme_constant_override("shadow_offset_x", 1)
 	status.add_theme_constant_override("shadow_offset_y", 2)
 	look = _action(L10n.t("Посмотреть в глазок"), _toggle_look)
-	latch = _action(L10n.t("Удерживать защёлку"), _operate_latch)
+	close_door = _action(L10n.t("Закрыть дверь"), _close_door)
 	patrol = _action(L10n.t("Вызвать патруль"), patrol_requested.emit)
 	confront = _action(L10n.t("Выйти в коридор"), _confront)
 	confront.tooltip_text = L10n.t("Уйдёт 38 пунктов бодрости.")
 	_back = _action(L10n.t("В каморку"), return_requested.emit)
 	DesktopKeys.tag(look, KEY_E)
-	DesktopKeys.tag(latch, KEY_F)
+	DesktopKeys.tag(close_door, KEY_F)
+	_build_hold_panel()
 	DesktopKeys.tag(patrol, KEY_R)
 	DesktopKeys.tag(_back, KEY_ESCAPE)
 	resized.connect(_layout_actions)
@@ -82,8 +92,13 @@ func _ready() -> void:
 	var third := night as NightThree
 	if third != null:
 		third.office_knocked.connect(_show_knock)
+		third.siege_changed.connect(_refresh_hold)
+		third.door_blow.connect(_on_blow)
 	_refresh()
-	look.grab_focus()
+	if hold.visible:
+		hold.grab_focus()
+	else:
+		look.grab_focus()
 	picture.modulate.a = 0.0
 	_actions.modulate.a = 0.0
 	var arrival := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
@@ -129,12 +144,17 @@ func _layout_actions() -> void:
 		_lens.set_shader_parameter("image_aspect", float(picture.texture.get_width()) / picture.texture.get_height())
 	if looking:
 		_place_action(look, bounds.get_center().x, bounds.end.y - 18.0, bounds, 0.5)
-		_place_action(latch, bounds.position.x, bounds.position.y + bounds.size.y * 0.68, bounds)
 	else:
 		var eye := _project_image_point(Vector2(0.52, 0.357))
-		var handle := _project_image_point(Vector2(0.288, 0.638) if system.door_state(CHANNEL) != SurveillanceSystem.Door.OPEN else Vector2(0.55, 0.61))
+		var handle := _project_image_point(Vector2(0.55, 0.61))
 		_place_action(look, eye.x + 21, eye.y, bounds)
-		_place_action(latch, handle.x - 19, handle.y, bounds, 1.0)
+		_place_action(close_door, handle.x - 19, handle.y, bounds, 1.0)
+	if _hold_panel.visible:
+		var panel_size := _hold_panel.get_combined_minimum_size()
+		panel_size.x = clampf(bounds.size.x * 0.42, minf(300.0, bounds.size.x), minf(440.0, bounds.size.x))
+		_hold_panel.size = panel_size
+		_hold_panel.position = Vector2(bounds.get_center().x - panel_size.x * 0.5,
+			clampf(bounds.position.y + bounds.size.y * 0.56 - panel_size.y * 0.5, bounds.position.y, maxf(bounds.position.y, bounds.end.y - panel_size.y - 64.0)))
 	_place_action(patrol, bounds.end.x, bounds.position.y + bounds.size.y * 0.48, bounds, 1.0)
 	_place_action(confront, bounds.end.x, bounds.position.y + bounds.size.y * 0.58, bounds, 1.0)
 	_place_action(_back, bounds.end.x, bounds.end.y - 18.0, bounds, 1.0)
@@ -188,7 +208,8 @@ func _refresh() -> void:
 	var intruder := third != null and third.intruder_in_corridor()
 	var pending := night != null and night.sleeper_police_at != -1
 	var dark := night != null and night.outage
-	if open:
+	var siege := third != null and third.siege_active
+	if open or siege:
 		if looking and third != null:
 			third.look_away_from_silhouette()
 		looking = false
@@ -206,19 +227,20 @@ func _refresh() -> void:
 	_lens.set_shader_parameter("occupied", looking and visitor)
 	_lens.set_shader_parameter("dimmed", dark)
 	DesktopKeys.caption(look, L10n.t("Отойти от глазка") if looking else L10n.t("Посмотреть в глазок"))
-	look.visible = not open
-	look.disabled = open
-	DesktopKeys.caption(latch, L10n.t("Закрыть дверь") if open else (L10n.t("Отпустить защёлку") if system.holding_office_latch else (L10n.t("Отпереть изнутри") if locked else L10n.t("Удерживать защёлку"))))
-	latch.tooltip_text = L10n.t("Ручная защёлка работает без света, пока ты остаёшься у двери.")
+	look.visible = not open and not siege
+	look.disabled = open or siege
+	close_door.visible = open
 	var detail := ""
-	if intruder:
-		detail = L10n.t("Шаги прямо за дверью.")
+	if intruder and open:
+		detail = L10n.t("Он идёт сюда. Закрой дверь!")
+	elif intruder:
+		detail = L10n.t("Шаги прямо за дверью. Сейчас начнут ломиться.")
 	elif looking and visitor:
 		detail = L10n.t("У стены кто-то лежит.")
 	if pending:
 		detail = L10n.t("Патруль в пути.")
-	if system.holding_office_latch:
-		detail = L10n.t("Если отойти, защёлка откроется.")
+	if third != null and third.siege_active:
+		detail = ""
 	elif night != null:
 		var warning := night.lock_load_hint(CHANNEL)
 		if not warning.is_empty():
@@ -230,7 +252,7 @@ func _refresh() -> void:
 	patrol.disabled = pending or (night != null and night.session.dispatch_suspended)
 	confront.visible = looking and visitor
 	confront.disabled = pending
-	_layout_actions()
+	_refresh_hold()
 
 
 func _toggle_look() -> void:
@@ -253,11 +275,111 @@ func _show_knock() -> void:
 	_refresh()
 
 
-func _operate_latch() -> void:
+func _close_door() -> void:
 	if system.door_state(CHANNEL) == SurveillanceSystem.Door.OPEN:
 		system.close_office_from_inside()
-	else:
-		system.toggle_office_lock_from_inside()
+		cue.emit("latch")
+
+
+# --- Break-in minigame ----------------------------------------------------------------------
+
+func _build_hold_panel() -> void:
+	_hold_panel = PanelContainer.new()
+	var casing := StyleBoxFlat.new()
+	casing.bg_color = Color(0.09, 0.05, 0.045, 0.9)
+	casing.border_color = TerminalUI.RED
+	casing.set_border_width_all(2)
+	casing.border_width_left = 4
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		casing.set_content_margin(side, 12)
+	_hold_panel.add_theme_stylebox_override("panel", casing)
+	_actions.add_child(_hold_panel)
+	var rows := TerminalUI.column(_hold_panel, 7)
+	var title := TerminalUI.label(rows, L10n.t("ДЕРЖИ ДВЕРЬ"), 21, true)
+	title.add_theme_color_override("font_color", TerminalUI.RED)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hold_readout = TerminalUI.label(rows, "", 17, true)
+	_hold_readout.add_theme_font_override("font", TerminalUI.MONO)
+	_hold_bar = ProgressBar.new()
+	_hold_bar.show_percentage = false
+	_hold_bar.max_value = 100.0
+	_hold_bar.custom_minimum_size.y = 16
+	_hold_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var trough := StyleBoxFlat.new()
+	trough.bg_color = Color("#343b31")
+	_hold_bar.add_theme_stylebox_override("background", trough)
+	_hold_fill = StyleBoxFlat.new()
+	_hold_bar.add_theme_stylebox_override("fill", _hold_fill)
+	rows.add_child(_hold_bar)
+	hold = room_action(rows, L10n.t("Держать дверь"), _push)
+	hold.alignment = HORIZONTAL_ALIGNMENT_CENTER
+	hold.custom_minimum_size.y = 52
+	hold.add_theme_font_size_override("font_size", 20)
+	# Fires on the press itself, so fast tapping is not lost between press and release.
+	hold.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
+	hold.set_meta("guide_target", "door/hold")
+	TerminalUI.emphasis(hold, TerminalUI.AMBER)
+	DesktopKeys.tag(hold, KEY_SPACE)
+	_hold_note = TerminalUI.wrapped(rows, "", 14)
+	_hold_note.add_theme_color_override("font_color", Color("#e3dbca"))
+	_hold_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_hold_panel.minimum_size_changed.connect(_layout_actions, CONNECT_DEFERRED)
+	_hold_panel.hide()
+
+
+func _siege() -> NightThree:
+	var third := night as NightThree
+	return third if third != null and third.siege_active else null
+
+
+func _refresh_hold() -> void:
+	var third := _siege()
+	var active := third != null
+	if active != _hold_panel.visible:
+		_hold_panel.visible = active
+		_refresh()
+		if active:
+			hold.grab_focus()
+		elif look.visible:
+			look.grab_focus()
+		return
+	if active:
+		var percent := roundi(third.siege_pressure * 100.0)
+		var color := Color("#ff8071") if percent >= 70 else (Color("#ffd478") if percent >= 40 else Color("#a4f7c2"))
+		_hold_readout.text = L10n.t("НАПОР НА ДВЕРЬ %d%%") % percent
+		_hold_readout.add_theme_color_override("font_color", color)
+		_hold_bar.value = percent
+		_hold_fill.bg_color = color
+		_hold_note.text = L10n.t("Жми %s как можно чаще или тапай по двери. Продержись ещё %d с.") \
+			% [DesktopKeys.key_name(KEY_SPACE), ceili(third.siege_left)]
+	_layout_actions()
+
+
+## One push against the door: a key press, a click on the button or a tap anywhere on the door.
+func _push() -> void:
+	var third := _siege()
+	if third == null or not third.push_door():
+		return
+	_jolt(Vector2(0.0, -3.0), 0.06)
+
+
+func _gui_input(event: InputEvent) -> void:
+	var press := event as InputEventMouseButton
+	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT and _siege() != null:
+		_push()
+		accept_event()
+
+
+func _on_blow() -> void:
+	_jolt(Vector2(randf_range(-9.0, 9.0), randf_range(-4.0, 4.0)), 0.16)
+
+
+func _jolt(offset: Vector2, seconds: float) -> void:
+	if _shake != null and _shake.is_valid():
+		_shake.kill()
+	picture.position = offset
+	_shake = create_tween().set_trans(Tween.TRANS_SINE)
+	_shake.tween_property(picture, "position", Vector2.ZERO, seconds)
 
 
 func _confront() -> void:

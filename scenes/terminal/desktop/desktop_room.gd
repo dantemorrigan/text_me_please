@@ -4,6 +4,8 @@ extends RefCounted
 
 const CallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
 const ROOM_VIEWS := DispatchDesktop.ROOM_VIEWS
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
+const SIEGE_STEP := 0.05
 
 var door_alarm: PanelContainer
 var door_alarm_hint: Label
@@ -27,7 +29,11 @@ func bind_night(second: NightTwo) -> void:
 	second.power_changed.connect(_on_power_changed)
 	second.visitor_changed.connect(_on_visitor_changed)
 	if second is NightThree:
-		(second as NightThree).office_knocked.connect(_on_office_knocked)
+		var third := second as NightThree
+		third.office_knocked.connect(_on_office_knocked)
+		third.siege_changed.connect(_on_siege_changed)
+		third.door_blow.connect(_on_door_blow)
+		_start_siege_clock()
 	_build_power_panel()
 
 
@@ -74,8 +80,6 @@ func return_to_desk() -> void:
 
 func clear_view() -> void:
 	var d := _desktop
-	if d.modal_kind == "office_door":
-		d.surveillance.release_office_latch()
 	d.audio.activity.stop()
 	for view: Node in d.modal.get_children():
 		d.modal.remove_child(view)
@@ -302,7 +306,7 @@ func build_door_alarm() -> void:
 	door_alarm_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	door_alarm_progress.show_percentage = false
 	door_alarm_progress.custom_minimum_size.y = 5
-	door_alarm_progress.max_value = NightThree.OFFICE_MINUTES
+	door_alarm_progress.max_value = 100.0
 	var track := StyleBoxFlat.new()
 	track.bg_color = Color("#56352c")
 	_door_alarm_fill = StyleBoxFlat.new()
@@ -320,25 +324,54 @@ func update_door_alarm() -> void:
 	if not door_alarm.visible:
 		return
 	var door := surveillance.door_state(1)
-	var locked := door == SurveillanceSystem.Door.LOCKED
-	var accent := TerminalUI.AMBER if locked else TerminalUI.RED
+	var at_door := d.modal_kind == "office_door"
+	var accent := TerminalUI.RED if third.siege_active or door == SurveillanceSystem.Door.OPEN else TerminalUI.AMBER
 	_door_alarm_title.add_theme_color_override("font_color", accent)
 	_door_alarm_fill.bg_color = accent
-	if locked:
-		door_alarm_hint.text = L10n.t("Дверь заперта. Держи её закрытой.")
-	elif d.modal_kind == "office_door":
-		door_alarm_hint.text = L10n.t("Закрой дверь и удерживай защёлку.") if door == SurveillanceSystem.Door.OPEN else L10n.t("Удерживай защёлку изнутри.")
-	elif d.modal_kind in ROOM_VIEWS:
-		door_alarm_hint.text = L10n.t("Подойди к двери и удерживай защёлку изнутри.")
-	elif surveillance.can_control_door(1) and surveillance.can_engage_lock(1):
-		var action := L10n.t("Закрой и запри") if door == SurveillanceSystem.Door.OPEN else L10n.t("Запри")
-		door_alarm_hint.text = L10n.t("%s дверь на камере 02 или удерживай защёлку изнутри.") % action
-	elif door == SurveillanceSystem.Door.OPEN:
-		door_alarm_hint.text = L10n.t("Подойди к двери, закрой её и удерживай защёлку.")
+	_door_alarm_title.text = L10n.t("ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ") if third.siege_active else L10n.t("ПОСТОРОННИЙ В КОРИДОРЕ")
+	if third.siege_active:
+		door_alarm_hint.text = (L10n.t("Держи дверь: жми %s или тапай.") % DesktopKeys.key_name(KEY_SPACE)) if at_door \
+			else L10n.t("Беги к двери и держи её! Дверь поддаётся.")
+		door_alarm_progress.value = third.siege_pressure * 100.0
 	else:
-		door_alarm_hint.text = L10n.t("Подойди к двери и удерживай защёлку изнутри.")
-	door_alarm_progress.value = third.office_until - d.session.minute
+		if door == SurveillanceSystem.Door.OPEN:
+			door_alarm_hint.text = L10n.t("Закрой дверь, пока он не дошёл.") if at_door else L10n.t("Дверь открыта! Закрой её на камере 02 или у двери.")
+		elif at_door:
+			door_alarm_hint.text = L10n.t("Жди у двери: когда начнут ломиться, держи её.")
+		else:
+			door_alarm_hint.text = L10n.t("Он идёт к диспетчерской. Встань из-за стола и иди к двери.")
+		door_alarm_progress.value = 100.0 * third.minutes_to_siege() / NightThree.OFFICE_MINUTES
 	layout_door_alarm()
+
+
+# --- Break-in at the dispatch-room door -------------------------------------------------------
+
+## The break-in runs in real seconds, not game minutes. A Timer stops with the pause menu.
+func _start_siege_clock() -> void:
+	if _desktop.has_node("SiegeClock"):
+		return
+	var clock := Timer.new()
+	clock.name = "SiegeClock"
+	clock.wait_time = SIEGE_STEP
+	_desktop.add_child(clock)
+	clock.timeout.connect(_tick_siege)
+	clock.start()
+
+
+func _tick_siege() -> void:
+	var third := _desktop.night as NightThree
+	if third != null and third.siege_active:
+		third.advance_siege(SIEGE_STEP)
+
+
+func _on_siege_changed() -> void:
+	update_door_alarm()
+
+
+func _on_door_blow() -> void:
+	var d := _desktop
+	# Louder when you are standing right behind the door.
+	d.audio.play_office_knock(0.0 if d.modal_kind == "office_door" else -6.0)
 
 
 func layout_door_alarm() -> void:

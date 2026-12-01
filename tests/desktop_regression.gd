@@ -80,12 +80,10 @@ func _room(ui: DispatchDesktop) -> void:
 	ui._move_in_room("generator")
 	_require(ui._room_activity._surface.get_shader_parameter("emergency_light").z > 0.0, "Generator must expose a status light")
 	ui._move_in_room("office_door")
-	ui._office_view.latch.pressed.emit()
-	_require(ui.surveillance.holding_office_latch, "Manual latch is available in a blackout")
-	ui.session.advance_minutes(37)
-	_require(ui.surveillance.holding_office_latch and not second.is_lock_hot(1), "Manual latch must not accumulate heat")
+	_require(not ui._office_view.close_door.visible and not ui._office_view.hold.is_visible_in_tree(),
+		"A quiet closed door offers neither the close button nor the hold minigame")
 	ui.android_back()
-	_require(ui.modal_kind != "office_door" and not ui.surveillance.holding_office_latch, "Leaving the door must release the latch")
+	_require(ui.modal_kind != "office_door", "Back must leave the door")
 
 
 func _check_light_rendering(material: ShaderMaterial, beam: Vector4) -> void:
@@ -561,7 +559,7 @@ func _camera_upgrades_and_door_alarm() -> void:
 	ui._return_from_room()
 	night._start_courier(ui.session.minute)
 	ui.surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
-	_require(ui._door_alarm.visible and ui._door_alarm_progress.value == NightThree.OFFICE_MINUTES
+	_require(ui._door_alarm.visible and ui._door_alarm_progress.value == 100.0
 		and ui._office_knock.playing, "A real intruder should give the player a prominent warning and a reaction window")
 	for dimensions: Vector2 in [Vector2(640, 400), Vector2(840, 630), Vector2(1008, 630)]:
 		ui.size = dimensions
@@ -581,18 +579,27 @@ func _camera_upgrades_and_door_alarm() -> void:
 	lock_click = lock_click.duplicate()
 	lock_click.pressed = false
 	root.push_input(lock_click, true)
-	_require(ui.surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED and ui._door_alarm_hint.text.contains(L10n.t("Дверь заперта")),
-		"The camera lock must remain clickable while the warning is visible")
+	_require(ui.surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED
+		and ui._door_alarm_hint.text == L10n.t("Он идёт к диспетчерской. Встань из-за стола и иди к двери."),
+		"The camera lock must remain clickable while the warning is visible, and still send the player to the door")
 	ui.camera_view.lock_button.pressed.emit()
 	night._start_outage()
-	_require(not ui._door_alarm_hint.text.contains(L10n.t("камере")), "A blackout must direct the player to the manual latch")
+	_require(not ui._door_alarm_hint.text.contains(L10n.t("камере")), "A blackout must direct the player to the door")
 	ui.session.advance_minutes(2)
-	_require(ui._door_alarm_progress.value == NightThree.OFFICE_MINUTES - 2, "The warning bar must show the remaining reaction time")
+	_require(is_equal_approx(ui._door_alarm_progress.value, 100.0 * (NightThree.OFFICE_MINUTES - 2) / NightThree.OFFICE_MINUTES),
+		"The warning bar must show the remaining reaction time")
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
-	ui._office_view.latch.pressed.emit()
-	_require(ui._door_alarm_hint.text.contains(L10n.t("Дверь заперта")), "Alarm should acknowledge the manual lock")
-	ui.session.advance_minutes(NightThree.OFFICE_MINUTES)
+	_require(ui._door_alarm_hint.text == L10n.t("Жди у двери: когда начнут ломиться, держи её."), "Alarm should tell the player to wait at the door")
+	ui.session.advance_minutes(NightThree.OFFICE_MINUTES - 2)
+	_require(night.siege_active and ui._office_view.hold.is_visible_in_tree() and ui._door_alarm_hint.text.contains(L10n.t("Держи дверь")),
+		"The break-in must start the hold minigame at the door")
+	var steps := 0
+	while night.siege_active and steps < 1000:
+		night.advance_siege(0.05)
+		if steps % 3 == 0:
+			ui._office_view.hold.pressed.emit()
+		steps += 1
 	_require(not night.failed() and not ui._door_alarm.visible, "The alarm must clear when the intruder gives up")
 	ui.stop_audio()
 	ui.queue_free()
@@ -786,7 +793,7 @@ func _balance_reaction_windows() -> void:
 	night._start_outage()
 	night._start_courier(session.minute)
 	session.advance_minutes(NightThree.OUTAGE_APPROACH_MINUTES - 1)
-	_require(not night.intruder_in_corridor(), "A coinciding blackout must grant time to reach the manual latch")
+	_require(not night.intruder_in_corridor(), "A coinciding blackout must grant time to reach the door")
 	session.advance_minutes(1)
 	_require(night.intruder_in_corridor() and ui._door_alarm.visible, "The attack must still occur after the reaction window")
 	ui.stop_audio()

@@ -1607,8 +1607,6 @@ msgstr "Lock heating"
 msgid "В «Мониторинге» у каждого замка шкала нагрева. Черта на шкале — порог, после которого он начинает перегреваться."
 msgstr "In “Monitoring” each lock has a heat gauge. The mark on the gauge is the threshold after which it starts to overheat."
 
-msgid "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, держи защёлку изнутри. Она работает даже без света."
-msgstr "One more thing about deliveries. Yesterday someone walked around the district with a box, posing as a courier. Check the order before you open up. You can't chase them off yourself: lock the door and call a patrol, or wait until they leave. If they're already in the hallway, hold the latch from inside. It works even without power."
 
 msgid "Проверка доставки"
 msgstr "Delivery check"
@@ -1616,8 +1614,6 @@ msgstr "Delivery check"
 msgid "Первая камера смотрит на наружную дверь. «Сверить заказ» проверит любого курьера по «Моим заказам»."
 msgstr "The first camera watches the outer door. “Check the order” will verify any courier against “My orders”."
 
-msgid "Вторая камера смотрит в коридор. Чтобы взяться за ручную защёлку, встань из-за стола и подойди к двери из каморки."
-msgstr "The second camera watches the hallway. To take the manual latch, get up from the desk and go to the door from the back room."
 
 msgid "Ложная доставка"
 msgstr "False delivery"
@@ -1637,11 +1633,7 @@ msgstr "The footsteps died down"
 msgid "Дверь диспетчерской выдержала. Человек уходит."
 msgstr "The dispatch room door held. The person is leaving."
 
-msgid "Дверь выдержала удар"
-msgstr "The door withstood the blow"
 
-msgid "Защёлка пока держит. Удерживай её изнутри."
-msgstr "The latch is holding for now. Hold it from inside."
 
 msgid "Движение на служебной лестнице"
 msgstr "Movement on the service stairs"
@@ -1700,8 +1692,6 @@ msgstr "No orders on the way"
 msgid "Шаги в коридоре"
 msgstr "Footsteps in the hallway"
 
-msgid "Человек вошёл с улицы и идёт к диспетчерской. Запри внутреннюю дверь."
-msgstr "A person came in from the street and is heading for the dispatch room. Lock the inner door."
 
 msgid "Эмили жива. Патруль вывел её из квартиры и передал медикам. Мужчина задержан."
 msgstr "Emily is alive. The patrol led her out of the apartment and handed her to the medics. The man is in custody."
@@ -2051,8 +2041,6 @@ msgstr "No emergency. The caller demands alcohol delivery. No crew is needed for
 msgid "Служебная проверка"
 msgstr "Internal check"
 
-msgid "Удерживать защёлку"
-msgstr "Hold the latch"
 
 msgid "Вызвать патруль"
 msgstr "Call a patrol"
@@ -2072,23 +2060,13 @@ msgstr "Step back from the peephole"
 msgid "Закрыть дверь"
 msgstr "Close the door"
 
-msgid "Отпустить защёлку"
-msgstr "Release the latch"
 
-msgid "Отпереть изнутри"
-msgstr "Unlock from inside"
 
-msgid "Ручная защёлка работает без света, пока ты остаёшься у двери."
-msgstr "The manual latch works without power while you stay at the door."
 
-msgid "Шаги прямо за дверью."
-msgstr "Footsteps right outside the door."
 
 msgid "У стены кто-то лежит."
 msgstr "Someone is lying by the wall."
 
-msgid "Если отойти, защёлка откроется."
-msgstr "If you step away, the latch will open."
 
 msgid "Джонни"
 msgstr "Johnny"
@@ -3014,29 +2992,13 @@ msgstr "\nThe generator is downstairs. Get up from the desk."
 msgid "ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ"
 msgstr "SOMEONE IS BREAKING INTO THE DISPATCH ROOM"
 
-msgid "Дверь заперта. Держи её закрытой."
-msgstr "The door is locked. Keep it shut."
 
-msgid "Закрой дверь и удерживай защёлку."
-msgstr "Close the door and hold the latch."
 
-msgid "Удерживай защёлку изнутри."
-msgstr "Hold the latch from inside."
 
-msgid "Подойди к двери и удерживай защёлку изнутри."
-msgstr "Go to the door and hold the latch from inside."
 
-msgid "Закрой и запри"
-msgstr "Close and lock"
 
-msgid "Запри"
-msgstr "Lock"
 
-msgid "%s дверь на камере 02 или удерживай защёлку изнутри."
-msgstr "%s the door on camera 02 or hold the latch from inside."
 
-msgid "Подойди к двери, закрой её и удерживай защёлку."
-msgstr "Go to the door, close it and hold the latch."
 
 msgid "Не удалось создать автосохранение: "
 msgstr "Could not create the autosave: "
@@ -3101,8 +3063,6 @@ msgstr "You can't hand over the post while he's at the door. Keep it locked and 
 msgid "Смену нельзя сдать: в коридоре посторонний"
 msgstr "Can't hand over the shift: a stranger is in the corridor"
 
-msgid "Запри внутреннюю дверь и держи защёлку. Пост сдашь, когда коридор будет свободен."
-msgstr "Lock the inner door and hold the latch. You can hand over once the corridor is clear."
 
 
 msgid "Кто-то стучит. Проверь камеру 02 или глазок."
@@ -3129,8 +3089,6 @@ msgstr "The man at the entrance is pulling the handle. The lock holds."
 msgid "Ломятся в дверь диспетчерской"
 msgstr "Someone is forcing the dispatch door"
 
-msgid "Кто-то дёргает ручку и бьёт в дверь."
-msgstr "Someone is pulling the handle and pounding on the door."
 
 msgid "Заказ вернули в магазин"
 msgstr "Order returned to the shop"
@@ -3143,3 +3101,57 @@ msgstr "%s wasn't collected before the shift ended. The courier took it back and
 
 msgid "%s не забрали до конца смены. Курьер увёз их обратно, %s вернулись на счёт."
 msgstr "%s weren't collected before the shift ended. The courier took them back and %s was refunded to your account."
+
+msgid "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, беги к двери диспетчерской и держи её, пока он не уйдёт. Руками, без всякого света."
+msgstr "One more thing about deliveries. Yesterday someone walked around the district with a box, posing as a courier. Check the order before you open up. You can't chase them off yourself: lock the door and call a patrol, or wait until they leave. If they're already in the hallway, run to the dispatch room door and hold it until they give up. By hand, no power needed."
+
+msgid "Вторая камера смотрит в коридор. Когда в дверь ломятся, встань из-за стола, подойди к двери и жми Пробел или тапай, пока удары не стихнут."
+msgstr "The second camera watches the hallway. When someone tries to break the door, get up from the desk, go to the door and press Space or tap until the blows stop."
+
+msgid "Подойди к двери диспетчерской и держи её, пока он не уйдёт. Пост сдашь, когда коридор будет свободен."
+msgstr "Go to the dispatch room door and hold it until he leaves. You can hand over once the corridor is clear."
+
+msgid "Человек вошёл с улицы и идёт к диспетчерской. Встань из-за стола и иди держать дверь."
+msgstr "A person came in from the street and is heading for the dispatch room. Get up from the desk and go hold the door."
+
+msgid "Беги к двери и держи её: жми Пробел или тапай, пока он не уйдёт."
+msgstr "Run to the door and hold it: press Space or tap until he leaves."
+
+msgid "Он идёт сюда. Закрой дверь!"
+msgstr "He's coming this way. Close the door!"
+
+msgid "Шаги прямо за дверью. Сейчас начнут ломиться."
+msgstr "Footsteps right outside. He's about to start breaking in."
+
+msgid "ДЕРЖИ ДВЕРЬ"
+msgstr "HOLD THE DOOR"
+
+msgid "Держать дверь"
+msgstr "Hold the door"
+
+msgid "НАПОР НА ДВЕРЬ %d%%"
+msgstr "PRESSURE ON THE DOOR %d%%"
+
+msgid "Жми %s как можно чаще или тапай по двери. Продержись ещё %d с."
+msgstr "Press %s as fast as you can or tap the door. Hold out %d more s."
+
+msgid "ПОСТОРОННИЙ В КОРИДОРЕ"
+msgstr "INTRUDER IN THE CORRIDOR"
+
+msgid "Держи дверь: жми %s или тапай."
+msgstr "Hold the door: press %s or tap."
+
+msgid "Беги к двери и держи её! Дверь поддаётся."
+msgstr "Run to the door and hold it! It's giving way."
+
+msgid "Закрой дверь, пока он не дошёл."
+msgstr "Close the door before he gets here."
+
+msgid "Дверь открыта! Закрой её на камере 02 или у двери."
+msgstr "The door is open! Close it on camera 02 or at the door."
+
+msgid "Жди у двери: когда начнут ломиться, держи её."
+msgstr "Wait by the door: when the blows start, hold it."
+
+msgid "Он идёт к диспетчерской. Встань из-за стола и иди к двери."
+msgstr "He's heading for the dispatch room. Get up from the desk and go to the door."

@@ -2,6 +2,10 @@ class_name NightThree
 extends NightTwo
 
 signal office_knocked
+## The break-in at the dispatch-room door: pressure or time changed, or it began / ended.
+signal siege_changed
+## One blow against the dispatch-room door during a break-in.
+signal door_blow
 
 const COURIER_MINUTE := 226
 const OUTAGE_APPROACH_MINUTES := 16
@@ -16,8 +20,21 @@ static var ENTRANCE_VISITOR: String:
 		return L10n.data(&"night_three.ENTRANCE_VISITOR", _ENTRANCE_VISITOR_RU)
 const KNOCK_MINUTE := 272
 const VISIT_MINUTES := 24
+## Game minutes between the man entering the corridor and the first blow on the door: time to get there.
 const OFFICE_MINUTES := 10
 const REINFORCED_DOOR_DELAY := 7
+## Length of the break-in in real seconds. Hold the door that long and he gives up.
+const SIEGE_SECONDS := 12.0
+## Pressure per second on a closed door nobody holds; at 1.0 the door gives way (≈ 5.5 s alone).
+const SIEGE_RATE := 0.18
+## How much one push (key press or tap) takes off the pressure.
+const SIEGE_PUSH := 0.05
+## A powered lock and a reinforced lock soak part of every blow, but never enough to skip the door.
+const SIEGE_LOCKED_FACTOR := 0.7
+const SIEGE_REINFORCED_FACTOR := 0.85
+## The blows quicken towards the end: the last second hits this much harder than the first.
+const SIEGE_FURY := 0.5
+const SIEGE_BLOW_GAPS := [0.75, 0.95, 0.6, 1.0, 0.7, 0.85]
 const RED_LEAK := "n3-red-leak"
 const PARTY := "n3-party"
 const BURNING := "n3-burning"
@@ -92,10 +109,10 @@ const _SAFETY_BRIEF_RU := [
 		"app": "Monitoring", "label": "Нагрев замков", "steps": [
 			{"target": "desktop/monitoring", "tip": "В «Мониторинге» у каждого замка шкала нагрева. Черта на шкале — порог, после которого он начинает перегреваться."},
 		]},
-	{"line": "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, держи защёлку изнутри. Она работает даже без света.",
+	{"line": "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, беги к двери диспетчерской и держи её, пока он не уйдёт. Руками, без всякого света.",
 		"app": "Cameras", "label": "Проверка доставки", "steps": [
 			{"target": "camera/0", "tip": "Первая камера смотрит на наружную дверь. «Сверить заказ» проверит любого курьера по «Моим заказам»."},
-			{"target": "camera/1", "tip": "Вторая камера смотрит в коридор. Чтобы взяться за ручную защёлку, встань из-за стола и подойди к двери из каморки."},
+			{"target": "camera/1", "tip": "Вторая камера смотрит в коридор. Когда в дверь ломятся, встань из-за стола, подойди к двери и жми Пробел или тапай, пока удары не стихнут."},
 		]},
 ]
 static var SAFETY_BRIEF: Array:
@@ -109,7 +126,13 @@ var death_minute := -1
 var attacker_outfit := "courier"
 var silhouette := Silhouette.ABSENT
 var _courier_pried_street := false
-var _courier_pried_office := false
+var siege_active := false
+## 0..1, how far the door has given way.
+var siege_pressure := 0.0
+## Real seconds of break-in left.
+var siege_left := 0.0
+var _blow_in := 0.0
+var _blow_index := 0
 
 
 func briefing() -> Array:
@@ -154,7 +177,7 @@ func snapshot() -> Dictionary:
 		"office_until": office_until, "death_minute": death_minute, "silhouette": silhouette,
 		"entrance_police_at": entrance_police_at,
 		"attacker_outfit": attacker_outfit,
-		"courier_pried_street": _courier_pried_street, "courier_pried_office": _courier_pried_office})
+		"courier_pried_street": _courier_pried_street})
 	return data
 
 
@@ -168,7 +191,8 @@ func restore(data: Dictionary) -> void:
 	attacker_outfit = data.get("attacker_outfit", "courier")
 	silhouette = data.get("silhouette", Silhouette.ABSENT)
 	_courier_pried_street = data.get("courier_pried_street", false)
-	_courier_pried_office = data.get("courier_pried_office", false)
+	# A break-in is not saved: after a load it starts again from the first blow.
+	_stop_siege()
 	if silhouette == Silhouette.SEEN:
 		silhouette = Silhouette.GONE
 
@@ -184,7 +208,12 @@ func courier_at_door() -> bool:
 
 
 func intruder_in_corridor() -> bool:
-	return office_until > session.minute and not session.is_ended()
+	return office_until != -1 and not session.is_ended()
+
+
+## Game minutes until the break-in starts, 0 once it is under way.
+func minutes_to_siege() -> int:
+	return maxi(0, office_until - session.minute) if office_until != -1 else 0
 
 
 func visitor_at_office_door() -> bool:
@@ -220,26 +249,14 @@ func _scenario_tick(now: int) -> void:
 			elif not scene_events.has("courier_tried_locked"):
 				scene_events.courier_tried_locked = true
 				session.notice.emit("Cameras", "channel/0", L10n.t("Ломятся во входную дверь"), L10n.t("Человек у входа дёргает ручку. Замок держит."))
-	if office_until != -1 and now == office_until - 4:
-		session.notice.emit("Cameras", "channel/1", L10n.t("Ломятся в дверь диспетчерской"), L10n.t("Кто-то дёргает ручку и бьёт в дверь."))
-	if office_until != -1 and now >= office_until:
-		var office := surveillance.door_state(1)
-		if office == SurveillanceSystem.Door.LOCKED:
-			office_until = -1
-			visitor_changed.emit(1, false)
-			session.notice.emit("Cameras", "channel/1", L10n.t("Шаги стихли"), L10n.t("Дверь диспетчерской выдержала. Человек уходит."))
-		elif office == SurveillanceSystem.Door.CLOSED and _reinforced_lock("office") and not _courier_pried_office:
-			_courier_pried_office = true
-			office_until = now + REINFORCED_DOOR_DELAY
-			session.notice.emit("Cameras", "channel/1", L10n.t("Дверь выдержала удар"), L10n.t("Защёлка пока держит. Удерживай её изнутри."))
-		else:
-			_die()
+	if office_until != -1 and not siege_active and now >= office_until:
+		_start_siege()
 
 
 func shift_end_hold() -> Dictionary:
 	if intruder_in_corridor():
 		return {"app": "Cameras", "target": "channel/1", "title": L10n.t("Смену нельзя сдать: в коридоре посторонний"),
-			"detail": L10n.t("Запри внутреннюю дверь и держи защёлку. Пост сдашь, когда коридор будет свободен.")}
+			"detail": L10n.t("Подойди к двери диспетчерской и держи её, пока он не уйдёт. Пост сдашь, когда коридор будет свободен.")}
 	var hold := super.shift_end_hold()
 	if hold.is_empty() and courier_at_door():
 		return _door_hold()
@@ -355,6 +372,7 @@ func _entrance_patrol_arrived() -> void:
 	var text := L10n.t("Патруль осмотрел вход и коридор. Посторонних нет.")
 	if intruder_in_corridor():
 		office_until = -1
+		_stop_siege()
 		visitor_changed.emit(1, false)
 		text = L10n.t("Патруль вывел из коридора мужчину с пустой коробкой. Он не назвал ни имени, ни службы доставки.")
 	elif courier_at_door():
@@ -408,13 +426,12 @@ func _clear_courier() -> void:
 
 
 func _enter_corridor() -> void:
-	_courier_pried_office = false
 	attacker_outfit = "coat" if courier_feed_name() == "cam_01_stranger" else "courier"
 	office_until = session.minute + OFFICE_MINUTES
 	_clear_courier()
 	surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
 	visitor_changed.emit(1, true)
-	session.notice.emit("Cameras", "channel/1", L10n.t("Шаги в коридоре"), L10n.t("Человек вошёл с улицы и идёт к диспетчерской. Запри внутреннюю дверь."))
+	session.notice.emit("Cameras", "channel/1", L10n.t("Шаги в коридоре"), L10n.t("Человек вошёл с улицы и идёт к диспетчерской. Встань из-за стола и иди держать дверь."))
 
 
 func _door_changed(door: StringName, state: SurveillanceSystem.Door) -> void:
@@ -430,6 +447,7 @@ func _die() -> void:
 		return
 	death_minute = session.minute
 	office_until = -1
+	_stop_siege()
 	visitor_changed.emit(1, false)
 	session.finish_shift()
 
@@ -440,3 +458,86 @@ func failed() -> bool:
 
 func _shift_pay() -> int:
 	return 0 if failed() else super._shift_pay()
+
+
+# --- Break-in: hold the dispatch-room door ---------------------------------------------------
+
+## The man is at the door and starts to break it. An open door lets him straight in.
+func _start_siege() -> void:
+	if surveillance.door_state(1) == SurveillanceSystem.Door.OPEN:
+		_die()
+		return
+	siege_active = true
+	siege_pressure = 0.0
+	siege_left = SIEGE_SECONDS
+	_blow_index = 0
+	_blow_in = 0.3
+	session.notice.emit("Cameras", "channel/1", L10n.t("Ломятся в дверь диспетчерской"),
+		L10n.t("Беги к двери и держи её: жми Пробел или тапай, пока он не уйдёт."))
+	siege_changed.emit()
+
+
+## Pressure one blow adds right now, after the locks soak their share.
+func siege_blow_strength(gap: float) -> float:
+	var factor := 1.0
+	if surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED:
+		factor *= SIEGE_LOCKED_FACTOR
+	if _reinforced_lock("office"):
+		factor *= SIEGE_REINFORCED_FACTOR
+	var elapsed := 1.0 - clampf(siege_left / SIEGE_SECONDS, 0.0, 1.0)
+	return SIEGE_RATE * gap * factor * (1.0 + SIEGE_FURY * elapsed)
+
+
+## Runs the break-in in real time; the desktop calls it every frame the game is not paused.
+func advance_siege(delta: float) -> void:
+	if not siege_active:
+		return
+	if session.is_ended():
+		_stop_siege()
+		return
+	siege_left -= delta
+	_blow_in -= delta
+	while _blow_in <= 0.0 and siege_active:
+		var gap: float = SIEGE_BLOW_GAPS[_blow_index % SIEGE_BLOW_GAPS.size()]
+		_blow_index += 1
+		_blow_in += gap
+		siege_pressure = minf(1.0, siege_pressure + siege_blow_strength(gap))
+		door_blow.emit()
+		if siege_pressure >= 1.0:
+			_break_in()
+			return
+	if siege_left <= 0.0:
+		_repel()
+		return
+	siege_changed.emit()
+
+
+## One push against the door from inside. Returns false when nothing is breaking it.
+func push_door() -> bool:
+	if not siege_active or session.is_ended():
+		return false
+	siege_pressure = maxf(0.0, siege_pressure - SIEGE_PUSH)
+	siege_changed.emit()
+	return true
+
+
+func _repel() -> void:
+	_stop_siege()
+	office_until = -1
+	visitor_changed.emit(1, false)
+	session.notice.emit("Cameras", "channel/1", L10n.t("Шаги стихли"), L10n.t("Дверь диспетчерской выдержала. Человек уходит."))
+	session.changed.emit()
+
+
+func _break_in() -> void:
+	_stop_siege()
+	_die()
+
+
+func _stop_siege() -> void:
+	if not siege_active and siege_pressure == 0.0:
+		return
+	siege_active = false
+	siege_pressure = 0.0
+	siege_left = 0.0
+	siege_changed.emit()
