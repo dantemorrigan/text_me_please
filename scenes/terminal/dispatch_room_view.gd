@@ -13,8 +13,8 @@ const DESK_ART := preload("res://assets/terminal/room/dispatch_desk_overhead.jpg
 const VHS := preload("res://scenes/terminal/peephole.gdshader")
 const CLOCK_DIAL := Vector4(0.541, 0.210, 0.023, 0.038)
 const ROOM_OUTLINES := {
-	"generator": [Vector2(0.008, 0.165), Vector2(0.186, 0.165), Vector2(0.199, 0.565),
-		Vector2(0.132, 0.634), Vector2(0.135, 0.738), Vector2(0.049, 0.772)],
+	"generator": [Vector2(0.008, 0.165), Vector2(0.186, 0.165), Vector2(0.198, 0.561),
+		Vector2(0.131, 0.631), Vector2(0.135, 0.738), Vector2(0.049, 0.772)],
 	"pc": [Vector2(0.367, 0.454), Vector2(0.457, 0.454), Vector2(0.458, 0.548),
 		Vector2(0.472, 0.552), Vector2(0.482, 0.627), Vector2(0.325, 0.627),
 		Vector2(0.332, 0.595), Vector2(0.352, 0.580), Vector2(0.354, 0.560), Vector2(0.367, 0.550)],
@@ -38,6 +38,7 @@ const COUNTER_HIT_OUTLINE := [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vect
 	Vector2(0.810, 0.555), Vector2(0.832, 0.581), Vector2(0.829, 0.600),
 	Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)]
 const INK := Color("#e3dbca")
+const HIGHLIGHT_WIDTH := 1.6
 
 class Hotspot extends Button:
 	var outline := PackedVector2Array()
@@ -258,7 +259,10 @@ func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2, d
 	var display_projected := PackedVector2Array()
 	for uv: Vector2 in display_outline:
 		display_projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
-	var display_clipped := Geometry2D.intersect_polygons(display_projected, _corners(safe))
+	# The highlight traces the art itself, so only the view edge (not a notch-sized safe area)
+	# may trim it; otherwise a hotspot near a cutout gets a straight, cut-off side.
+	var display_clipped := Geometry2D.intersect_polygons(display_projected,
+		_corners(Rect2(Vector2.ZERO, size).grow(-HIGHLIGHT_WIDTH)))
 	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array(),
 		display_clipped[0] if not display_clipped.is_empty() else PackedVector2Array())
 
@@ -280,8 +284,12 @@ func _draw_highlights() -> void:
 			for point in hotspot.visual_outline:
 				points.append(point + hotspot.position)
 			_highlights.draw_colored_polygon(points, Color(accent, 0.12))
-			points.append(points[0])
-			_highlights.draw_polyline(points, Color(accent, 0.36), 1.25, true)
+			# Start and end mid-edge so every corner is a proper joint, not two loose line caps.
+			var start := points[0].lerp(points[1], 0.5)
+			var ring := PackedVector2Array([start])
+			ring.append_array(points.slice(1))
+			ring.append_array([points[0], start])
+			_highlights.draw_polyline(ring, Color(accent, 0.36), HIGHLIGHT_WIDTH, true)
 		if id == "room":
 			var center := hotspot.position + hotspot.size * 0.5
 			_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),

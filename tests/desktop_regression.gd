@@ -357,6 +357,19 @@ func _room_hotspots() -> void:
 		await process_frame
 		_require(not room.actions.values().any(func(hotspot: Button) -> bool: return hotspot.is_hovered()),
 			"The blank wall must not activate any hotspot")
+	# A phone notch shrinks the safe area: the hit area must stay inside it, while the basement
+	# doorway highlight keeps tracing the whole frame instead of getting a straight cut-off side.
+	ui.size = Vector2(1386, 630)
+	await process_frame
+	room.usable_rect = Rect2(48, 0, 1386 - 96, 630)
+	await process_frame
+	var basement: DispatchRoomView.Hotspot = room.actions.generator
+	var left_edge := INF
+	for point in basement.visual_outline:
+		left_edge = minf(left_edge, point.x + basement.position.x)
+	_require(basement.position.x >= 48.0 and left_edge < 48.0 and left_edge >= 0.0,
+		"The doorway highlight must follow the art past the safe area, while its hit area stays inside")
+	room.usable_rect = Rect2()
 	ui.size = Vector2(1008, 630)
 	await process_frame
 	var pointer := InputEventMouseButton.new()
