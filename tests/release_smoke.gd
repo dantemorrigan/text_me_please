@@ -81,13 +81,22 @@ func _run() -> void:
 	await process_frame
 	menu._open_settings()
 	var panel: SettingsPanel = menu.settings_list
-	for setting in ["music", "ambience", "effects", "voices", "crt", "shake", "text_scale", "soften_scares", "language", "report"]:
+	for setting in ["music", "ambience", "effects", "voices", "crt", "shake", "text_scale", "soften_scares", "language", "report",
+			"tab_sound", "tab_screen", "tab_general", "tab_controls", "controls"]:
 		var found := false
 		for control: Control in panel.find_children("*", "Control", true, false):
 			found = found or str(control.get_meta("setting", "")) == setting
 		_require(found, "Settings row missing: %s" % setting)
+	_require(panel.find_children("*", "ScrollContainer", true, false).is_empty(), "Settings must use tabs, not a long scroll")
+	panel.show_tab("controls")
+	await process_frame
+	var controls: Control = panel._pages["controls"]
+	_require(controls.visible and not panel._pages["sound"].visible, "Controls tab must open alone")
+	_require(controls.get_combined_minimum_size().y <= panel.list_height + 1.0, "Controls must fit without scrolling")
+	panel.show_tab("general")
 	panel.change_language(1)
 	_require(GameLocale.current() == "en", "Language must switch from settings")
+	_require(panel.tab == "general" and panel._pages["general"].visible, "Language switch must keep the open tab")
 	panel.change_language(-1)
 	_require(GameLocale.current() == "ru", "Language must switch back")
 	panel._show_report()

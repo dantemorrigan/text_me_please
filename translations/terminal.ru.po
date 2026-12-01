@@ -1250,3 +1250,59 @@ msgstr "Сейчас позвонит начальник и введёт вас 
 
 msgid "Enter or Space: continue"
 msgstr "Enter или Пробел — продолжить"
+
+# Settings tabs and the Controls tab
+msgid "General"
+msgstr "Общее"
+
+msgid "Controls"
+msgstr "Управление"
+
+msgid "At the desk"
+msgstr "За столом"
+
+msgid "Close a window or room, otherwise pause"
+msgstr "Закрыть окно или комнату, иначе пауза"
+
+msgid "Open a program"
+msgstr "Открыть программу"
+
+msgid "Next / previous window"
+msgstr "Следующее / предыдущее окно"
+
+msgid "Switch camera (in Cameras)"
+msgstr "Сменить камеру (в «Камерах»)"
+
+msgid "Next tip in the tutorial"
+msgstr "«Дальше» в обучении"
+
+msgid "In the rooms"
+msgstr "В комнатах"
+
+msgid "Peephole / latch / patrol (at the door)"
+msgstr "Глазок / защёлка / патруль (у двери)"
+
+msgid "Generator starter, coffee machine"
+msgstr "Стартер генератора, кофемашина"
+
+msgid "Arrows"
+msgstr "Стрелки"
+
+msgid "Pick an object without the mouse"
+msgstr "Выбрать предмет без мыши"
+
+msgid "Other"
+msgstr "Другое"
+
+msgid "LMB"
+msgstr "ЛКМ"
+
+msgid "Taskbar: minimise / restore a program"
+msgstr "Панель задач: свернуть / открыть программу"
+
+msgid "Snake: turn; P starts / pauses"
+msgstr "Змейка: поворот; P — старт / пауза"
+
+msgid "Menus: choose; ← / → changes a value"
+msgstr "Меню: выбор; ← / → меняет значение"
+

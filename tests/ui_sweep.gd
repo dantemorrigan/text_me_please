@@ -92,7 +92,14 @@ func _night(number: int) -> void:
 	_menu.open_pause()
 	await _look(ui, "n%d_pause" % number)
 	_menu.pause_menu._show_settings()
-	await _look(ui, "n%d_pause_settings" % number)
+	var settings: SettingsPanel = _menu.pause_menu._settings
+	for entry in SettingsPanel.TABS:
+		settings.show_tab(entry[0])
+		await _look(ui, "n%d_pause_settings_%s" % [number, entry[0]])
+		# Tabs replace the long scroll: a page taller than its slot pushes the footer down.
+		var page: Control = settings._pages[entry[0]]
+		if page.get_combined_minimum_size().y > settings.list_height + 1.0:
+			_note(page, "n%d_pause_settings" % number, "settings tab too tall", "%s %d > %d" % [entry[0], page.get_combined_minimum_size().y, settings.list_height])
 	_menu.pause_menu._show_title_confirm()
 	await _look(ui, "n%d_pause_title" % number)
 	_menu.pause_menu.resume()

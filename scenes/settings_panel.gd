@@ -2,7 +2,8 @@ class_name SettingsPanel
 extends VBoxContainer
 ## The settings list shared by the title screen and the pause menu: volumes (music, ambience,
 ## effects, voices), CRT strength, screen shake, text size, softened scares, language and the
-## "Report a Problem" page. Values live in GameSettings and apply at once; saving is debounced.
+## "Report a Problem" page, split into tabs (Sound, Screen, General, Controls) so nothing scrolls.
+## Values live in GameSettings and apply at once; saving is debounced.
 ## Built in code; every string goes through tr() (see docs/LOCALIZATION.md).
 
 signal back_requested
@@ -16,6 +17,38 @@ const BRIGHT := Color(0.86, 0.94, 0.80, 1)
 const MUTED := Color(0.48, 0.60, 0.53, 1)
 const AMBER := Color("#e8c383")
 const SAVE_DELAY := 0.25
+## Tabs of the list page: key, caption, builder. Each page fits its slot without scrolling.
+const TABS := [
+	["sound", "Sound", "_build_sound"],
+	["screen", "Screen", "_build_screen"],
+	["general", "General", "_build_general"],
+	["controls", "Controls", "_build_controls"],
+]
+## The Controls tab: [group, [[keys, action], ...]], one line per row so it fits without scrolling.
+## Keep in step with DesktopKeys, the OfficeDoorView/ShiftActivity key tags, DispatchGuide,
+## the Cameras digits in DispatchDesktop._input, SnakeGame and the menus.
+const CONTROLS := [
+	["At the desk", [
+		["Esc", "Close a window or room, otherwise pause"],
+		["Ctrl+1…8", "Open a program"],
+		["Tab / Shift+Tab", "Next / previous window"],
+		["Ctrl+D", "Minimise all windows"],
+		["1 / 2 / 3", "Switch camera (in Cameras)"],
+		["Enter", "Next tip in the tutorial"],
+	]],
+	["In the rooms", [
+		["E / F / R", "Peephole / latch / patrol (at the door)"],
+		["Space", "Generator starter, coffee machine"],
+		["Arrows / Enter", "Pick an object without the mouse"],
+	]],
+	["Other", [
+		["LMB", "Taskbar: minimise / restore a program"],
+		["Arrows / WASD", "Snake: turn; P starts / pauses"],
+		["Arrows / Enter", "Menus: choose; ← / → changes a value"],
+	]],
+]
+## Key captions that are words, not key names.
+const KEY_WORDS := ["Space", "Arrows", "LMB"]
 
 ## Layout knobs set by the host before the panel enters the tree.
 var font_size := 22
@@ -28,8 +61,11 @@ var show_title := true
 var fixed_rect := Rect2()
 
 var page := "list"
-var _scroll: ScrollContainer
+## The open tab of the list page; kept when the page is rebuilt (language, defaults).
+var tab := "sound"
 var _list: VBoxContainer
+var _pages := {}
+var _tab_buttons := {}
 var _status: Label
 var _save_timer: Timer
 var _first_focus: Control
@@ -107,29 +143,60 @@ func show_list() -> void:
 	_clear()
 	if show_title:
 		_title(tr("Settings"))
-	_scroll = ScrollContainer.new()
-	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
-	_scroll.follow_focus = true
-	if OS.has_feature("mobile"):
-		_scroll.scroll_deadzone = 12
-	_scroll.custom_minimum_size.y = list_height
-	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(_scroll)
-	var gutter := MarginContainer.new()
-	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	gutter.add_theme_constant_override("margin_right", 14)
-	_scroll.add_child(gutter)
-	_list = VBoxContainer.new()
-	_list.add_theme_constant_override("separation", 6)
-	gutter.add_child(_list)
+	var bar := HBoxContainer.new()
+	bar.add_theme_constant_override("separation", 6)
+	add_child(bar)
+	var stack := MarginContainer.new()
+	stack.custom_minimum_size.y = list_height
+	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(stack)
+	_tab_buttons.clear()
+	_pages.clear()
+	for entry in TABS:
+		var button := _tab_button(bar, tr(entry[1]), entry[0])
+		_tab_buttons[entry[0]] = button
+		_list = VBoxContainer.new()
+		_list.add_theme_constant_override("separation", 6)
+		stack.add_child(_list)
+		_pages[entry[0]] = _list
+		call(entry[2])
 
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 14)
+	add_child(footer)
+	var defaults := _button(footer, tr("Defaults"), _reset)
+	defaults.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back_button := _button(footer, tr("Back"), back)
+	back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back_button.set_meta("setting", "back")
+	show_tab(tab)
+	_first_focus = _tab_buttons[tab]
+
+
+## Switches the visible tab: "sound", "screen", "general" or "controls".
+func show_tab(key: String) -> void:
+	if not _pages.has(key):
+		key = TABS[0][0]
+	tab = key
+	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
+	if focus != null and focus != _tab_buttons[key] and _tab_buttons.values().has(focus):
+		(_tab_buttons[key] as Button).grab_focus()
+	for name: String in _pages:
+		(_pages[name] as Control).visible = name == key
+		var button: Button = _tab_buttons[name]
+		button.set_pressed_no_signal(name == key)
+		_paint_tab(button, name == key)
+
+
+func _build_sound() -> void:
 	_section(tr("Sound"))
 	for entry in GameSettings.VOLUMES:
 		var slider := _slider(tr(entry[2]), GameSettings.volume(entry[1]))
 		slider.value_changed.connect(_on_volume.bind(entry[1]))
 		slider.set_meta("setting", entry[1])
-		if _first_focus == null:
-			_first_focus = slider
+
+
+func _build_screen() -> void:
 	_section(tr("Screen"))
 	var crt := _slider(tr("CRT effect"), GameSettings.crt_strength())
 	crt.value_changed.connect(_on_display.bind("crt"))
@@ -139,6 +206,9 @@ func show_list() -> void:
 	shake.set_meta("setting", "shake")
 	var text_size := _choice(tr("Text size"), _text_scale_name(), _cycle_text_scale)
 	text_size.set_meta("setting", "text_scale")
+
+
+func _build_general() -> void:
 	_section(tr("Comfort"))
 	var soften := _choice(tr("Soften scares"), _on_off(GameSettings.soften_scares()), _toggle_soften)
 	soften.set_meta("setting", "soften_scares")
@@ -155,14 +225,71 @@ func show_list() -> void:
 	var report := _choice(tr("Found a bug?"), tr("Report a Problem"), _show_report)
 	report.set_meta("setting", "report")
 
-	var footer := HBoxContainer.new()
-	footer.add_theme_constant_override("separation", 14)
-	add_child(footer)
-	var defaults := _button(footer, tr("Defaults"), _reset)
-	defaults.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var back_button := _button(footer, tr("Back"), back)
-	back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	back_button.set_meta("setting", "back")
+
+## Every PC key and mouse action, read off DesktopKeys, the room views, the guide and the snake.
+func _build_controls() -> void:
+	_list.set_meta("setting", "controls")
+	_list.add_theme_constant_override("separation", 3)
+	var size := maxi(13, font_size - 7)
+	for group: Array in CONTROLS:
+		_section(tr(group[0]))
+		for row: Array in group[1]:
+			var line := HBoxContainer.new()
+			line.add_theme_constant_override("separation", 10)
+			_list.add_child(line)
+			var key := _text(line, _key_text(row[0]), size, AMBER)
+			key.custom_minimum_size.x = size * 10.5
+			var what := _text(line, tr(row[1]), size, INK)
+			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+## Key captions: plain names stay as they are, words such as "Space" or "Arrows" are translated.
+func _key_text(keys: String) -> String:
+	var parts := PackedStringArray()
+	for part in keys.split(" / "):
+		parts.append(tr(part) if part in KEY_WORDS else part)
+	return " / ".join(parts)
+
+
+func _tab_button(parent: Node, text: String, key: String) -> Button:
+	var button := Button.new()
+	button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	button.text = text
+	button.toggle_mode = true
+	button.custom_minimum_size.y = row_height - 4
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.add_theme_font_size_override("font_size", maxi(14, font_size - 3))
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.clip_text = true
+	button.set_meta("setting", "tab_" + key)
+	button.accessibility_name = text
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := button.get_theme_stylebox(state, "Button")
+		if style != null:
+			style = style.duplicate() as StyleBox
+			style.content_margin_left = 6.0
+			style.content_margin_right = 6.0
+			button.add_theme_stylebox_override(state, style)
+	parent.add_child(button)
+	button.pressed.connect(show_tab.bind(key))
+	# Arrow keys walk the tabs and open each one; the mouse opens a tab only on click.
+	button.focus_entered.connect(func() -> void:
+		focus_sound.emit()
+		if not button.is_hovered():
+			show_tab(key))
+	button.gui_input.connect(func(event: InputEvent) -> void:
+		if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+			press_sound.emit(true))
+	return button
+
+
+func _paint_tab(button: Button, active: bool) -> void:
+	for state in ["font_color", "font_focus_color", "font_hover_color", "font_pressed_color", "font_hover_pressed_color"]:
+		if active:
+			button.add_theme_color_override(state, AMBER)
+		else:
+			button.remove_theme_color_override(state)
 
 
 func _title(text: String) -> Label:
@@ -351,9 +478,7 @@ func _change_language(step: int = 1) -> void:
 	GameSettings.file.set_value(GameLocale.SECTION, GameLocale.KEY, code)
 	flush()
 	GameSettings.save()
-	var scroll := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
 	show_list()
-	_scroll.set_deferred("scroll_vertical", scroll)
 	_focus_button_with_meta("language")
 	language_changed.emit()
 
