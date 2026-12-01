@@ -23,6 +23,8 @@ const DesktopNotices := preload("res://scenes/terminal/desktop/desktop_notices.g
 const DesktopFatigue := preload("res://scenes/terminal/desktop/desktop_fatigue.gd")
 const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_developer.gd")
 const DesktopSaves := preload("res://scenes/terminal/desktop/desktop_saves.gd")
+const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.gd")
+const DesktopCaseForms := preload("res://scenes/terminal/desktop/desktop_case_forms.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -57,12 +59,12 @@ var notices: DesktopNotices
 var fatigue: DesktopFatigue
 var developer: DesktopDeveloper
 var saves: DesktopSaves
+var dialogs: DesktopDialogs
+var forms: DesktopCaseForms
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
 var carried_cases: Array[Dictionary] = []
-var _snake_game: SnakeGame
-var _snake_round: Dictionary = {}
 var _snake_button: Button
 var _stand_button: Button
 var _workspace_button: Button
@@ -125,12 +127,6 @@ var _microsleep := false
 var _notifications: DispatchNotifications
 var _taskbar_apps: Array[String] = []
 var _guide: DispatchGuide
-var _intercom_status: Label
-var _intercom_number: Label
-var _intercom_contents: Label
-var _ask_number: Button
-var _ask_contents: Button
-var _dismiss_courier: Button
 var _safe_rect: Rect2
 var _office_knock: AudioStreamPlayer:
 	get: return audio.office_knock
@@ -159,6 +155,8 @@ func _init() -> void:
 	fatigue = DesktopFatigue.new(self)
 	developer = DesktopDeveloper.new(self)
 	saves = DesktopSaves.new(self)
+	dialogs = DesktopDialogs.new(self)
+	forms = DesktopCaseForms.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -238,7 +236,7 @@ func _ready() -> void:
 			second.lock_load_changed.connect(_update_line_status)
 			if second is NightFour:
 				(second as NightFour).final_message_due.connect(personal_inbox.offer_final_blue_cat_message)
-				(second as NightFour).intercom_changed.connect(_refresh_intercom)
+				(second as NightFour).intercom_changed.connect(dialogs.refresh_intercom)
 			night = second
 			session.date = "01/%02d/1999" % (16 + shop_account.shift)
 			room.bind_night(second)
@@ -532,6 +530,18 @@ func _stop_fatigue() -> void:
 	fatigue.stop()
 
 
+func _open_dialog(kind: String, context: Dictionary) -> void:
+	dialogs.open(kind, context)
+
+
+func _close_dialog(restore_focus: bool = true) -> void:
+	dialogs.close(restore_focus)
+
+
+func _referral_reason(case_id: String) -> String:
+	return forms.referral_reason(case_id)
+
+
 func _move_in_room(destination: String) -> void:
 	room.move_to(destination)
 
@@ -629,23 +639,12 @@ func _build_wallpaper() -> void:
 	if not WALLPAPERS.has(wallpaper_id):
 		wallpaper_id = DEFAULT_WALLPAPER
 	wallpaper = TextureRect.new()
-	wallpaper.texture = _wallpaper_texture(wallpaper_id)
+	wallpaper.texture = DesktopDialogs.wallpaper_texture(wallpaper_id)
 	wallpaper.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	wallpaper.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	wallpaper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	screen_content.add_child(wallpaper)
 	wallpaper.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-
-
-func _wallpaper_texture(id: String) -> Texture2D:
-	var filename: String = WALLPAPERS[id][1]
-	if not filename.is_empty():
-		return load(WALLPAPER_DIR + filename) as Texture2D
-	var field := AtlasTexture.new()
-	field.atlas = TerminalUI.image("desktop_field")
-	field.region = Rect2(20, 20, 760, 560)
-	field.filter_clip = true
-	return field
 
 
 func _build_launcher() -> void:
@@ -784,8 +783,8 @@ func _build_system_menu() -> void:
 	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button.hide()
 	if DesktopDeveloper.available():
-		var developer := _button(items, "Режим разработчика…", _open_dialog.bind("developer", {}), "", "developer")
-		developer.alignment = HORIZONTAL_ALIGNMENT_LEFT
+		var developer_item := _button(items, "Режим разработчика…", _open_dialog.bind("developer", {}), "", "developer")
+		developer_item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if saving_enabled:
 		var save := _button(items, "Сохранить смену…", _open_dialog.bind("save_shift", {}), "", "log")
 		save.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -936,362 +935,6 @@ func _toggle_main() -> void:
 				break
 	else:
 		main_button.grab_focus()
-
-
-func _open_dialog(kind: String, context: Dictionary) -> void:
-	if is_instance_valid(_scare):
-		return
-	_notifications.close_center()
-	if kind == "next_night":
-		if night != null and night.summary_ready and not night.failed() and shop_account.shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
-			saves.save_automatically()
-			next_night_requested.emit()
-		return
-	if kind == "call":
-		calls.show()
-		return
-	if kind == "night_return" and night != null and night.summary_ready:
-		_return_title()
-		return
-	if shutting_down or (kind == "developer" and _developer_lab == null) \
-			or (kind == "save_shift" and not developer_settings.is_empty()):
-		return
-	if kind in SIDE_ACTIVITIES and (night == null or session.is_ended()):
-		return
-	if kind == "snake" and _call_panel.visible:
-		return
-	if kind == "delivery_intercom" and (not night is NightFour or not (night as NightFour).intercom_available()):
-		return
-	if kind in ROOM_VIEWS and kind != "room":
-		return
-	var kept_focus := previous_focus if is_instance_valid(modal) else get_viewport().gui_get_focus_owner()
-	_close_dialog(false)
-	if main_popup.visible:
-		main_popup.hide()
-		kept_focus = main_button
-	previous_focus = kept_focus
-	modal_kind = kind
-	_notifications.set_button_visible(false)
-	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
-	modal = ColorRect.new()
-	modal.set_meta("case_context", context.get("id", ""))
-	modal.color = Color(0.012, 0.023, 0.018, 0.76)
-	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(modal)
-	if kind == "developer":
-		modal.z_index = 21
-	else:
-		move_child(modal, _notifications.get_index())
-	if kind in ROOM_VIEWS:
-		modal.color = Color("#030404")
-		modal.z_index = 19
-		room.enter()
-		if _guide != null:
-			_refresh_guide()
-		return
-	_modal_center = CenterContainer.new()
-	modal.add_child(_modal_center)
-	_modal_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_fit_to_safe_rect(_modal_center)
-	var panel := TerminalUI.panel(_modal_center, "dialog", 8, 12)
-	panel.custom_minimum_size.x = 455 if kind != "developer" else 0
-	var layout := TerminalUI.column(panel, 9)
-	var heading := TerminalUI.panel(layout, "titlebar", 6, 5)
-	var captions := {
-		"shutdown": "Shut Down", "title": "Return to Title", "note": "Заметка диспетчера",
-		"assign": "Send Crew", "report": "Police Report",
-		"close_case": "Close Case", "wallpaper": "Desktop Wallpaper",
-		"shop_checkout": "Confirm Shop Order",
-		"delivery_intercom": "Домофон · наружная дверь",
-		"snake": "Змейка",
-		"developer": "Режим разработчика",
-		"save_shift": "Ручное сохранение",
-	}
-	TerminalUI.label(heading, tr(captions[kind]), 17, true)
-	modal_body = TerminalUI.column(layout, 6)
-	modal_buttons = TerminalUI.row(layout, 8)
-	modal_buttons.alignment = BoxContainer.ALIGNMENT_END
-	match kind:
-		"shutdown":
-			TerminalUI.label(modal_body, tr("Shut down this computer?"), 19, true)
-			TerminalUI.muted(modal_body, tr("The current shift will end."))
-			TerminalUI.emphasis(_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power"), TerminalUI.RED)
-			_cancel_button().grab_focus()
-		"title":
-			TerminalUI.muted(modal_body, "Тестовая смена завершится." if not developer_settings.is_empty() \
-				else "Смена сохранится. Продолжить можно из главного меню.")
-			_button(modal_buttons, tr("Return to Title"), _return_title)
-			_cancel_button().grab_focus()
-		"note":
-			_case_note(context.get("id", ""))
-		"assign":
-			_assignment_form(context)
-		"report":
-			_report_form(context)
-		"close_case":
-			_case_close_confirmation(context)
-		"wallpaper":
-			_wallpaper_dialog()
-		"shop_checkout":
-			_shop_checkout_dialog()
-		"delivery_intercom":
-			_build_delivery_intercom()
-		"snake":
-			_snake_game = SnakeGame.new()
-			_snake_game.initial_round = _snake_round
-			_snake_game.food_collected.connect(audio.play_cue.bind("report_confirmed"))
-			modal_body.add_child(_snake_game)
-			_button(modal_buttons, "К работе", _close_dialog)
-		"developer":
-			developer.open_dialog()
-		"save_shift":
-			saves.build_manual_save_dialog()
-	queue_guide_refresh()
-
-
-func _shop_checkout_dialog() -> void:
-	for group in ShopWindow.GROUP_LABELS:
-		var shown := false
-		for line in shop_account.cart.values():
-			var product: Dictionary = ShopAccount.PRODUCTS[line.id]
-			if product.group != group:
-				continue
-			if not shown:
-				TerminalUI.status_label(modal_body, ShopWindow.group_label(group, shop_account.shift, session.is_ended()), "Open", 13)
-				shown = true
-			var target_label: String = product.get("targets", {}).get(line.target, "")
-			var caption: String = product.name if target_label.is_empty() else "%s · %s" % [product.name, target_label]
-			TerminalUI.wrapped(modal_body, "%s ×%d" % [caption, line.quantity], 14)
-	var total := shop_account.total()
-	TerminalUI.status_label(modal_body, "К оплате: " + shop_account.money(total), "Verified", 18)
-	TerminalUI.muted(modal_body, "Баланс после покупки: " + shop_account.money(shop_account.balance - total))
-	shop_confirmation_error = TerminalUI.status_label(modal_body, "", "Urgent")
-	shop_confirm = _button(modal_buttons, "Оформить заказ", _confirm_shop_order, "", "check", 38)
-	TerminalUI.emphasis(shop_confirm)
-	_update_shop()
-	_cancel_button().grab_focus()
-
-
-func _confirm_shop_order() -> void:
-	var numbers := shop_account.checkout(session.minute)
-	if numbers.is_empty():
-		_update_shop()
-		return
-	_close_dialog()
-	shop_view.show_order(numbers[0])
-	audio.play_cue("report_confirmed")
-
-
-func _wallpaper_dialog() -> void:
-	var row := TerminalUI.row(modal_body, 12)
-	var choices := TerminalUI.scrolling(row)
-	var list := choices.get_parent() as ScrollContainer
-	list.custom_minimum_size = Vector2(230, 246)
-	var viewer := TerminalUI.panel(row, "text_well", 6, 5)
-	var preview := TextureRect.new()
-	preview.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	preview.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
-	preview.custom_minimum_size = Vector2(384, 240)
-	preview.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	viewer.add_child(preview)
-	var apply := _button(modal_buttons, tr("Apply Wallpaper"), _apply_wallpaper.bind(preview))
-	TerminalUI.emphasis(apply)
-	_cancel_button()
-	var group := ButtonGroup.new()
-	for id: String in WALLPAPERS:
-		var choice := _button(choices, tr(WALLPAPERS[id][0]), _preview_wallpaper.bind(id, preview, apply),
-			"QueueButton", "", 34)
-		choice.toggle_mode = true
-		choice.button_group = group
-		choice.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		if id == wallpaper_id:
-			choice.set_pressed_no_signal(true)
-			choice.grab_focus.call_deferred()
-	_preview_wallpaper(wallpaper_id, preview, apply)
-
-
-func _preview_wallpaper(id: String, preview: TextureRect, apply: Button) -> void:
-	preview.texture = _wallpaper_texture(id)
-	preview.set_meta("wallpaper_id", id)
-	apply.disabled = id == wallpaper_id or preview.texture == null
-
-
-func _apply_wallpaper(preview: TextureRect) -> void:
-	if preview.texture == null:
-		return
-	wallpaper_id = preview.get_meta("wallpaper_id")
-	wallpaper.texture = preview.texture
-	wallpaper_changed.emit(wallpaper_id)
-	_close_dialog(false)
-	visible_apps.clear()
-	_activate_app("")
-
-
-func _case_note(case_id: String) -> void:
-	var record := session.case_by_id(case_id)
-	var address: String = record.get("address", "")
-	if not address.is_empty():
-		var caption := TerminalUI.label(modal_body, address, 15, true)
-		caption.add_theme_color_override("font_color", TerminalUI.BLUE)
-	TerminalUI.label(modal_body, "Причина вызова", 13, true)
-	var note := OptionButton.new()
-	note.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	modal_body.add_child(note)
-	var incident := _incident_reason(case_id)
-	var saved: String = record.get("issue", "")
-	var options := PackedStringArray([incident, "Нужно уточнить причину", ""])
-	if not saved.is_empty() and saved not in options:
-		options.append(saved)
-	for text in options:
-		note.add_item(text if not text.is_empty() else "Без заметки")
-		note.set_item_metadata(note.item_count - 1, text)
-	note.select(0 if saved.is_empty() else options.find(saved))
-	var save := _button(modal_buttons, "Сохранить заметку", _save_note.bind(case_id, note))
-	save.set_meta("guide_target", "save_note")
-	TerminalUI.emphasis(save)
-	_cancel_button()
-	note.grab_focus()
-
-
-func _save_note(case_id: String, note: OptionButton) -> void:
-	if session.set_case_note(case_id, note.get_selected_metadata()):
-		_close_dialog()
-
-
-func _incident_reason(case_id: String) -> String:
-	return night.incident_reason(case_id) if night != null else "Обращение жильца"
-
-
-func _referral_reason(case_id: String) -> String:
-	return night.referral_reason(case_id) if night != null else _incident_reason(case_id)
-
-
-func _assignment_form(context: Dictionary) -> void:
-	var record_picker := OptionButton.new()
-	record_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	var crew_picker := OptionButton.new()
-	crew_picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	crew_picker.set_meta("guide_target", "crew_picker")
-	TerminalUI.label(modal_body, "Заявка с адресом", 13, true)
-	modal_body.add_child(record_picker)
-	TerminalUI.label(modal_body, tr("Available crew"), 13, true)
-	modal_body.add_child(crew_picker)
-	for record in session.cases:
-		if session.can_assign_case(record):
-			if not context.has("id") or context.id == record.id:
-				record_picker.add_item(tr("%s · %s") % [record.id, record.address])
-				record_picker.set_item_metadata(record_picker.item_count - 1, record.id)
-	for crew in session.crews:
-		if crew.status == "Available" and (not context.has("crew") or context.crew == crew.id):
-			crew_picker.add_item(session.crew_caption(crew))
-			crew_picker.set_item_metadata(crew_picker.item_count - 1, crew.id)
-	record_picker.fit_to_longest_item = false
-	crew_picker.fit_to_longest_item = false
-	if record_picker.item_count == 0:
-		record_picker.add_item("Нет свободных заявок с адресом")
-		record_picker.disabled = true
-	if crew_picker.item_count == 0:
-		crew_picker.add_item(tr("No crews available"))
-		crew_picker.disabled = true
-	if not record_picker.disabled and not crew_picker.disabled:
-		var forecast := TerminalUI.wrapped(modal_body, "", 14)
-		var update_forecast := func() -> void:
-			var record := session.case_by_id(str(record_picker.get_selected_metadata()))
-			var limit := DispatchSession.last_crew_departure(record)
-			var late: bool = session.minute > limit or record.get("status") == "Closed"
-			var finish := session.minute + int(DispatchSession.TRAVEL_MINUTES.crew) + DispatchSession.CREW_WORK_MINUTES
-			forecast.text = "Выехать до %s. Работы закончатся около %s." % [
-				DispatchSession.format_time(limit), DispatchSession.format_time(finish)] if not late else \
-				"Для завершения заявки нужно было выехать до %s." % DispatchSession.format_time(limit)
-			forecast.add_theme_color_override("font_color", TerminalUI.AMBER if late else TerminalUI.GREEN)
-		update_forecast.call()
-		record_picker.item_selected.connect(func(_index: int) -> void: update_forecast.call())
-		session.clock_changed.connect(update_forecast)
-		forecast.tree_exiting.connect(func() -> void: session.clock_changed.disconnect(update_forecast), CONNECT_ONE_SHOT)
-	var error := TerminalUI.muted(modal_body, "")
-	error.add_theme_color_override("font_color", TerminalUI.AMBER)
-	error.hide()
-	var send := _button(modal_buttons, tr("Assign"), _assign.bind(record_picker, crew_picker, error))
-	send.set_meta("guide_target", "send_crew")
-	if _guide != null:
-		crew_picker.item_selected.connect(func(_index: int) -> void: _refresh_guide())
-	send.disabled = session.dispatch_suspended or record_picker.disabled or crew_picker.disabled or session.is_ended()
-	_cancel_button().grab_focus()
-
-
-func _assign(record: OptionButton, crew: OptionButton, error: Label) -> void:
-	var case_id := str(record.get_selected_metadata())
-	var crew_id := str(crew.get_selected_metadata())
-	if session.assign_crew(case_id, crew_id):
-		_close_dialog()
-		audio.play_cue("report_confirmed")
-	else:
-		var refusal := session.crew_assignment_refusal(case_id, crew_id)
-		error.text = refusal if not refusal.is_empty() else "Назначение недоступно. Проверьте статус заявки и бригады."
-		error.show()
-
-
-func _report_form(context: Dictionary) -> void:
-	var picker := OptionButton.new()
-	picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	picker.fit_to_longest_item = false
-	TerminalUI.label(modal_body, "Открытая заявка", 13, true)
-	modal_body.add_child(picker)
-	for record in session.cases:
-		if record.status != "Closed" and not str(record.address_id).is_empty():
-			if not context.has("id") or context.id == record.id:
-				picker.add_item("%s · %s" % [record.id, record.address])
-				picker.set_item_metadata(picker.item_count - 1, record.id)
-	if picker.item_count == 0:
-		TerminalUI.muted(modal_body, "Нет открытых заявок с адресом.")
-		_cancel_button().grab_focus()
-		return
-	TerminalUI.label(modal_body, tr("Reason for referral"), 13, true)
-	var reason := TerminalUI.wrapped(modal_body, _referral_reason(picker.get_selected_metadata()))
-	picker.item_selected.connect(func(_index: int) -> void:
-		reason.text = _referral_reason(picker.get_selected_metadata())
-	)
-	TerminalUI.label(modal_body, tr("Priority"), 13, true)
-	var priority := OptionButton.new()
-	priority.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	for level in ["Routine", "Urgent"]:
-		priority.add_item(tr(level))
-		priority.set_item_metadata(priority.item_count - 1, level)
-	modal_body.add_child(priority)
-	var error := TerminalUI.muted(modal_body, "")
-	error.add_theme_color_override("font_color", TerminalUI.AMBER)
-	error.hide()
-	var send := _button(modal_buttons, tr("Send Report"), _send_report.bind(picker, priority, error))
-	send.disabled = session.dispatch_suspended or session.is_ended()
-	_cancel_button()
-	picker.grab_focus()
-
-
-func _send_report(picker: OptionButton, priority: OptionButton, error: Label) -> void:
-	var case_id: String = picker.get_selected_metadata()
-	var record := session.case_by_id(case_id)
-	if session.send_police_report(record.get("address_id", ""), _referral_reason(case_id), priority.get_selected_metadata(), case_id):
-		_close_dialog(false)
-		open_app("Police Line")
-		audio.play_cue("report_confirmed")
-	else:
-		error.text = "Нет связи, заявка закрыта или рапорт по ней уже отправлен."
-		error.show()
-
-
-func _case_close_confirmation(context: Dictionary) -> void:
-	var id: String = context.get("id", "")
-	if night != null and session.case_by_id(id).get("source_id") == NightOne.INTRO + "-chat":
-		TerminalUI.muted(modal_body, "Закрыть чат с начальником и пропустить инструктаж?")
-	else:
-		TerminalUI.muted(modal_body, tr("Close %s and keep its messages in the shift log?") % id)
-	_button(modal_buttons, tr("Close Case"), _close_case.bind(id))
-	_cancel_button().grab_focus()
-
-
-func _close_case(case_id: String) -> void:
-	session.close_case(case_id)
-	_close_dialog()
 
 
 func _show_brief_app(app: String) -> void:
@@ -1497,85 +1140,6 @@ func _guide_target(parent: Node, key: String) -> Control:
 				continue
 			return item
 	return null
-
-
-func _build_delivery_intercom() -> void:
-	var fourth := night as NightFour
-	_intercom_status = TerminalUI.muted(modal_body, "")
-	var number_row := TerminalUI.row(modal_body, 8)
-	_ask_number = _button(number_row, "Спросить номер", _ask_courier.bind("number"), "", "phone", 30)
-	_intercom_number = TerminalUI.wrapped(number_row, "", 15, true)
-	_intercom_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ask_contents = _button(modal_body, "Спросить состав заказа", _ask_courier.bind("contents"), "", "phone", 30)
-	_ask_contents.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
-	_intercom_contents = TerminalUI.wrapped(modal_body, "", 15)
-	_dismiss_courier = _button(modal_buttons, "Прогнать", fourth.dismiss_delivery, "", "", 30)
-	TerminalUI.emphasis(_dismiss_courier, TerminalUI.RED)
-	_button(modal_buttons, "Мои заказы", _open_orders_from_intercom, "", "cart", 30)
-	_button(modal_buttons, "К камере", _close_dialog, "", "", 30)
-	_refresh_intercom()
-	_ask_number.grab_focus()
-
-
-func _ask_courier(question: String) -> void:
-	var fourth := night as NightFour
-	if fourth.intercom_available():
-		audio.play_cue("phone_pickup")
-		fourth.ask_intercom(question)
-
-
-func _refresh_intercom() -> void:
-	if modal_kind != "delivery_intercom":
-		return
-	var fourth := night as NightFour
-	var available := fourth.intercom_available()
-	_intercom_status.text = "Посетитель у входа. Сверь его ответы с заказом в магазине." if available else "Связь с посетителем прервалась."
-	var number := fourth.intercom_answer("number")
-	var contents := fourth.intercom_answer("contents")
-	_intercom_number.text = number if not number.is_empty() else "—"
-	_intercom_contents.text = contents if not contents.is_empty() else "—"
-	_ask_number.disabled = not available or not number.is_empty()
-	_ask_contents.disabled = not available or not contents.is_empty()
-	_dismiss_courier.disabled = not available
-
-
-func _open_orders_from_intercom() -> void:
-	_close_dialog(false)
-	shop_tab = "orders"
-	open_app("Shop")
-
-
-func _cancel_button() -> Button:
-	return _button(modal_buttons, tr("Cancel"), _close_dialog)
-
-
-func _close_dialog(restore_focus: bool = true) -> void:
-	var leaving_room := modal_kind in ROOM_VIEWS
-	if leaving_room:
-		room.clear_view()
-		_notifications.show()
-	if is_instance_valid(_snake_game):
-		_snake_round = _snake_game.snapshot_round()
-		_snake_game = null
-	if modal_kind in SIDE_ACTIVITIES:
-		audio.stop_activity_loop()
-	if is_instance_valid(modal):
-		remove_child(modal)
-		modal.queue_free()
-	modal = null
-	_modal_center = null
-	modal_kind = ""
-	_notifications.set_button_visible(true)
-	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if rebooting else Control.FOCUS_BEHAVIOR_INHERITED
-	if restore_focus and not rebooting:
-		if is_instance_valid(previous_focus) and previous_focus.is_visible_in_tree() and not previous_focus.is_queued_for_deletion():
-			previous_focus.grab_focus()
-		else:
-			_refresh_taskbar(true)
-	previous_focus = null
-	if leaving_room:
-		room.after_leave()
-	queue_guide_refresh()
 
 
 func _return_title() -> void:

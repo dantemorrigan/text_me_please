@@ -102,8 +102,7 @@ func call_changed() -> void:
 			d.audio.play_cue("phone_pickup")
 			show()
 		elif state.direction == "Incoming":
-			if is_instance_valid(d._snake_game):
-				d._snake_game.pause_round()
+			d.dialogs.pause_snake()
 			d._notifications.incoming_call(d.session.call_party_label(), state.get("ring_reminded", false))
 			d.audio.phone.stream = d.audio.cue("phone_incoming_loop")
 			d.audio.phone.play()
