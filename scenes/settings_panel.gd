@@ -30,20 +30,21 @@ const TABS := [
 const CONTROLS := [
 	["At the desk", [
 		["Esc", "Minimise all windows; on an empty desktop, get up"],
-		["1…8", "Open a program, again to minimise (Ctrl+1…8 while typing)"],
+		["1…8", "Open a program, again to minimise it"],
 		["Tab / Shift+Tab", "Next / previous window"],
 		["0 / Ctrl+D", "Minimise all windows / bring them back"],
 		["← / →", "Switch camera (in Cameras)"],
 		["Enter", "Next tip in the tutorial"],
 	]],
 	["In the rooms", [
-		["Esc / P", "Step away to the middle of the room; there, pause"],
+		["Esc", "Step away to the middle of the room; there, pause"],
 		["Q / E / R", "Close the door / peephole / patrol (at the door)"],
 		["Space", "Generator starter, coffee machine"],
 		["Space / LMB", "Hold the door during a break-in: press fast"],
 		["Arrows / Enter", "Pick an object without the mouse"],
 	]],
 	["Other", [
+		["Space / P", "Pause (where Space has no other action)"],
 		["Arrows / WASD", "Snake: turn; P starts / pauses"],
 		["Arrows / Enter", "Menus: choose; ← / → changes a value"],
 	]],

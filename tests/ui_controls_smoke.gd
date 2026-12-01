@@ -84,6 +84,9 @@ func _run() -> void:
 	probe.grab_focus()
 	await _key(ui, KEY_SPACE)
 	_require(presses[0] == 0, "Space must not press the focused button")
+	_require(paused and menu.pause_menu.is_open(), "Space with no action of its own must pause")
+	menu.pause_menu.resume()
+	await process_frame
 	probe.queue_free()
 
 	# Office door: E looks through the peephole.

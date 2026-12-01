@@ -1185,8 +1185,8 @@ msgstr "Новая игра заменит автосохранение."
 msgid "Space"
 msgstr "Пробел"
 
-msgid "1…8: apps · Tab: next window · Esc: minimise all, again to get up · P: pause"
-msgstr "1…8 — программы · Tab — следующее окно · Esc — свернуть всё, ещё раз — встать · P — пауза"
+msgid "1…8: apps · Tab: next window · Esc: minimise all, again to get up · Space: pause"
+msgstr "1…8 — программы · Tab — следующее окно · Esc — свернуть всё, ещё раз — встать · Пробел — пауза"
 
 msgid "Minimise all windows (Esc / 0)"
 msgstr "Свернуть все окна (Esc / 0)"
@@ -1264,8 +1264,8 @@ msgstr "За столом"
 msgid "Minimise all windows; on an empty desktop, get up"
 msgstr "Свернуть все окна; на пустом столе — встать"
 
-msgid "Open a program, again to minimise (Ctrl+1…8 while typing)"
-msgstr "Открыть программу, ещё раз — свернуть (при наборе текста Ctrl+1…8)"
+msgid "Open a program, again to minimise it"
+msgstr "Открыть программу, ещё раз — свернуть"
 
 msgid "Next / previous window"
 msgstr "Следующее / предыдущее окно"
@@ -1278,6 +1278,9 @@ msgstr "Свернуть все окна / вернуть"
 
 msgid "Step away to the middle of the room; there, pause"
 msgstr "Отойти в центр комнаты; там — пауза"
+
+msgid "Pause (where Space has no other action)"
+msgstr "Пауза (где у Пробела нет своего действия)"
 
 msgid "Next tip in the tutorial"
 msgstr "«Дальше» в обучении"

@@ -338,6 +338,8 @@ func _controls() -> void:
 	_require(ui.modal_kind == "room" and pauses[0] == 1, "Esc in the middle of the room pauses")
 	await _key(ui, KEY_P)
 	_require(pauses[0] == 2, "P pauses")
+	await _key(ui, KEY_SPACE)
+	_require(pauses[0] == 3, "Space pauses where it has no action of its own")
 	# The office door: Q / E / R left to right, E toggles the peephole, Esc steps away from it,
 	# the next Esc goes back to the middle of the room.
 	ui._move_in_room("office_door")
@@ -354,13 +356,18 @@ func _controls() -> void:
 			await _key(ui, KEY_ESCAPE)
 			_require(not door.looking and ui.modal_kind == "office_door", "Esc steps away from the peephole first")
 		await _key(ui, KEY_ESCAPE)
-		_require(ui.modal_kind == "room" and pauses[0] == 2, "Esc at the door goes back to the middle of the room")
+		_require(ui.modal_kind == "room" and pauses[0] == 3, "Esc at the door goes back to the middle of the room")
 	# The generator and the supplies: Esc goes back to the middle of the room too.
 	for spot in ["generator", "break_room"]:
 		ui._move_in_room(spot)
 		await process_frame
+		var before: int = pauses[0]
+		if spot == "generator" and ui._room_activity._action.is_visible_in_tree():
+			await _key(ui, KEY_SPACE)
+			_require(pauses[0] == before, "Space at the generator works the starter, it does not pause")
+			await create_timer(2.0).timeout
 		await _key(ui, KEY_ESCAPE)
-		_require(ui.modal_kind == "room" and pauses[0] == 2, "Esc at %s goes back to the middle of the room" % spot)
+		_require(ui.modal_kind == "room" and pauses[0] == before, "Esc at %s goes back to the middle of the room" % spot)
 	ui.room.return_to_desk()
 	await process_frame
 	# The shift summary: closing only minimises it, so the way to the next night stays on the taskbar.

@@ -3,17 +3,21 @@ extends RefCounted
 ##   Esc            one step back (DispatchDesktop.escape_step): dialog or menu → minimise every window →
 ##                  get up into the room; door / generator / supplies → middle of the room; in the room → pause
 ##   1…8            open an app (launcher order, numbers never shift between nights); the app already in
-##                  front is minimised. Ctrl+1…8 does the same and also works while typing in a text field.
+##                  front is minimised. No chord needed: the game has no text fields at the desk (chats are
+##                  buttons). Ctrl+1…8 is kept as a quiet alias for old habits.
 ##   0, Ctrl+D      minimise every window / bring them back
-##   P, Pause       pause from anywhere at the desk or in the room (not while typing)
+##   Space, P       pause from anywhere at the desk or in the room (not while typing; Space only where
+##                  no button is tagged with it, see `handle`)
 ##   Tab, Shift+Tab next / previous open window (not while typing)
-##   Space and letters press the button tagged with that key (see `tag`), never "the last button clicked":
-##   Space is swallowed everywhere else, so a focused latch or peephole button no longer fires again.
+##   Space and letters press the button tagged with that key (see `tag`), never "the last button clicked",
+##   so a focused peephole button no longer fires again; untagged Space pauses.
 
 const APP_ORDER: Array[String] = ["Dispatch", "Crews", "Directory", "Shift Log", "Police Line", "Cameras", "Monitoring", "Shop"]
 const HOTKEY_META := &"hotkey"
+const SPACE_PAUSE_GRACE_MS := 1200
 
 var _desktop: DispatchDesktop
+var _space_action_at := -100000
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -78,12 +82,17 @@ func handle(event: InputEvent) -> bool:
 		return key.keycode == KEY_SPACE
 	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
 	if plain and _press_tagged(key.keycode):
+		if key.keycode == KEY_SPACE:
+			_space_action_at = Time.get_ticks_msec()
+		return true
+	if plain and not key.shift_pressed and key.keycode in [KEY_SPACE, KEY_P, KEY_PAUSE] \
+			and d.modal_kind not in ["snake", "developer"]:
+		# Space pauses only where it has no button of its own (generator starter, coffee, holding the
+		# door), and not right after one: mashing Space at the door must not pause when the siege ends.
+		if key.keycode != KEY_SPACE or Time.get_ticks_msec() - _space_action_at > SPACE_PAUSE_GRACE_MS:
+			d.request_pause()
 		return true
 	if key.keycode == KEY_SPACE:
-		return true
-	if plain and not key.shift_pressed and (key.keycode == KEY_P or key.keycode == KEY_PAUSE) \
-			and d.modal_kind not in ["snake", "developer"]:
-		d.request_pause()
 		return true
 	if is_instance_valid(d.modal):
 		return false
@@ -149,8 +158,11 @@ func _press_tagged(keycode: Key) -> bool:
 		return false
 	for node: Node in scope.find_children("*", "BaseButton", true, false):
 		var button := node as BaseButton
-		if button.get_meta(HOTKEY_META, KEY_NONE) == keycode and button.is_visible_in_tree() and not button.disabled:
-			_desktop.audio.click()
-			button.pressed.emit()
+		if button.get_meta(HOTKEY_META, KEY_NONE) == keycode and button.is_visible_in_tree():
+			# A key whose button is on screen but greyed out does nothing (Space at a busy starter
+			# must not fall through to pause).
+			if not button.disabled:
+				_desktop.audio.click()
+				button.pressed.emit()
 			return true
 	return false

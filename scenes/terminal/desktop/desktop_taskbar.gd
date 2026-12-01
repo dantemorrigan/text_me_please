@@ -101,7 +101,7 @@ func _build_launcher() -> void:
 		d._notifications.add_badge(shortcut, app)
 		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
-	keys_hint = TerminalUI.label(d.base, d.tr("1…8: apps · Tab: next window · Esc: minimise all, again to get up · P: pause"), 13)
+	keys_hint = TerminalUI.label(d.base, d.tr("1…8: apps · Tab: next window · Esc: minimise all, again to get up · Space: pause"), 13)
 	keys_hint.modulate = TerminalUI.SOFT
 	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
