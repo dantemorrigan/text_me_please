@@ -185,7 +185,7 @@ offset_left = 128.0
 offset_top = 213.0
 offset_right = 672.0
 offset_bottom = 272.0
-text = "Начать смену"
+text = "Start Shift"
 alignment = 0
 focus_neighbor_top = NodePath("../Exit")
 focus_neighbor_bottom = NodePath("../OpenSettings")
@@ -196,7 +196,7 @@ offset_left = 128.0
 offset_top = 285.0
 offset_right = 672.0
 offset_bottom = 344.0
-text = "Продолжить"
+text = "Continue"
 alignment = 0
 disabled = true
 focus_neighbor_top = NodePath("../Start")
@@ -209,7 +209,7 @@ offset_top = 285.0
 offset_right = 652.0
 offset_bottom = 344.0
 mouse_filter = 2
-text = "НЕТ СОХРАНЕНИЯ"
+text = "NO SAVE"
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 15
 horizontal_alignment = 2
@@ -221,7 +221,7 @@ offset_left = 128.0
 offset_top = 357.0
 offset_right = 672.0
 offset_bottom = 416.0
-text = "Настройки"
+text = "Settings"
 alignment = 0
 focus_neighbor_top = NodePath("../Start")
 focus_neighbor_bottom = NodePath("../Exit")
@@ -232,7 +232,7 @@ offset_left = 128.0
 offset_top = 429.0
 offset_right = 672.0
 offset_bottom = 488.0
-text = "Выход"
+text = "Quit"
 alignment = 0
 focus_neighbor_top = NodePath("../OpenSettings")
 focus_neighbor_bottom = NodePath("../Start")
@@ -262,7 +262,7 @@ offset_top = 210.0
 offset_right = 394.0
 offset_bottom = 258.0
 mouse_filter = 2
-text = "Музыка"
+text = "Music"
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 24
 
@@ -284,7 +284,7 @@ offset_top = 272.0
 offset_right = 394.0
 offset_bottom = 320.0
 mouse_filter = 2
-text = "Фоновый шум"
+text = "Ambience"
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 24
 
@@ -306,7 +306,7 @@ offset_top = 334.0
 offset_right = 394.0
 offset_bottom = 382.0
 mouse_filter = 2
-text = "Эффекты"
+text = "Effects"
 vertical_alignment = 1
 theme_override_font_sizes/font_size = 24
 
@@ -320,28 +320,56 @@ max_value = 1.0
 step = 0.01
 focus_mode = 2
 focus_neighbor_top = NodePath("../AmbienceVolume")
+focus_neighbor_bottom = NodePath("../LanguageSelect")
+
+[node name="LanguageLabel" type="Label" parent="Screen/Settings"]
+offset_left = 128.0
+offset_top = 396.0
+offset_right = 394.0
+offset_bottom = 444.0
+mouse_filter = 2
+text = "Language"
+vertical_alignment = 1
+theme_override_font_sizes/font_size = 24
+
+[node name="LanguageSelect" type="Button" parent="Screen/Settings"]
+unique_name_in_owner = true
+auto_translate_mode = 2
+offset_left = 408.0
+offset_top = 396.0
+offset_right = 672.0
+offset_bottom = 444.0
+theme_override_font_sizes/font_size = 22
+text = "Русский"
+alignment = 0
+expand_icon = false
+focus_neighbor_top = NodePath("../EffectsVolume")
 focus_neighbor_bottom = NodePath("../ResetSettings")
 
 [node name="ResetSettings" type="Button" parent="Screen/Settings"]
 unique_name_in_owner = true
 offset_left = 128.0
-offset_top = 402.0
-offset_right = 672.0
-offset_bottom = 461.0
-text = "По умолчанию"
+offset_top = 466.0
+offset_right = 394.0
+offset_bottom = 525.0
+text = "Defaults"
 alignment = 0
-focus_neighbor_top = NodePath("../EffectsVolume")
-focus_neighbor_bottom = NodePath("../SettingsBack")
+focus_neighbor_left = NodePath("../SettingsBack")
+focus_neighbor_right = NodePath("../SettingsBack")
+focus_neighbor_top = NodePath("../LanguageSelect")
+focus_neighbor_bottom = NodePath("../MusicVolume")
 
 [node name="SettingsBack" type="Button" parent="Screen/Settings"]
 unique_name_in_owner = true
-offset_left = 128.0
-offset_top = 474.0
+offset_left = 408.0
+offset_top = 466.0
 offset_right = 672.0
-offset_bottom = 533.0
-text = "Назад"
+offset_bottom = 525.0
+text = "Back"
 alignment = 0
-focus_neighbor_top = NodePath("../ResetSettings")
+focus_neighbor_left = NodePath("../ResetSettings")
+focus_neighbor_right = NodePath("../ResetSettings")
+focus_neighbor_top = NodePath("../LanguageSelect")
 focus_neighbor_bottom = NodePath("../MusicVolume")
 
 [node name="VHS" type="ColorRect" parent="."]
@@ -463,7 +491,7 @@ layout_mode = 2
 theme_override_colors/font_color = Color(0.68, 0.83, 0.64, 1)
 theme_override_fonts/font = ExtResource("mono")
 theme_override_font_sizes/font_size = 15
-text = "Загрузка терминала…"
+text = "Loading terminal…"
 horizontal_alignment = 1
 
 [node name="BootProgress" type="ProgressBar" parent="Shift/Boot/Center/BootLayout"]

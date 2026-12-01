@@ -6,6 +6,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=3; plural=(n%10==1 && n%100!=11 ? 0 : n%10>=2 && n%10<=4 && (n%100<10 || n%100>=20) ? 1 : 2);\n"
 
 msgid "%s — %s"
 msgstr "%s — %s"
@@ -625,3 +626,404 @@ msgstr "Магазин"
 
 msgid "Confirm Shop Order"
 msgstr "Подтверждение заказа"
+
+# --- Main menu, settings, tray, monitoring (2026-12-01) ---
+
+msgid "Outer door · street entrance"
+msgstr "Наружная дверь · вход с улицы"
+
+msgid "Dispatch room door"
+msgstr "Дверь диспетчерской"
+
+msgid "LOCKED"
+msgstr "ЗАПЕРТА"
+
+msgid "CLOSED"
+msgstr "ЗАКРЫТА"
+
+msgid "OPEN"
+msgstr "ОТКРЫТА"
+
+msgid "CAMERAS"
+msgstr "КАМЕРЫ"
+
+msgid "DOORS"
+msgstr "ДВЕРИ"
+
+msgid "TERMINAL"
+msgstr "ТЕРМИНАЛ"
+
+msgid "Coffee machine"
+msgstr "Кофемашина"
+
+msgid "Water cooler"
+msgstr "Кулер"
+
+msgid "Bean stock: %d serv. (%s)"
+msgstr "Запас зёрен: %d порц. (%s)"
+
+msgid "Water stock: %d serv. (%s)"
+msgstr "Запас воды: %d порц. (%s)"
+
+msgid " · %s more on the way"
+msgstr " · в пути ещё %s"
+
+msgid "All systems normal."
+msgstr "Все системы в норме."
+
+msgid "Main generator stopped."
+msgstr "Основной генератор остановлен."
+
+msgid "Line overload · shutdown in %d min."
+msgstr "Перегрузка линии · отключение через %d мин."
+
+msgid "Generator %d%% · reset needed downstairs."
+msgstr "Генератор %d%% · нужен сброс внизу."
+
+msgid "Generator %d%% · load rising."
+msgstr "Генератор %d%% · нагрузка растёт."
+
+msgid "Entrance"
+msgstr "Вход"
+
+msgid "Dispatch room"
+msgstr "Диспетчерская"
+
+msgid "%s · lock protection tripped, cooling %d min."
+msgstr "%s · защита замка, остывает %d мин."
+
+msgid "%s · lock overheating."
+msgstr "%s · замок перегревается."
+
+msgid "POWER CONTROL BOARD · 911 DISPATCH"
+msgstr "ПУЛЬТ ЭНЕРГОСИСТЕМЫ · ДИСПЕТЧЕРСКАЯ 911"
+
+msgid "MAIN GENERATOR"
+msgstr "ОСНОВНОЙ ГЕНЕРАТОР"
+
+msgid "NORMAL"
+msgstr "НОРМА"
+
+msgid "HIGH"
+msgstr "ВЫСОК."
+
+msgid "RESET"
+msgstr "СБРОС"
+
+msgid "FAULT"
+msgstr "АВАРИЯ"
+
+msgid "To generator"
+msgstr "К генератору"
+
+msgid "Get up from the desk and go down to the generator"
+msgstr "Встать из-за стола и спуститься к генератору"
+
+msgid "BACKUP GENERATOR"
+msgstr "РЕЗЕРВНЫЙ ГЕНЕРАТОР"
+
+msgid "CONNECTED SYSTEM"
+msgstr "ПОДКЛЮЧЁННАЯ СИСТЕМА"
+
+msgid "Open shop"
+msgstr "Открыть магазин"
+
+msgid "ELECTRIC LOCKS"
+msgstr "ЭЛЕКТРОЗАМКИ"
+
+msgid "LINE HEAT"
+msgstr "НАГРЕВ ЛИНИИ"
+
+msgid "An old wiring fault: the switchboard, locks and generator share one line. Cases without crews heat the locks twice as fast."
+msgstr "Старая ошибка проводки: коммутатор, замки и генератор на одной линии. Заявки без бригад греют замки вдвое быстрее."
+
+msgid "Cam %02d"
+msgstr "Кам. %02d"
+
+msgid "Open camera %02d"
+msgstr "Открыть камеру %02d"
+
+msgid "HEAT"
+msgstr "НАГРЕВ"
+
+msgid "COFFEE MACHINE & COOLER"
+msgstr "КОФЕМАШИНА И КУЛЕР"
+
+msgid "To supplies"
+msgstr "К запасам"
+
+msgid "POLL %s"
+msgstr "ОПРОС %s"
+
+msgid "RUNNING · NORMAL"
+msgstr "РАБОТА · НОРМА"
+
+msgid "Old wiring: the generator shares a line with the switchboard, and the call queue loads it. A manual reset at the generator is available from %d%%."
+msgstr "Старая проводка: генератор делит линию с коммутатором, очередь вызовов его грузит. Ручной сброс у генератора доступен от %d%%."
+
+msgid "lost stability"
+msgstr "потерял стабильность"
+
+msgid "cases overloaded the line"
+msgstr "линию перегрузили заявки"
+
+msgid "electric lock protection tripped"
+msgstr "сработала защита электрозамка"
+
+msgid "shut down"
+msgstr "отключился"
+
+msgid "STOPPED · %s"
+msgstr "ОСТАНОВЛЕН · %s"
+
+msgid "Starting up. Power returns in %d min."
+msgstr "Идёт запуск. Питание вернётся через %d мин."
+
+msgid "Start the generator manually downstairs."
+msgstr "Запусти генератор вручную внизу."
+
+msgid " Auto-start in %d min."
+msgstr " Автозапуск через %d мин."
+
+msgid "LINE OVERLOAD"
+msgstr "ПЕРЕГРУЗКА ЛИНИИ"
+
+msgid "Two cases are waiting for crews. Assign crews or shed the load downstairs. Shutdown in %d min."
+msgstr "Две заявки ждут назначения. Назначь бригады или сбрось нагрузку внизу. Отключение через %d мин."
+
+msgid "RELIEF AFTER RESET"
+msgstr "ПЕРЕДЫШКА ПОСЛЕ СБРОСА"
+
+msgid "Load shed. The generator stays stable for %d more min."
+msgstr "Нагрузка сброшена. Генератор стабилен ещё %d мин."
+
+msgid "RESET NEEDED"
+msgstr "НУЖЕН СБРОС"
+
+msgid "The generator is losing stability. Go down and shed the load before it shuts down."
+msgstr "Генератор теряет стабильность. Спустись и сбрось нагрузку, пока он не отключился."
+
+msgid "HIGH LOAD"
+msgstr "ВЫСОКАЯ НАГРУЗКА"
+
+msgid "Load is approaching %d%%. A reset will become available at the generator."
+msgstr "Нагрузка приближается к %d%%. Сброс станет доступен у генератора."
+
+msgid "In a blackout everything loses power. The main generator takes longer to start. A backup can be bought in the shop, Equipment section."
+msgstr "При отключении света обесточено всё. Основной генератор запускается дольше. Резерв можно купить в магазине, раздел «Оборудование»."
+
+msgid "Installers will connect it between shifts. System: %s."
+msgstr "Монтажники подключат его между сменами. Система: %s."
+
+msgid "POWERING · "
+msgstr "ПИТАЕТ · "
+
+msgid "The main generator is down. The backup powers only this system; everything else is dark."
+msgstr "Основной генератор стоит. Резерв держит только эту систему, остальное обесточено."
+
+msgid "STANDBY"
+msgstr "ДЕЖУРНЫЙ РЕЖИМ"
+
+msgid "Switches on by itself in a blackout and will power: %s. Restarting the main generator will take less time."
+msgstr "Включится сам при отключении света и будет питать: %s. Перезапуск основного генератора займёт меньше времени."
+
+msgid "×2 · %d cases without crews"
+msgstr "×2 · %d заяв. без бригады"
+
+msgid "×1 · normal"
+msgstr "×1 · норма"
+
+msgid "×1 · 1 case without a crew"
+msgstr "×1 · 1 заявка без бригады"
+
+msgid "REINFORCED"
+msgstr "УСИЛЕН"
+
+msgid "Normal. A locked lock heats up. Because of the old wiring, cases without crews heat it twice as fast."
+msgstr "Норма. Запертый замок греется. Из-за старой проводки заявки без бригад греют его вдвое быстрее."
+
+msgid "Normal."
+msgstr "Норма."
+
+msgid "Protection tripped. The door is closed but not locked. Cooling for %d more min."
+msgstr "Сработала защита. Дверь закрыта, но не заперта. Остывает ещё %d мин."
+
+msgid "No power. Remote control unavailable."
+msgstr "Нет питания. Дистанционное управление недоступно."
+
+msgid "Lock on backup power."
+msgstr "Замок на резервном питании."
+
+msgid "Door open."
+msgstr "Дверь открыта."
+
+msgid "Available in the shop, Equipment section."
+msgstr "Можно купить в магазине, раздел «Оборудование»."
+
+msgid "Will be installed between shifts."
+msgstr "Установят между сменами."
+
+msgid "READY · %d/%d"
+msgstr "ГОТОВО · %d/%d"
+
+msgid "EMPTY · REFILL"
+msgstr "ПУСТО · ЗАПРАВЬ"
+
+msgid ". Refill from the cabinet by the counter."
+msgstr ". Заправь из шкафчика у стойки."
+
+msgid "SHIFT LIMIT"
+msgstr "ЛИМИТ СМЕНЫ"
+
+msgid ". No more than %d servings per shift."
+msgstr ". За смену больше %d порций не выйдет."
+
+msgid "EMPTY · NO STOCK"
+msgstr "ПУСТО · НЕТ ЗАПАСА"
+
+msgid ". Order more in the shop."
+msgstr ". Закажи в магазине."
+
+msgid "STOP"
+msgstr "СТОП"
+
+msgid "TREND %d MIN"
+msgstr "ТРЕНД %d МИН"
+
+msgid "NOT INSTALLED"
+msgstr "НЕ УСТАНОВЛЕН"
+
+msgid "AWAITING INSTALL"
+msgstr "ОЖИДАЕТ УСТАНОВКИ"
+
+msgid "Get up from the desk"
+msgstr "Встать из-за стола"
+
+msgid "Get up from the desk and look around the room"
+msgstr "Встать из-за стола и осмотреть каморку"
+
+msgid "Desktop"
+msgstr "Рабочий стол"
+
+msgid "Snake"
+msgstr "Змейка"
+
+msgid "Developer mode…"
+msgstr "Режим разработчика…"
+
+msgid "Save shift…"
+msgstr "Сохранить смену…"
+
+msgid "EMERGENCY MODE"
+msgstr "АВАРИЙНЫЙ РЕЖИМ"
+
+msgid "LOCK OVERHEAT"
+msgstr "ПЕРЕГРЕВ ЗАМКА"
+
+msgid "GENERATOR · %d%%"
+msgstr "ГЕНЕРАТОР · %d%%"
+
+msgid "Minimize the call window to open the game."
+msgstr "Сверни окно звонка, чтобы открыть игру."
+
+msgid "Alertness %d%% · Fullness %d%% · Thirst %d%%"
+msgstr "Бодрость %d%% · Сытость %d%% · Жажда %d%%"
+
+msgid "Walk over to the supplies table."
+msgstr "Подойти к столику с запасами."
+
+msgid "Protection tripped. The lock is cooling down."
+msgstr "Сработала защита. Замок остывает."
+
+msgid "The lock is heating up. Unlock the door when it is safe."
+msgstr "Замок греется. Отопри дверь, когда будет безопасно."
+
+msgid "The lock is still hot. Let it cool down."
+msgstr "Замок ещё горячий. Дай ему остыть."
+
+msgid "A new shift will replace the autosave."
+msgstr "Новая смена заменит автосохранение."
+
+msgid "Start Shift"
+msgstr "Начать смену"
+
+msgid "Saves"
+msgstr "Сохранения"
+
+msgid "Autosave"
+msgstr "Автосохранение"
+
+msgid "Manual save"
+msgstr "Ручное сохранение"
+
+msgid "Could not read"
+msgstr "Не удалось прочитать"
+
+msgid "Delete"
+msgstr "Удалить"
+
+msgid "Empty"
+msgstr "Пусто"
+
+msgid "Night %d · %s"
+msgstr "Ночь %d · %s"
+
+msgid "Shift complete"
+msgstr "Смена завершена"
+
+msgid "Load"
+msgstr "Загрузить"
+
+msgid "Back"
+msgstr "Назад"
+
+msgid "Delete save “%s”?"
+msgstr "Удалить сохранение «%s»?"
+
+msgid "Could not delete the save."
+msgstr "Не удалось удалить сохранение."
+
+msgid "Continue"
+msgstr "Продолжить"
+
+msgid "NO SAVE"
+msgstr "НЕТ СОХРАНЕНИЯ"
+
+msgid "Settings"
+msgstr "Настройки"
+
+msgid "Quit"
+msgstr "Выход"
+
+msgid "Music"
+msgstr "Музыка"
+
+msgid "Ambience"
+msgstr "Фоновый шум"
+
+msgid "Effects"
+msgstr "Эффекты"
+
+msgid "Defaults"
+msgstr "По умолчанию"
+
+msgid "Loading terminal…"
+msgstr "Загрузка терминала…"
+
+msgid "Language"
+msgstr "Язык"
+
+msgid "Night %d"
+msgstr "Ночь %d"
+
+msgid "%d pack"
+msgid_plural "%d packs"
+msgstr[0] "%d пачка"
+msgstr[1] "%d пачки"
+msgstr[2] "%d пачек"
+
+msgid "%d bottle"
+msgid_plural "%d bottles"
+msgstr[0] "%d бутыль"
+msgstr[1] "%d бутыли"
+msgstr[2] "%d бутылей"

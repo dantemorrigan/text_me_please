@@ -81,7 +81,7 @@ func _walk_to(destination: String) -> void:
 func _update_tooltip(verdict: Dictionary) -> void:
 	if tray == null:
 		return
-	var text := "Мониторинг\n" + "\n".join(verdict.lines)
+	var text := _desktop.tr("Monitoring") + "\n" + "\n".join(verdict.lines)
 	tray.tooltip_text = text
 	tray.accessibility_name = text
 

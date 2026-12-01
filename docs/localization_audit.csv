@@ -1,0 +1,36 @@
+group,file,ru_strings,ru_chars
+UI-приложения и окна,scenes/game_locale.gd,1,7
+UI-приложения и окна,scenes/terminal/attacker_scare.gd,4,77
+UI-приложения и окна,scenes/terminal/camera_monitor.gd,32,771
+UI-приложения и окна,scenes/terminal/desktop/desktop_audio.gd,20,207
+UI-приложения и окна,scenes/terminal/desktop/desktop_call_panel.gd,27,443
+UI-приложения и окна,scenes/terminal/desktop/desktop_case_forms.gd,14,425
+UI-приложения и окна,scenes/terminal/desktop/desktop_dialogs.gd,19,434
+UI-приложения и окна,scenes/terminal/desktop/desktop_night.gd,26,875
+UI-приложения и окна,scenes/terminal/desktop/desktop_notices.gd,9,154
+UI-приложения и окна,scenes/terminal/desktop/desktop_room.gd,19,586
+UI-приложения и окна,scenes/terminal/desktop/desktop_saves.gd,7,141
+UI-приложения и окна,scenes/terminal/desktop/desktop_system.gd,7,190
+UI-приложения и окна,scenes/terminal/desktop/desktop_taskbar.gd,1,6
+UI-приложения и окна,scenes/terminal/dispatch_apps.gd,68,1043
+UI-приложения и окна,scenes/terminal/dispatch_directory.gd,2,2
+UI-приложения и окна,scenes/terminal/dispatch_notifications.gd,13,227
+UI-приложения и окна,scenes/terminal/dispatch_room_view.gd,12,241
+UI-приложения и окна,scenes/terminal/dispatch_session.gd,24,638
+UI-приложения и окна,scenes/terminal/dispatch_typing_indicator.gd,1,11
+UI-приложения и окна,scenes/terminal/office_door_view.gd,17,350
+UI-приложения и окна,scenes/terminal/snake_game.gd,17,239
+UI-приложения и окна,scenes/terminal/terminal_ui.gd,10,95
+Запасы/потребности/каморка,scenes/terminal/shift_activity.gd,76,1711
+Личные сообщения,scenes/terminal/personal_inbox.gd,24,684
+Магазин,scenes/terminal/shop_account.gd,56,1445
+Магазин,scenes/terminal/shop_window.gd,46,841
+Меню,scenes/main_menu.tscn,1,7
+Меню разработчика,scenes/terminal/desktop/desktop_developer.gd,13,264
+Меню разработчика,scenes/terminal/developer_lab.gd,140,3289
+"Ночи 1-4 (заявки, диалоги, брифинг/обучение)",scenes/terminal/night_four.gd,63,2947
+"Ночи 1-4 (заявки, диалоги, брифинг/обучение)",scenes/terminal/night_one.gd,93,4411
+"Ночи 1-4 (заявки, диалоги, брифинг/обучение)",scenes/terminal/night_three.gd,96,4422
+"Ночи 1-4 (заявки, диалоги, брифинг/обучение)",scenes/terminal/night_two.gd,127,6432
+Ответы жильцов/бригад,scenes/terminal/dispatch_replies.gd,55,2052
+Парсер ввода игрока (RU-ключевые слова),scenes/terminal/dispatch_language.gd,89,668

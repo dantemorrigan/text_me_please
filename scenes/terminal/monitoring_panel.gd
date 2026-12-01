@@ -17,17 +17,17 @@ const DIM := Color("#6f8577")
 const LED := Color("#9fe6a6")
 const WARN_LOAD := 75
 const TREND_MINUTES := 30
-const DOOR_NAMES := ["Наружная дверь · вход с улицы", "Дверь диспетчерской"]
+const DOOR_NAMES := ["Outer door · street entrance", "Dispatch room door"]
 const DOOR_STATES := {
-	SurveillanceSystem.Door.LOCKED: ["ЗАПЕРТА", LED],
-	SurveillanceSystem.Door.CLOSED: ["ЗАКРЫТА", TerminalUI.AMBER],
-	SurveillanceSystem.Door.OPEN: ["ОТКРЫТА", TerminalUI.RED],
+	SurveillanceSystem.Door.LOCKED: ["LOCKED", LED],
+	SurveillanceSystem.Door.CLOSED: ["CLOSED", TerminalUI.AMBER],
+	SurveillanceSystem.Door.OPEN: ["OPEN", TerminalUI.RED],
 }
 const RESERVE_TARGETS := ["cameras", "doors", "terminal"]
-const RESERVE_CAPTIONS := {"cameras": "КАМЕРЫ", "doors": "ДВЕРИ", "terminal": "ТЕРМИНАЛ"}
+const RESERVE_CAPTIONS := {"cameras": "CAMERAS", "doors": "DOORS", "terminal": "TERMINAL"}
 const SUPPLIES := {
-	"coffee": {"title": "Кофемашина", "stock": "зёрен", "unit": ["пачка", "пачки", "пачек"]},
-	"water": {"title": "Кулер", "stock": "воды", "unit": ["бутыль", "бутыли", "бутылей"]},
+	"coffee": {"title": "Coffee machine", "stock": "Bean stock: %d serv. (%s)", "unit": ["%d pack", "%d packs"]},
+	"water": {"title": "Water cooler", "stock": "Water stock: %d serv. (%s)", "unit": ["%d bottle", "%d bottles"]},
 }
 
 var night: NightOne
@@ -116,30 +116,30 @@ static func assess(source: NightOne) -> Dictionary:
 	var lines: Array[String] = []
 	var level: int = Level.OK
 	if power == null or power.session.is_ended():
-		return {"level": level, "lines": ["Все системы в норме."]}
+		return {"level": level, "lines": [TranslationServer.translate("All systems normal.")]}
 	var load := power.generator_load()
 	if power.outage:
 		level = Level.ALARM
-		lines.append("Основной генератор остановлен.")
+		lines.append(TranslationServer.translate("Main generator stopped."))
 	elif power.overload_remaining() >= 0:
 		level = Level.ALARM
-		lines.append("Перегрузка линии · отключение через %d мин." % power.overload_remaining())
+		lines.append(TranslationServer.translate("Line overload · shutdown in %d min.") % power.overload_remaining())
 	elif load >= NightTwo.GENERATOR_RESET_THRESHOLD:
 		level = Level.ALARM
-		lines.append("Генератор %d%% · нужен сброс внизу." % load)
+		lines.append(TranslationServer.translate("Generator %d%% · reset needed downstairs.") % load)
 	elif load >= WARN_LOAD:
 		level = Level.WARNING
-		lines.append("Генератор %d%% · нагрузка растёт." % load)
+		lines.append(TranslationServer.translate("Generator %d%% · load rising.") % load)
 	for index in range(2):
-		var door := "Вход" if index == 0 else "Диспетчерская"
+		var door := TranslationServer.translate("Entrance") if index == 0 else TranslationServer.translate("Dispatch room")
 		if power.is_lock_cooling(index):
 			level = Level.ALARM
-			lines.append("%s · защита замка, остывает %d мин." % [door, power.lock_cooldown_remaining(index)])
+			lines.append(TranslationServer.translate("%s · lock protection tripped, cooling %d min.") % [door, power.lock_cooldown_remaining(index)])
 		elif power.is_lock_hot(index):
 			level = maxi(level, Level.WARNING)
-			lines.append("%s · замок перегревается." % door)
+			lines.append(TranslationServer.translate("%s · lock overheating.") % door)
 	if lines.is_empty():
-		lines.append("Все системы в норме.")
+		lines.append(TranslationServer.translate("All systems normal."))
 	return {"level": level, "lines": lines}
 
 
@@ -164,7 +164,7 @@ func _build_header(parent: Node) -> void:
 	parent.add_child(bar)
 	var row := TerminalUI.row(bar, 8)
 	_overall_lamp = _lamp(row, 16)
-	var title := _mono(row, "ПУЛЬТ ЭНЕРГОСИСТЕМЫ · ДИСПЕТЧЕРСКАЯ 911", 14, TerminalUI.AMBER)
+	var title := _mono(row, tr("POWER CONTROL BOARD · 911 DISPATCH"), 14, TerminalUI.AMBER)
 	title.add_theme_font_override("font", TerminalUI.BOLD)
 	_overall = _mono(row, "", 13, LED)
 	_overall.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -192,7 +192,7 @@ func _cell(title: String) -> Array:
 
 
 func _build_generator() -> void:
-	var cell := _cell("ОСНОВНОЙ ГЕНЕРАТОР")
+	var cell := _cell(tr("MAIN GENERATOR"))
 	var column: VBoxContainer = cell[0]
 	_generator_lamp = cell[1]
 	var top := TerminalUI.row(column, 10)
@@ -207,7 +207,7 @@ func _build_generator() -> void:
 	_readout.custom_minimum_size.x = 78
 	var lamps := TerminalUI.row(readings, 8)
 	lamps.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	for caption: String in ["НОРМА", "ВЫСОК.", "СБРОС", "АВАРИЯ"]:
+	for caption: String in [tr("NORMAL"), tr("HIGH"), tr("RESET"), tr("FAULT")]:
 		var holder := TerminalUI.column(lamps, 2)
 		var lamp := _lamp(holder, 13)
 		lamp.size_flags_horizontal = Control.SIZE_SHRINK_CENTER
@@ -227,21 +227,21 @@ func _build_generator() -> void:
 	_generator_note = TerminalUI.wrapped(bottom, "", 13)
 	_generator_note.add_theme_color_override("font_color", TerminalUI.SOFT)
 	_generator_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var go := TerminalUI.button(bottom, "К генератору", room_requested.emit.bind("generator"), "", "", 30)
-	go.tooltip_text = "Встать из-за стола и спуститься к генератору"
+	var go := TerminalUI.button(bottom, tr("To generator"), room_requested.emit.bind("generator"), "", "", 30)
+	go.tooltip_text = tr("Get up from the desk and go down to the generator")
 	go.size_flags_vertical = Control.SIZE_SHRINK_END
 
 
 func _build_reserve() -> void:
-	var cell := _cell("РЕЗЕРВНЫЙ ГЕНЕРАТОР")
+	var cell := _cell(tr("BACKUP GENERATOR"))
 	var column: VBoxContainer = cell[0]
 	_reserve_lamp = cell[1]
-	_mono(column, "ПОДКЛЮЧЁННАЯ СИСТЕМА", 12, DIM)
+	_mono(column, tr("CONNECTED SYSTEM"), 12, DIM)
 	var lamps := TerminalUI.row(column, 18)
 	for id: String in RESERVE_TARGETS:
 		var holder := TerminalUI.row(lamps, 6)
 		_reserve_lamps[id] = _lamp(holder, 14)
-		_mono(holder, RESERVE_CAPTIONS[id], 13, TerminalUI.INK)
+		_mono(holder, tr(RESERVE_CAPTIONS[id]), 13, TerminalUI.INK)
 	_reserve_state = _mono(column, "", 18, TerminalUI.INK)
 	_reserve_state.add_theme_font_override("font", TerminalUI.BOLD)
 	_reserve_note = TerminalUI.wrapped(column, "", 13)
@@ -249,19 +249,19 @@ func _build_reserve() -> void:
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
-	_shop_button = TerminalUI.button(column, "Открыть магазин", app_requested.emit.bind("Shop"), "", "shop", 30)
+	_shop_button = TerminalUI.button(column, tr("Open shop"), app_requested.emit.bind("Shop"), "", "shop", 30)
 	_shop_button.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 
 
 func _build_locks() -> void:
-	var cell := _cell("ЭЛЕКТРОЗАМКИ")
+	var cell := _cell(tr("ELECTRIC LOCKS"))
 	var column: VBoxContainer = cell[0]
 	_locks_lamp = cell[1]
 	var line_row := TerminalUI.row(column, 6)
-	_mono(line_row, "НАГРЕВ ЛИНИИ", 11, DIM)
+	_mono(line_row, tr("LINE HEAT"), 11, DIM)
 	_line_heat = _mono(line_row, "", 12, TerminalUI.INK)
 	_line_heat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_line_heat.tooltip_text = "Старая ошибка проводки: коммутатор, замки и генератор на одной линии. Заявки без бригад греют замки вдвое быстрее."
+	_line_heat.tooltip_text = tr("An old wiring fault: the switchboard, locks and generator share one line. Cases without crews heat the locks twice as fast.")
 	_line_heat.mouse_filter = Control.MOUSE_FILTER_PASS
 	for index in range(2):
 		if index > 0:
@@ -269,18 +269,18 @@ func _build_locks() -> void:
 			gap.custom_minimum_size.y = 4
 			column.add_child(gap)
 		var head := TerminalUI.row(column, 6)
-		var name_label := TerminalUI.label(head, DOOR_NAMES[index], 14, true)
+		var name_label := TerminalUI.label(head, tr(DOOR_NAMES[index]), 14, true)
 		name_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		name_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		_door_tags.append(_mono(head, "", 11, TerminalUI.BLUE))
-		var camera := TerminalUI.button(head, "Кам. %02d" % (index + 1), camera_requested.emit.bind(index), "", "camera", 24)
-		camera.tooltip_text = "Открыть камеру %02d" % (index + 1)
+		var camera := TerminalUI.button(head, tr("Cam %02d") % (index + 1), camera_requested.emit.bind(index), "", "camera", 24)
+		camera.tooltip_text = tr("Open camera %02d") % (index + 1)
 		var state := TerminalUI.row(column, 8)
 		_door_lamps.append(_lamp(state, 13))
 		var state_text := _mono(state, "", 13, TerminalUI.INK)
 		state_text.custom_minimum_size.x = 76
 		_door_states.append(state_text)
-		_mono(state, "НАГРЕВ", 11, DIM)
+		_mono(state, tr("HEAT"), 11, DIM)
 		var heat := Segments.new()
 		heat.custom_minimum_size = Vector2(90, 14)
 		heat.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -297,12 +297,12 @@ func _build_locks() -> void:
 
 
 func _build_supplies() -> void:
-	var cell := _cell("КОФЕМАШИНА И КУЛЕР")
+	var cell := _cell(tr("COFFEE MACHINE & COOLER"))
 	var column: VBoxContainer = cell[0]
 	_supplies_lamp = cell[1]
 	for id: String in SUPPLIES:
 		var head := TerminalUI.row(column, 8)
-		var name_label := TerminalUI.label(head, SUPPLIES[id].title, 14, true)
+		var name_label := TerminalUI.label(head, tr(SUPPLIES[id].title), 14, true)
 		name_label.custom_minimum_size.x = 104
 		var pips := Pips.new()
 		pips.kind = id
@@ -320,8 +320,8 @@ func _build_supplies() -> void:
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	column.add_child(spacer)
 	var buttons := TerminalUI.row(column, 6)
-	TerminalUI.button(buttons, "К запасам", room_requested.emit.bind("break_room"), "", "", 30)
-	TerminalUI.button(buttons, "Магазин", app_requested.emit.bind("Shop"), "", "shop", 30)
+	TerminalUI.button(buttons, tr("To supplies"), room_requested.emit.bind("break_room"), "", "", 30)
+	TerminalUI.button(buttons, tr("Shop"), app_requested.emit.bind("Shop"), "", "shop", 30)
 
 
 # --- Refresh ------------------------------------------------------------------------------
@@ -339,7 +339,7 @@ func _refresh() -> void:
 	_set_lamp(_overall_lamp, level_color(level), level == Level.ALARM)
 	_overall.text = "  ".join(verdict.lines)
 	_overall.add_theme_color_override("font_color", level_color(level))
-	_clock.text = "ОПРОС %s" % session.time_label()
+	_clock.text = tr("POLL %s") % session.time_label()
 	_refresh_generator()
 	_refresh_reserve()
 	_refresh_locks()
@@ -367,33 +367,33 @@ func _refresh_generator() -> void:
 		samples.append(100 if outage else load)
 	_trend.samples = samples.slice(-TREND_MINUTES)
 	_trend.queue_redraw()
-	var state := "РАБОТА · НОРМА"
-	var note := "Старая проводка: генератор делит линию с коммутатором, очередь вызовов его грузит. Ручной сброс у генератора доступен от %d%%." % NightTwo.GENERATOR_RESET_THRESHOLD
+	var state := tr("RUNNING · NORMAL")
+	var note := tr("Old wiring: the generator shares a line with the switchboard, and the call queue loads it. A manual reset at the generator is available from %d%%.") % NightTwo.GENERATOR_RESET_THRESHOLD
 	if power == null:
 		pass
 	elif outage:
-		var cause: String = {"generator": "потерял стабильность", "queue": "линию перегрузили заявки",
-			"lock": "сработала защита электрозамка"}.get(str(power.scene_events.get("outage_cause", "")), "отключился")
-		state = "ОСТАНОВЛЕН · %s" % cause
+		var cause: String = {"generator": tr("lost stability"), "queue": tr("cases overloaded the line"),
+			"lock": tr("electric lock protection tripped")}.get(str(power.scene_events.get("outage_cause", "")), tr("shut down"))
+		state = tr("STOPPED · %s") % cause
 		if power.recovery_at != -1:
-			note = "Идёт запуск. Питание вернётся через %d мин." % maxi(0, power.recovery_at - session.minute)
+			note = tr("Starting up. Power returns in %d min.") % maxi(0, power.recovery_at - session.minute)
 		else:
-			note = "Запусти генератор вручную внизу."
+			note = tr("Start the generator manually downstairs.")
 			if power.fallback_at != -1:
-				note += " Автозапуск через %d мин." % maxi(0, power.fallback_at - session.minute)
+				note += tr(" Auto-start in %d min.") % maxi(0, power.fallback_at - session.minute)
 	elif power.overload_remaining() >= 0:
-		state = "ПЕРЕГРУЗКА ЛИНИИ"
-		note = "Две заявки ждут назначения. Назначь бригады или сбрось нагрузку внизу. Отключение через %d мин." \
+		state = tr("LINE OVERLOAD")
+		note = tr("Two cases are waiting for crews. Assign crews or shed the load downstairs. Shutdown in %d min.") \
 			% power.overload_remaining()
 	elif power.generator_relief_remaining() > 0:
-		state = "ПЕРЕДЫШКА ПОСЛЕ СБРОСА"
-		note = "Нагрузка сброшена. Генератор стабилен ещё %d мин." % power.generator_relief_remaining()
+		state = tr("RELIEF AFTER RESET")
+		note = tr("Load shed. The generator stays stable for %d more min.") % power.generator_relief_remaining()
 	elif load >= NightTwo.GENERATOR_RESET_THRESHOLD:
-		state = "НУЖЕН СБРОС"
-		note = "Генератор теряет стабильность. Спустись и сбрось нагрузку, пока он не отключился."
+		state = tr("RESET NEEDED")
+		note = tr("The generator is losing stability. Go down and shed the load before it shuts down.")
 	elif load >= WARN_LOAD:
-		state = "ВЫСОКАЯ НАГРУЗКА"
-		note = "Нагрузка приближается к %d%%. Сброс станет доступен у генератора." % NightTwo.GENERATOR_RESET_THRESHOLD
+		state = tr("HIGH LOAD")
+		note = tr("Load is approaching %d%%. A reset will become available at the generator.") % NightTwo.GENERATOR_RESET_THRESHOLD
 	_generator_state.text = state
 	_generator_state.add_theme_color_override("font_color", color if power != null else LED)
 	_generator_note.text = note
@@ -412,24 +412,24 @@ func _refresh_reserve() -> void:
 	var system_name := str(ShopAccount.PRODUCTS.generator.targets.get(target, ""))
 	_shop_button.visible = status.is_empty()
 	if status.is_empty():
-		_reserve_state.text = "НЕ УСТАНОВЛЕН"
+		_reserve_state.text = tr("NOT INSTALLED")
 		_reserve_state.add_theme_color_override("font_color", DIM)
-		_reserve_note.text = "При отключении света обесточено всё. Основной генератор запускается дольше. Резерв можно купить в магазине, раздел «Оборудование»."
+		_reserve_note.text = tr("In a blackout everything loses power. The main generator takes longer to start. A backup can be bought in the shop, Equipment section.")
 		_set_lamp(_reserve_lamp, DARK_LAMP)
 	elif not installed:
-		_reserve_state.text = "ОЖИДАЕТ УСТАНОВКИ"
+		_reserve_state.text = tr("AWAITING INSTALL")
 		_reserve_state.add_theme_color_override("font_color", TerminalUI.AMBER)
-		_reserve_note.text = "Монтажники подключат его между сменами. Система: %s." % system_name
+		_reserve_note.text = tr("Installers will connect it between shifts. System: %s.") % system_name
 		_set_lamp(_reserve_lamp, TerminalUI.AMBER)
 	elif outage:
-		_reserve_state.text = "ПИТАЕТ · " + system_name.to_upper()
+		_reserve_state.text = tr("POWERING · ") + system_name.to_upper()
 		_reserve_state.add_theme_color_override("font_color", LED)
-		_reserve_note.text = "Основной генератор стоит. Резерв держит только эту систему, остальное обесточено."
+		_reserve_note.text = tr("The main generator is down. The backup powers only this system; everything else is dark.")
 		_set_lamp(_reserve_lamp, LED, true)
 	else:
-		_reserve_state.text = "ДЕЖУРНЫЙ РЕЖИМ"
+		_reserve_state.text = tr("STANDBY")
 		_reserve_state.add_theme_color_override("font_color", TerminalUI.AMBER)
-		_reserve_note.text = "Включится сам при отключении света и будет питать: %s. Перезапуск основного генератора займёт меньше времени." % system_name
+		_reserve_note.text = tr("Switches on by itself in a blackout and will power: %s. Restarting the main generator will take less time.") % system_name
 		_set_lamp(_reserve_lamp, LED)
 
 
@@ -437,12 +437,12 @@ func _refresh_locks() -> void:
 	var power := power_of(night)
 	var worst: int = Level.OK
 	var queue := power.line_waiting if power != null else 0
-	_line_heat.text = ("×2 · %d заяв. без бригады" % queue) if queue >= 2 else ("×1 · норма" if queue == 0 else "×1 · 1 заявка без бригады")
+	_line_heat.text = (tr("×2 · %d cases without crews") % queue) if queue >= 2 else (tr("×1 · normal") if queue == 0 else tr("×1 · 1 case without a crew"))
 	_line_heat.add_theme_color_override("font_color", TerminalUI.AMBER if queue >= 2 else TerminalUI.INK)
 	for index in range(2):
 		var door := surveillance.door_state(index) if surveillance != null else SurveillanceSystem.Door.CLOSED
 		var shown: Array = DOOR_STATES[door]
-		_door_states[index].text = shown[0]
+		_door_states[index].text = tr(shown[0])
 		_door_states[index].add_theme_color_override("font_color", shown[1])
 		var heat := power.lock_heat_ratio(index) if power != null else 0.0
 		var cooling := power != null and power.is_lock_cooling(index)
@@ -453,25 +453,25 @@ func _refresh_locks() -> void:
 		_door_heat[index].blink = _blink
 		_door_heat[index].queue_redraw()
 		_door_heat_text[index].text = "%d%%" % roundi(100.0 * (1.0 if cooling else heat))
-		_door_tags[index].text = "УСИЛЕН" if power != null and power.reinforced_lock(index) else ""
+		_door_tags[index].text = tr("REINFORCED") if power != null and power.reinforced_lock(index) else ""
 		var lamp_color: Color = shown[1]
-		var note := "Норма. Запертый замок греется. Из-за старой проводки заявки без бригад греют его вдвое быстрее." \
-			if power == null or power.locks_overheat() else "Норма."
+		var note := tr("Normal. A locked lock heats up. Because of the old wiring, cases without crews heat it twice as fast.") \
+			if power == null or power.locks_overheat() else tr("Normal.")
 		if cooling:
 			lamp_color = TerminalUI.RED
-			note = "Сработала защита. Дверь закрыта, но не заперта. Остывает ещё %d мин." % power.lock_cooldown_remaining(index)
+			note = tr("Protection tripped. The door is closed but not locked. Cooling for %d more min.") % power.lock_cooldown_remaining(index)
 			worst = Level.ALARM
 		elif hot:
 			lamp_color = TerminalUI.RED
 			note = power.lock_load_hint(index)
 			worst = maxi(worst, Level.WARNING)
 		elif surveillance != null and surveillance.doors_without_power:
-			note = "Нет питания. Дистанционное управление недоступно."
+			note = tr("No power. Remote control unavailable.")
 			lamp_color = DIM
 		elif surveillance != null and surveillance.emergency_doors:
-			note = "Замок на резервном питании."
+			note = tr("Lock on backup power.")
 		elif door == SurveillanceSystem.Door.OPEN:
-			note = "Дверь открыта."
+			note = tr("Door open.")
 		_set_lamp(_door_lamps[index], lamp_color, cooling or hot)
 		_door_notes[index].text = note
 	_set_lamp(_locks_lamp, level_color(worst), worst == Level.ALARM)
@@ -492,9 +492,9 @@ func _refresh_supplies() -> void:
 			pips.loaded = 0
 			pips.installed = false
 			pips.queue_redraw()
-			state.text = "НЕ УСТАНОВЛЕН" if status.is_empty() else "ОЖИДАЕТ УСТАНОВКИ"
+			state.text = tr("NOT INSTALLED") if status.is_empty() else tr("AWAITING INSTALL")
 			state.add_theme_color_override("font_color", DIM if status.is_empty() else TerminalUI.AMBER)
-			note.text = "Можно купить в магазине, раздел «Оборудование»." if status.is_empty() else "Установят между сменами."
+			note.text = tr("Available in the shop, Equipment section.") if status.is_empty() else tr("Will be installed between shifts.")
 			continue
 		any_installed = true
 		var available := shop.local_available(id)
@@ -504,26 +504,26 @@ func _refresh_supplies() -> void:
 		pips.loaded = available
 		pips.queue_redraw()
 		var incoming := _incoming_refills(stock_id)
-		var stock_text := "Запас %s: %d порц. (%d %s)" % [info.stock, spare, shop.spare_refills(id),
-			_plural(shop.spare_refills(id), info.unit)]
+		var refills := shop.spare_refills(id)
+		var stock_text := tr(info.stock) % [spare, tr_n(info.unit[0], info.unit[1], refills) % refills]
 		if incoming > 0:
-			stock_text += " · в пути ещё %d %s" % [incoming, _plural(incoming, info.unit)]
+			stock_text += tr(" · %s more on the way") % (tr_n(info.unit[0], info.unit[1], incoming) % incoming)
 		if available > 0:
-			state.text = "ГОТОВО · %d/%d" % [available, ShopAccount.LOCAL_PORTIONS]
+			state.text = tr("READY · %d/%d") % [available, ShopAccount.LOCAL_PORTIONS]
 			state.add_theme_color_override("font_color", LED)
 		elif loaded == 0 and spare > 0:
-			state.text = "ПУСТО · ЗАПРАВЬ"
+			state.text = tr("EMPTY · REFILL")
 			state.add_theme_color_override("font_color", TerminalUI.AMBER)
-			stock_text += ". Заправь из шкафчика у стойки."
+			stock_text += tr(". Refill from the cabinet by the counter.")
 			worst = maxi(worst, Level.WARNING)
 		elif loaded > 0:
-			state.text = "ЛИМИТ СМЕНЫ"
+			state.text = tr("SHIFT LIMIT")
 			state.add_theme_color_override("font_color", TerminalUI.AMBER)
-			stock_text += ". За смену больше %d порций не выйдет." % ShopAccount.LOCAL_PORTIONS
+			stock_text += tr(". No more than %d servings per shift.") % ShopAccount.LOCAL_PORTIONS
 		else:
-			state.text = "ПУСТО · НЕТ ЗАПАСА"
+			state.text = tr("EMPTY · NO STOCK")
 			state.add_theme_color_override("font_color", TerminalUI.RED)
-			stock_text += ". Закажи в магазине."
+			stock_text += tr(". Order more in the shop.")
 			worst = Level.ALARM
 		note.text = stock_text
 	_set_lamp(_supplies_lamp, level_color(worst) if any_installed else DARK_LAMP)
@@ -537,16 +537,6 @@ func _incoming_refills(stock_id: String) -> int:
 				if line.id == stock_id:
 					count += int(line.quantity)
 	return count
-
-
-static func _plural(count: int, forms: Array) -> String:
-	var tens := count % 100
-	var ones := count % 10
-	if tens >= 11 and tens <= 14:
-		return forms[2]
-	if ones == 1:
-		return forms[0]
-	return forms[1] if ones >= 2 and ones <= 4 else forms[2]
 
 
 # --- Widgets ------------------------------------------------------------------------------
@@ -656,7 +646,7 @@ class Dial extends Control:
 		draw_circle(center, 2.5, tint)
 		draw_string(font, Vector2(6, size.y - 4), "%", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, MonitoringPanel.DIM)
 		if dead:
-			draw_string(font, Vector2(size.x - 34, size.y - 4), "СТОП", HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TerminalUI.RED)
+			draw_string(font, Vector2(size.x - 34, size.y - 4), tr("STOP"), HORIZONTAL_ALIGNMENT_LEFT, -1, 10, TerminalUI.RED)
 
 
 ## Strip chart of the generator load over the last half hour of game time.
@@ -678,7 +668,7 @@ class Trend extends Control:
 			draw_line(Vector2(x, limit_y), Vector2(minf(size.x, x + 4.0), limit_y), Color("#a2463f"), 1.0)
 			x += 8.0
 		draw_rect(area, MonitoringPanel.BEZEL, false, 1.0)
-		draw_string(TerminalUI.MONO, Vector2(4, 11), "ТРЕНД %d МИН" % MonitoringPanel.TREND_MINUTES,
+		draw_string(TerminalUI.MONO, Vector2(4, 11), tr("TREND %d MIN") % MonitoringPanel.TREND_MINUTES,
 			HORIZONTAL_ALIGNMENT_LEFT, -1, 9, MonitoringPanel.DIM)
 		if samples.is_empty():
 			return

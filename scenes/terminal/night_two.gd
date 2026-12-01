@@ -443,9 +443,9 @@ func installed_reserve() -> String:
 
 func lock_load_hint(index: int) -> String:
 	if is_lock_cooling(index):
-		return "Сработала защита. Замок остывает."
+		return tr("Protection tripped. The lock is cooling down.")
 	if is_lock_hot(index):
-		return "Замок греется. Отопри дверь, когда будет безопасно." if surveillance.powered_lock_engaged(index) else "Замок ещё горячий. Дай ему остыть."
+		return tr("The lock is heating up. Unlock the door when it is safe.") if surveillance.powered_lock_engaged(index) else tr("The lock is still hot. Let it cool down.")
 	return ""
 
 

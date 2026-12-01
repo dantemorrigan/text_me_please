@@ -164,9 +164,9 @@ func _build_taskbar() -> void:
 	d.call_button.tooltip_text = d.tr("Open call")
 	d.call_button.hide()
 	if d.play_night_one:
-		d._stand_button = d._button(d.base, "Встать из-за стола", d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		d._stand_button = d._button(d.base, d.tr("Get up from the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
 		d._stand_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		d._stand_button.tooltip_text = "Встать из-за стола и осмотреть каморку"
+		d._stand_button.tooltip_text = d.tr("Get up from the desk and look around the room")
 		d._notifications.add_badge(d._stand_button, "Запасы")
 		d._stand_button.set_meta("guide_target", "desktop/stand")
 		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
@@ -210,22 +210,22 @@ func build_system_menu() -> void:
 	var d := _desktop
 	d.main_popup = TerminalUI.panel(d.base, "system_menu", 8, 6)
 	var items := TerminalUI.column(d.main_popup, 3)
-	_workspace_button = d._button(items, "Рабочий стол", show_workspace, "", "desktop", 29)
+	_workspace_button = d._button(items, d.tr("Desktop"), show_workspace, "", "desktop", 29)
 	_workspace_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	_workspace_button.hide()
 	var wallpaper_button := d._button(items, d.tr("Wallpaper…"), d._open_dialog.bind("wallpaper", {}), "", "wallpaper")
 	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	snake_button = d._button(items, "Змейка", d._open_dialog.bind("snake", {}), "", "snake", 29)
+	snake_button = d._button(items, d.tr("Snake"), d._open_dialog.bind("snake", {}), "", "snake", 29)
 	snake_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	snake_button.visible = d.play_night_one
 	d.handoff_button = d._button(items, d.tr("End of Shift"), d.open_app.bind("End of Shift"), "", "check")
 	d.handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.handoff_button.hide()
 	if DesktopDeveloper.available():
-		var developer_item := d._button(items, "Режим разработчика…", d._open_dialog.bind("developer", {}), "", "developer")
+		var developer_item := d._button(items, d.tr("Developer mode…"), d._open_dialog.bind("developer", {}), "", "developer")
 		developer_item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if d.saving_enabled:
-		var save := d._button(items, "Сохранить смену…", d._open_dialog.bind("save_shift", {}), "", "log")
+		var save := d._button(items, d.tr("Save shift…"), d._open_dialog.bind("save_shift", {}), "", "log")
 		save.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var title := d._button(items, d.tr("Return to Title…"), d._open_dialog.bind("title", {}), "", "home")
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -294,9 +294,9 @@ func refresh_needs() -> void:
 	var stamina: Dictionary = d.night.stamina
 	needs_gauge.set_values(stamina)
 	needs_tray.disabled = d.session.is_ended()
-	var summary := "Бодрость %d%% · Сытость %d%% · Жажда %d%%" % [
+	var summary := d.tr("Alertness %d%% · Fullness %d%% · Thirst %d%%") % [
 		roundi(stamina.awake), roundi(stamina.full), roundi(100.0 - stamina.thirst)]
-	needs_tray.tooltip_text = summary + "\nПодойти к столику с запасами."
+	needs_tray.tooltip_text = summary + "\n" + d.tr("Walk over to the supplies table.")
 	needs_tray.accessibility_name = summary
 
 
@@ -320,13 +320,13 @@ func update_line_status() -> void:
 	var d := _desktop
 	var power := d.night as NightTwo
 	if d.session.dispatch_suspended and not d.session.is_ended():
-		d.line_status.text = "АВАРИЙНЫЙ РЕЖИМ"
+		d.line_status.text = d.tr("EMERGENCY MODE")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.RED)
 	elif not d.session.is_ended() and power != null and (power.is_lock_hot(0) or power.is_lock_hot(1)):
-		d.line_status.text = "ПЕРЕГРЕВ ЗАМКА"
+		d.line_status.text = d.tr("LOCK OVERHEAT")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
 	elif not d.session.is_ended() and power != null and not power.outage and power.generator_load() >= NightTwo.GENERATOR_RESET_THRESHOLD:
-		d.line_status.text = "ГЕНЕРАТОР · %d%%" % power.generator_load()
+		d.line_status.text = d.tr("GENERATOR · %d%%") % power.generator_load()
 		d.line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
 	elif not d.session.call.is_empty():
 		d.line_status.text = d.tr("LINE IN USE")
@@ -344,7 +344,7 @@ func toggle_main() -> void:
 	d._notifications.close_center()
 	_workspace_button.visible = not d.active_app.is_empty()
 	snake_button.disabled = d._call_panel.visible
-	snake_button.tooltip_text = "Сверни окно звонка, чтобы открыть игру." if snake_button.disabled else ""
+	snake_button.tooltip_text = d.tr("Minimize the call window to open the game.") if snake_button.disabled else ""
 	position_system_menu()
 	d.main_popup.visible = not d.main_popup.visible
 	if d.main_popup.visible:

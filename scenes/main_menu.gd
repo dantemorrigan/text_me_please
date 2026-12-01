@@ -28,6 +28,7 @@ const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 @onready var music_slider: HSlider = %MusicVolume
 @onready var ambience_slider: HSlider = %AmbienceVolume
 @onready var effects_slider: HSlider = %EffectsVolume
+@onready var language_button: Button = %LanguageSelect
 @onready var settings_save_timer: Timer = %SettingsSaveTimer
 @onready var cursor: TextureRect = %Cursor
 @onready var music: AudioStreamPlayer = $Music
@@ -45,7 +46,6 @@ var save_panel: VBoxContainer
 
 
 func _ready() -> void:
-	TranslationServer.set_locale("ru")
 	get_tree().auto_accept_quit = false
 	if OS.has_feature("android"):
 		get_tree().quit_on_go_back = false
@@ -64,6 +64,7 @@ func _ready() -> void:
 	ambience_slider.value_changed.connect(_on_volume_changed.bind(&"Ambience", "ambience"))
 	effects_slider.value_changed.connect(_on_volume_changed.bind(&"Effects", "effects"))
 	settings_save_timer.timeout.connect(_save_settings)
+	_setup_language_button()
 
 	_build_save_panel()
 	start_button.pressed.connect(_request_new_shift)
@@ -74,12 +75,12 @@ func _ready() -> void:
 	settings_back.pressed.connect(_show_main.bind(settings_button))
 	_show_main(start_button)
 
-	for button in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back]:
+	for button in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back, language_button]:
 		if not OS.has_feature("android"):
 			button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
 	for control in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back,
-			music_slider, ambience_slider, effects_slider]:
+			language_button, music_slider, ambience_slider, effects_slider]:
 		control.focus_entered.connect(focus_feedback.play)
 	for slider in [music_slider, ambience_slider, effects_slider]:
 		slider.gui_input.connect(_on_slider_input.bind(slider))
@@ -215,7 +216,7 @@ func _request_new_shift() -> void:
 	if not ShiftSaves.exists(ShiftSaves.AUTO):
 		_start_shift()
 	else:
-		_confirm_save_action("Новая смена заменит автосохранение.", "Начать смену",
+		_confirm_save_action(tr("A new shift will replace the autosave."), tr("Start Shift"),
 			_start_shift, _show_main.bind(start_button))
 
 
@@ -267,7 +268,7 @@ func _play_shift_intro(number: int, new_night: bool) -> void:
 	line.hide()
 	card.visible = new_night
 	if new_night:
-		night_number.text = "Ночь %d" % number
+		night_number.text = tr("Night %d") % number
 		card.modulate.a = 0.0
 		var title := create_tween().set_trans(Tween.TRANS_SINE)
 		title.tween_property(card, "modulate:a", 1.0, 0.18)
@@ -390,32 +391,32 @@ func _show_saves() -> void:
 	main_panel.hide()
 	save_panel.show()
 	TerminalUI.clear(save_panel)
-	TerminalUI.label(save_panel, "Сохранения", 24, true)
+	TerminalUI.label(save_panel, tr("Saves"), 24, true)
 	var first: Button
 	for slot: String in [ShiftSaves.AUTO, ShiftSaves.MANUAL]:
 		var data := ShiftSaves.read(slot)
 		var row := TerminalUI.row(TerminalUI.panel(save_panel, "dialog", 8, 10), 8)
 		var labels := TerminalUI.column(row, 4)
 		labels.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		var title := "Автосохранение" if slot == ShiftSaves.AUTO else "Ручное сохранение"
+		var title := tr("Autosave") if slot == ShiftSaves.AUTO else tr("Manual save")
 		TerminalUI.label(labels, title, 16, true)
 		if data.is_empty():
 			if ShiftSaves.exists(slot):
-				TerminalUI.muted(labels, "Не удалось прочитать")
-				TerminalUI.button(row, "Удалить", _confirm_delete_save.bind(slot, title))
+				TerminalUI.muted(labels, tr("Could not read"))
+				TerminalUI.button(row, tr("Delete"), _confirm_delete_save.bind(slot, title))
 			else:
-				TerminalUI.muted(labels, "Пусто")
+				TerminalUI.muted(labels, tr("Empty"))
 			continue
 		var minute: int = data.session.minute
 		var time := "%d:%02d AM" % [12 if minute < 60 else floori(minute / 60.0), minute % 60]
-		TerminalUI.muted(labels, "Ночь %d · %s" % [data.shop.shift,
-			"Смена завершена" if data.night.summary_ready else time])
-		var load_button := TerminalUI.button(row, "Загрузить", _load_shift.bind(slot), "", "log")
+		TerminalUI.muted(labels, tr("Night %d · %s") % [data.shop.shift,
+			tr("Shift complete") if data.night.summary_ready else time])
+		var load_button := TerminalUI.button(row, tr("Load"), _load_shift.bind(slot), "", "log")
 		TerminalUI.emphasis(load_button)
-		TerminalUI.button(row, "Удалить", _confirm_delete_save.bind(slot, title))
+		TerminalUI.button(row, tr("Delete"), _confirm_delete_save.bind(slot, title))
 		if first == null:
 			first = load_button
-	var back := TerminalUI.button(save_panel, "Назад", _show_main.bind(start_button))
+	var back := TerminalUI.button(save_panel, tr("Back"), _show_main.bind(start_button))
 	(first if first != null else back).grab_focus()
 
 
@@ -428,7 +429,7 @@ func _load_shift(slot: String) -> void:
 
 
 func _confirm_delete_save(slot: String, title: String) -> void:
-	_confirm_save_action("Удалить сохранение «%s»?" % title, "Удалить",
+	_confirm_save_action(tr("Delete save “%s”?") % title, tr("Delete"),
 		_delete_save.bind(slot), _show_saves)
 
 
@@ -436,7 +437,7 @@ func _delete_save(slot: String) -> void:
 	var error := ShiftSaves.remove(slot)
 	_show_saves()
 	if error != OK:
-		TerminalUI.label(save_panel, "Не удалось удалить сохранение.", 14).modulate = TerminalUI.AMBER
+		TerminalUI.label(save_panel, tr("Could not delete the save."), 14).modulate = TerminalUI.AMBER
 
 
 func _confirm_save_action(text: String, label: String, confirm: Callable, cancel: Callable) -> void:
@@ -447,7 +448,7 @@ func _confirm_save_action(text: String, label: String, confirm: Callable, cancel
 	TerminalUI.label(layout, text, 17, true)
 	var actions := TerminalUI.row(layout, 8)
 	TerminalUI.emphasis(TerminalUI.button(actions, label, confirm), TerminalUI.AMBER)
-	TerminalUI.button(actions, "Отмена", cancel).grab_focus()
+	TerminalUI.button(actions, tr("Cancel"), cancel).grab_focus()
 
 
 func _on_button_input(event: InputEvent) -> void:
@@ -464,7 +465,44 @@ func _play_feedback(sound: AudioStream) -> void:
 
 func _load_settings() -> void:
 	settings_file.load(SETTINGS_PATH)
+	GameLocale.load_from(settings_file)
 	_apply_audio_settings()
+
+
+func _setup_language_button() -> void:
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := language_button.get_theme_stylebox(state).duplicate() as StyleBox
+		style.content_margin_left = 16.0
+		language_button.add_theme_stylebox_override(state, style)
+	language_button.add_theme_constant_override("h_separation", 14)
+	language_button.pressed.connect(_change_language.bind(1))
+	language_button.gui_input.connect(_on_language_input)
+	_show_language()
+
+
+func _show_language() -> void:
+	var language := GameLocale.info(GameLocale.current())
+	language_button.text = language.name
+	language_button.icon = language.flag
+	language_button.accessibility_name = "%s: %s" % [tr("Language"), language.name]
+
+
+func _change_language(step: int) -> void:
+	var code := GameLocale.cycle(GameLocale.current(), step)
+	GameLocale.apply(code)
+	settings_file.set_value(GameLocale.SECTION, GameLocale.KEY, code)
+	_show_language()
+	settings_save_timer.stop()
+	_save_settings()
+
+
+func _on_language_input(event: InputEvent) -> void:
+	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
+		if event.is_action_pressed(direction[0]):
+			_play_feedback(KEY_SOUND)
+			_change_language(direction[1])
+			language_button.accept_event()
+			return
 
 
 func _reset_settings() -> void:
