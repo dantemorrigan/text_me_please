@@ -1,7 +1,7 @@
 class_name NeedsGauge
 extends Control
 ## Taskbar tray readout of the operator's needs: a mug (awake), a sandwich (full) and a glass (thirst),
-## each beside a small four-cell battery like a 1999 laptop power meter.
+## drawn in colour, each beside a small four-cell battery like a 1999 laptop power meter.
 
 const NEEDS := ["awake", "full", "thirst"]
 const ICONS := {
@@ -69,7 +69,8 @@ func _draw() -> void:
 		if value <= CRITICAL and not _blink_on:
 			color.a = 0.35
 		var x := roundf(spacing + index * (item + spacing))
-		draw_texture_rect(ICONS[need], Rect2(x, roundf((size.y - ICON) * 0.5), ICON, ICON), false, color)
+		var tint := Color(1, 1, 1, color.a)
+		draw_texture_rect(ICONS[need], Rect2(x, roundf((size.y - ICON) * 0.5), ICON, ICON), false, tint)
 		_draw_battery(Vector2(x + ICON + GAP, roundf((size.y - BATTERY.y) * 0.5)), color, lit_cells(value))
 
 
