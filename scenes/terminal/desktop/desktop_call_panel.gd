@@ -55,7 +55,7 @@ func show() -> void:
 func hide() -> void:
 	panel.hide()
 	_desktop._notifications.call_panel_open()
-	_desktop.queue_guide_refresh()
+	_desktop.briefing.queue_guide_refresh()
 
 
 func fit() -> void:
@@ -112,7 +112,7 @@ func call_changed() -> void:
 			show()
 	elif panel.visible:
 		_render()
-	d.queue_guide_refresh()
+	d.briefing.queue_guide_refresh()
 	d._refresh_page()
 
 
@@ -122,7 +122,7 @@ func _render() -> void:
 	TerminalUI.clear(actions)
 	_phone_dialog()
 	fit.call_deferred()
-	_desktop.queue_guide_refresh()
+	_desktop.briefing.queue_guide_refresh()
 
 
 func _phone_dialog() -> void:
@@ -252,7 +252,7 @@ func _boss_phone_dialog(state: Dictionary) -> void:
 				for message: Dictionary in state.messages.slice(0, state.messages.size() - 1):
 					TerminalUI.wrapped(previous, message.text, 14)
 		if state.tag == NightOne.INTRO and night.brief_step < briefing_size:
-			_desktop._button(actions, "Пропустить обучение", _desktop._finish_briefing, "", "", 26)
+			_desktop._button(actions, "Пропустить обучение", _desktop.briefing.finish_briefing, "", "", 26)
 	_boss_phone_controls(state)
 
 
@@ -274,7 +274,7 @@ func _boss_phone_controls(state: Dictionary) -> void:
 	elif night.brief_step >= 0:
 		var step: Dictionary = night.briefing()[night.brief_step]
 		var caption := "К упражнению" if night.demo_viewed else "Открыть «%s»" % step.label
-		_focus_boss_button(d._button(actions, caption, d._show_brief_app.bind(step.app)))
+		_focus_boss_button(d._button(actions, caption, d.briefing.show_brief_app.bind(step.app)))
 	d._button(actions, "Свернуть", hide)
 
 

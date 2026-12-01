@@ -64,7 +64,7 @@ func move_to(destination: String) -> void:
 	clear_view()
 	d.modal_kind = destination
 	_show_view(previous)
-	d.queue_guide_refresh()
+	d.briefing.queue_guide_refresh()
 
 
 func return_to_desk() -> void:
@@ -159,7 +159,7 @@ func _build_shift_activity(kind: String) -> void:
 	activity.cue.connect(d.audio.activity_cue)
 	activity.motion_changed.connect(d.audio.activity_motion.bind(kind))
 	activity.completed.connect(_complete_generator_activity)
-	activity.practice_advanced.connect(d._refresh_guide)
+	activity.practice_advanced.connect(d.briefing.refresh_guide)
 	activity.return_requested.connect(move_to.bind("room"))
 	d.modal.add_child(activity)
 	activity.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

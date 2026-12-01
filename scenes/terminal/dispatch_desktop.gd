@@ -25,6 +25,7 @@ const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_develop
 const DesktopSaves := preload("res://scenes/terminal/desktop/desktop_saves.gd")
 const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.gd")
 const DesktopCaseForms := preload("res://scenes/terminal/desktop/desktop_case_forms.gd")
+const DesktopNight := preload("res://scenes/terminal/desktop/desktop_night.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -61,6 +62,7 @@ var developer: DesktopDeveloper
 var saves: DesktopSaves
 var dialogs: DesktopDialogs
 var forms: DesktopCaseForms
+var briefing: DesktopNight
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -118,10 +120,6 @@ var modal_body: VBoxContainer
 var modal_buttons: HBoxContainer
 var previous_focus: Control
 var clock_timer: Timer
-var _night_tip: PanelContainer
-var _night_tip_text: Label
-var _continue_brief: Button
-var _skip_brief: Button
 var _fatigue_vision: FatigueVision
 var _microsleep := false
 var _notifications: DispatchNotifications
@@ -144,7 +142,6 @@ var _door_alarm_hint: Label:
 	get: return room.door_alarm_hint
 var _door_alarm_progress: ProgressBar:
 	get: return room.door_alarm_progress
-var _guide_refresh_queued := false
 
 
 func _init() -> void:
@@ -157,6 +154,7 @@ func _init() -> void:
 	saves = DesktopSaves.new(self)
 	dialogs = DesktopDialogs.new(self)
 	forms = DesktopCaseForms.new(self)
+	briefing = DesktopNight.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -223,49 +221,7 @@ func _ready() -> void:
 	personal_inbox.thread_deleted.connect(audio.play_cue.bind("computer_power_off"))
 	personal_inbox.reboot_requested.connect(_reboot_terminal)
 	if play_night_one:
-		_guide = DispatchGuide.new()
-		add_child(_guide)
-		_guide.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		if shop_account.shift >= 2:
-			var second: NightTwo
-			match shop_account.shift:
-				3: second = NightThree.new()
-				4: second = NightFour.new()
-				_: second = NightTwo.new()
-			second.johnny_angry = johnny_angry
-			second.lock_load_changed.connect(_update_line_status)
-			if second is NightFour:
-				(second as NightFour).final_message_due.connect(personal_inbox.offer_final_blue_cat_message)
-				(second as NightFour).intercom_changed.connect(dialogs.refresh_intercom)
-			night = second
-			session.date = "01/%02d/1999" % (16 + shop_account.shift)
-			room.bind_night(second)
-		else:
-			night = NightOne.new()
-			night.debrief_blocked = func() -> bool:
-				return _reboot_recovery or personal_inbox.reboot_pending()
-		night.carried_cases = carried_cases
-		night.automatic_story = developer_settings.get("automatic", true)
-		night.session = session
-		night.shop = shop_account
-		night.surveillance = surveillance
-		night.clock = clock_timer
-		night.can_show_vision = fatigue.can_show_vision
-		apps.night = night
-		add_child(night)
-		if restoring:
-			night.restore(loaded_shift.night)
-		night.presentation_changed.connect(_refresh_night)
-		night.doze.connect(fatigue.doze)
-		night.misperception.connect(fatigue.play_misperception)
-		night.supply_warning.connect(notices.post_supply_warning)
-		night.supply_used.connect(audio.play_supply_sound)
-		if night is NightTwo:
-			night.personal_message_due.connect(personal_inbox.offer_crash_photo)
-		else:
-			night.personal_message_due.connect(personal_inbox.offer)
-		session.changed.connect(_refresh_night)
-		shop_account.changed.connect(_refresh_night)
+		briefing.create_night(restoring)
 	if night != null:
 		saves.capture_night_start(loaded_shift)
 	session.clock_changed.connect(_update_clock)
@@ -277,7 +233,7 @@ func _ready() -> void:
 	_notifications.opened.connect(notices.open)
 	_notifications.chime.connect(audio.notice.play)
 	if _guide != null:
-		_notifications.center_visibility_changed.connect(_refresh_guide)
+		_notifications.center_visibility_changed.connect(briefing.refresh_guide)
 	session.notice.connect(notices.post)
 	session.case_closed.connect(notices.clear_case)
 	session.call_changed.connect(calls.call_changed)
@@ -286,7 +242,7 @@ func _ready() -> void:
 	apps.request_modal.connect(_open_dialog)
 	apps.rendered.connect(_connect_page_audio)
 	if night != null:
-		apps.rendered.connect(func(_page: Control) -> void: _refresh_night.call_deferred())
+		apps.rendered.connect(func(_page: Control) -> void: briefing.refresh_night.call_deferred())
 	apps.channel_opened.connect(_notifications.mark_read)
 	var replies := DispatchReplies.new()
 	replies.session = session
@@ -311,7 +267,7 @@ func _ready() -> void:
 	if night != null:
 		night.begin()
 		room.begin_night()
-		_refresh_night()
+		briefing.refresh_night()
 	if night is NightThree and night.automatic_story:
 		session.clock_changed.connect(personal_inbox.update_blue_cat)
 	if DesktopDeveloper.available():
@@ -353,7 +309,7 @@ func refresh_screen_layout() -> void:
 	room.layout_door_alarm()
 	if _guide != null:
 		_guide.usable_rect = _safe_rect
-		queue_guide_refresh()
+		briefing.queue_guide_refresh()
 
 
 func _fit_to_safe_rect(control: Control) -> void:
@@ -487,7 +443,7 @@ func _activate_app(app_name: String) -> void:
 			_notifications.mark_read("Shop")
 	_refresh_taskbar(true)
 	if night != null:
-		_refresh_night()
+		briefing.refresh_night()
 
 
 func save_automatically() -> void:
@@ -540,6 +496,10 @@ func _close_dialog(restore_focus: bool = true) -> void:
 
 func _referral_reason(case_id: String) -> String:
 	return forms.referral_reason(case_id)
+
+
+func _show_brief_app(app: String) -> void:
+	briefing.show_brief_app(app)
 
 
 func _move_in_room(destination: String) -> void:
@@ -602,13 +562,13 @@ func _refresh_page() -> void:
 				shop_view.cameras_requested.connect(notices.open_delivery_camera)
 				shop_view.rendered.connect(_connect_page_audio.bind(shop_view))
 				if night != null:
-					shop_view.rendered.connect(_refresh_night, CONNECT_DEFERRED)
+					shop_view.rendered.connect(briefing.refresh_night, CONNECT_DEFERRED)
 				page.add_child(shop_view)
 		"":
 			pass
 		_:
 			apps.render(active_app, page)
-	queue_guide_refresh()
+	briefing.queue_guide_refresh()
 
 
 func _update_shop() -> void:
@@ -632,7 +592,7 @@ func _notification_tasks() -> Array[String]:
 func _update_notification_tasks() -> void:
 	if _notification_tasks() != _taskbar_apps:
 		_refresh_taskbar()
-		queue_guide_refresh()
+		briefing.queue_guide_refresh()
 
 
 func _build_wallpaper() -> void:
@@ -695,15 +655,7 @@ func _build_window() -> void:
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.tooltip_text = tr("Close window")
 	if play_night_one:
-		_night_tip = TerminalUI.panel(layout, "section_header", 6, 4)
-		var tip_row := TerminalUI.row(_night_tip, 8)
-		_night_tip_text = TerminalUI.wrapped(tip_row, "", 13)
-		_night_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		_night_tip_text.add_theme_color_override("font_color", TerminalUI.AMBER)
-		_continue_brief = _button(tip_row, "Дальше", _continue_demo)
-		TerminalUI.emphasis(_continue_brief)
-		_skip_brief = _button(tip_row, "Пропустить обучение", _finish_briefing)
-		_night_tip.hide()
+		briefing.build_tip(layout)
 	page = MarginContainer.new()
 	page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	page.clip_contents = true
@@ -937,209 +889,7 @@ func _toggle_main() -> void:
 		main_button.grab_focus()
 
 
-func _show_brief_app(app: String) -> void:
-	night.demo_viewed = true
-	calls.hide()
-	if app.is_empty():
-		_activate_app("")
-	else:
-		open_app(app)
-
-
-func _finish_briefing() -> void:
-	night.skip_briefing()
-	open_app("Dispatch")
-
-
-func _continue_demo() -> void:
-	var chapter := night.brief_demo()
-	if chapter.is_empty():
-		return
-	if active_app != chapter.app:
-		_show_brief_app(chapter.app)
-		return
-	var tip: Dictionary = chapter.steps[night.demo_step]
-	if tip.has("action") and not _demo_action_done(tip.action):
-		return
-	var previous := night.brief_step
-	night.next_demo_step()
-	if night.brief_step != previous:
-		calls.show()
-
-
-func _demo_action_done(action: String) -> bool:
-	match action:
-		"select_plumber":
-			return apps.selected_crew == "Plumbing 01"
-		"select_camera_02":
-			return surveillance.selected == 1
-		"select_camera_01":
-			return surveillance.selected == 0
-		"lock_street":
-			return surveillance.door_state(0) == SurveillanceSystem.Door.LOCKED
-		"show_equipment":
-			return is_instance_valid(shop_view) and shop_view.tab == "equipment"
-		"show_orders":
-			return is_instance_valid(shop_view) and shop_view.tab == "orders"
-	return false
-
-
-func _complete_demo_action(chapter_index: int, step_index: int) -> void:
-	if (night.brief_step != chapter_index or night.demo_step != step_index
-			or _call_panel.visible or is_instance_valid(modal)):
-		return
-	var chapter := night.brief_demo()
-	if not chapter.is_empty() and active_app == chapter.app:
-		_continue_demo()
-
-
-func _refresh_night() -> void:
-	if is_instance_valid(_room_activity) and _room_activity.generator_practice and not room.generator_practice_active():
-		_room_activity.finish_practice()
-	if night is NightTwo:
-		room.refresh_power()
-		_update_line_status()
-	_stand_button.disabled = session.is_ended()
-	room.refresh_status()
-	room.update_door_alarm()
-	var chapter := night.brief_demo()
-	var demo := not chapter.is_empty()
-	var third := night as NightThree
-	var at_office_door := third != null and third.intruder_in_corridor()
-	var knocked := third != null and third.silhouette == NightThree.Silhouette.WAITING and not session.is_ended()
-	_continue_brief.visible = demo
-	_skip_brief.visible = demo
-	var alert := ""
-	if demo:
-		var tip: Dictionary = chapter.steps[night.demo_step]
-		var here: bool = active_app == chapter.app
-		alert = "Инструктаж · %s · %d/%d" % [chapter.label, night.demo_step + 1, chapter.steps.size()]
-		_continue_brief.text = "Дальше" if here else "К упражнению"
-		_continue_brief.disabled = here and tip.has("action") and not _demo_action_done(tip.action)
-		if here and tip.has("action") and not _continue_brief.disabled:
-			_complete_demo_action.call_deferred(night.brief_step, night.demo_step)
-	elif not session.is_ended() and not (night is NightTwo and (night as NightTwo).outage) and session.minute >= NightOne.SUPPLIES_MINUTE and night.stamina.values().min() < 46.0:
-		alert = "Тяжелеют веки. Встань из-за стола и подойди к запасам."
-		if night.stamina.awake >= 46.0:
-			alert = "Встань из-за стола, чтобы попить воды или перекусить."
-	if not demo and not session.is_ended():
-		var offline := PackedStringArray()
-		for index in range(SurveillanceSystem.CHANNELS.size()):
-			if surveillance.signal_state(index) == SurveillanceSystem.SignalState.OFFLINE:
-				offline.append("%02d" % (index + 1))
-		if not offline.is_empty():
-			alert = "Камера без сигнала: %s. Выберите канал и перезагрузите его." % ", ".join(offline)
-	if knocked:
-		alert = "Стук в дверь диспетчерской."
-	var power_out := night is NightTwo and (night as NightTwo).outage
-	var attention: bool = knocked or power_out or night.stamina.values().min() < 47.0
-	TerminalUI.emphasis(_stand_button, TerminalUI.RED if at_office_door else (TerminalUI.AMBER if attention else TerminalUI.INK))
-	_night_tip.visible = not at_office_door and (knocked or (not alert.is_empty() and not (active_app == "Dispatch" and apps.showing_personal)))
-	_night_tip_text.text = alert
-	queue_guide_refresh()
-
-
-func _refresh_guide() -> void:
-	if shutting_down or night == null or _notifications.center_is_open():
-		_guide.point_to(null)
-		return
-	var cat_source: Dictionary = session.incoming.get(NightOne.CAT, {})
-	var case_id: String = cat_source.get("case_id", "")
-	if is_instance_valid(modal):
-		_guide.point_to(null)
-		match modal_kind:
-			"room":
-				if night is NightTwo and (night as NightTwo).outage and (night as NightTwo).recovery_at == -1:
-					_guide.point_to(_guide_target(modal, "room/generator"), "Спустись к генератору, чтобы восстановить питание.")
-				elif room.generator_practice_active():
-					_guide.point_to(_guide_target(modal, "room/generator"), "Нажми на лестницу, чтобы спуститься к генератору.")
-			"generator":
-				if _room_activity.generator_practice and not _room_activity.practice_load_reset:
-					_guide.point_to(_guide_target(modal, "generator/reset"), "Сбрось нагрузку на учебной панели.")
-			"note":
-				if not case_id.is_empty() and modal.get_meta("case_context", "") == case_id:
-					_guide.point_to(_guide_target(modal, "save_note"), "Выбери причину вызова из списка и сохрани заметку.")
-			"assign":
-				if not case_id.is_empty() and modal.get_meta("case_context", "") == case_id:
-					var picker := _guide_target(modal, "crew_picker") as OptionButton
-					if picker != null and not picker.disabled and picker.get_selected_metadata() != "Plumbing 01":
-						_guide.point_to(picker, "Открой список и выбери бригаду сантехников.")
-					else:
-						_guide.point_to(_guide_target(modal, "send_crew"), "Отправь бригаду на адрес.")
-		return
-	if night.is_boss_call() and (not night is NightTwo or session.call.tag == NightOne.INTRO):
-		if session.call.status == "Ringing" and session.call.direction == "Incoming":
-			_guide.point_to(_notifications.answer_button, "Прими звонок начальника.")
-		elif _call_panel.visible:
-			var action := _guide_target(_call_panel, "boss") as Button
-			if action != null:
-				_guide.point_to(action, action.get_meta("guide_caption"))
-		else:
-			var chapter := night.brief_demo()
-			if chapter.is_empty():
-				_guide.point_to(call_button, "Открой звонок начальника.")
-			elif active_app != chapter.app:
-				_guide.point_to(_continue_brief, "Вернись в «%s», чтобы продолжить." % chapter.label)
-			else:
-				var tip: Dictionary = chapter.steps[night.demo_step]
-				var root := base if str(tip.target).begins_with("desktop/") else page
-				_guide.point_to(_guide_target(root, tip.target), tip.tip)
-		return
-	_guide.point_to(null)
-	if night is NightTwo and (night as NightTwo).outage and (night as NightTwo).recovery_at == -1:
-		_guide.point_to(_stand_button, "Встань из-за стола и спустись к генератору.")
-		return
-	if cat_source.is_empty() or night.outcomes.has(NightOne.CAT) or session.is_ended():
-		return
-	if session.minute >= NightOne.CAT_GUIDE_END_MINUTE and apps.selected_case != case_id:
-		return
-	var record := session.case_by_id(case_id)
-	if record.get("status", "") == "Closed":
-		return
-	var crew_id: String = record.get("crew", "")
-	if not crew_id.is_empty():
-		if not night.crew_updates(crew_id, case_id).is_empty():
-			if active_app == "Dispatch" and apps.selected_case == case_id:
-				_guide.point_to(_guide_target(page, "crew_chat"), "Открой чат бригады, чтобы передать ответы Лены.")
-			elif active_app == "Crews" and apps.selected_crew == crew_id:
-				_guide.point_to(_guide_target(page, "crew/forward"), "Передай бригаде то, что узнал у Лены.")
-		return
-	if active_app != "Dispatch":
-		_guide.point_to(_guide_target(task_buttons, "dispatch"), "Вернись в диспетчерскую к заявке Лены.")
-	elif apps.showing_personal:
-		_guide.point_to(_guide_target(page, "dispatch/work"), "Открой вкладку «Заявки».")
-	elif apps.selected_case != case_id:
-		_guide.point_to(_guide_target(page, "case/" + case_id), "Открой заявку о кошке.")
-	else:
-		var question := _guide_target(page, "question/looks")
-		if question == null:
-			question = _guide_target(page, "question/stay")
-		if question != null:
-			_guide.point_to(question, "Можно уточнить детали у Лены перед выездом.")
-		else:
-			_guide.point_to(_guide_target(page, "assign"), "Отправь сантехников на вызов.")
-
-
 ## Refreshes the tutorial pointer once at the end of the frame, however many changes asked for it.
-func queue_guide_refresh() -> void:
-	if _guide == null or _guide_refresh_queued:
-		return
-	_guide_refresh_queued = true
-	_flush_guide_refresh.call_deferred()
-
-
-func _flush_guide_refresh() -> void:
-	_guide_refresh_queued = false
-	_refresh_guide()
-
-
-func _guide_target(parent: Node, key: String) -> Control:
-	for item: Control in parent.find_children("*", "Control", true, false):
-		if item.get_meta("guide_target", "") == key and item.is_visible_in_tree():
-			if item is BaseButton and item.disabled:
-				continue
-			return item
-	return null
 
 
 func _return_title() -> void:

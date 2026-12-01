@@ -100,7 +100,7 @@ func assignment_dialog(context: Dictionary) -> void:
 	var send := d._button(d.modal_buttons, d.tr("Assign"), _assign.bind(record_picker, crew_picker, error))
 	send.set_meta("guide_target", "send_crew")
 	if d._guide != null:
-		crew_picker.item_selected.connect(func(_index: int) -> void: d._refresh_guide())
+		crew_picker.item_selected.connect(func(_index: int) -> void: d.briefing.refresh_guide())
 	send.disabled = d.session.dispatch_suspended or record_picker.disabled or crew_picker.disabled or d.session.is_ended()
 	d.dialogs.cancel_button().grab_focus()
 

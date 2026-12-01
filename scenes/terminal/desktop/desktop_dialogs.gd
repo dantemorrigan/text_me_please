@@ -94,7 +94,7 @@ func open(kind: String, context: Dictionary) -> void:
 		d.modal.z_index = 19
 		d.room.enter()
 		if d._guide != null:
-			d._refresh_guide()
+			d.briefing.refresh_guide()
 		return
 	d._modal_center = CenterContainer.new()
 	d.modal.add_child(d._modal_center)
@@ -143,7 +143,7 @@ func open(kind: String, context: Dictionary) -> void:
 			d.developer.open_dialog()
 		"save_shift":
 			d.saves.build_manual_save_dialog()
-	d.queue_guide_refresh()
+	d.briefing.queue_guide_refresh()
 
 
 func close(restore_focus: bool = true) -> void:
@@ -173,7 +173,7 @@ func close(restore_focus: bool = true) -> void:
 	d.previous_focus = null
 	if leaving_room:
 		d.room.after_leave()
-	d.queue_guide_refresh()
+	d.briefing.queue_guide_refresh()
 
 
 func cancel_button() -> Button:
