@@ -1043,3 +1043,142 @@ msgstr "Тестовая смена завершится."
 
 msgid "The shift will be saved. You can continue it from the title screen."
 msgstr "Смена сохранится. Продолжить можно из главного меню."
+
+# Settings, content warning, problem reports, demo end links
+msgid "Voices"
+msgstr "Голоса"
+
+msgid "Sound"
+msgstr "Звук"
+
+msgid "Screen"
+msgstr "Экран"
+
+msgid "Comfort"
+msgstr "Комфорт"
+
+msgid "Support"
+msgstr "Поддержка"
+
+msgid "CRT effect"
+msgstr "Эффект ЭЛТ"
+
+msgid "Screen shake"
+msgstr "Дрожание экрана"
+
+msgid "Text size"
+msgstr "Размер текста"
+
+msgid "Normal"
+msgstr "Обычный"
+
+msgid "Large"
+msgstr "Крупный"
+
+msgid "Extra large"
+msgstr "Очень крупный"
+
+msgid "Soften scares"
+msgstr "Смягчить скримеры"
+
+msgid "Regular scares"
+msgstr "Обычные скримеры"
+
+msgid "On"
+msgstr "Вкл"
+
+msgid "Off"
+msgstr "Выкл"
+
+msgid "Quieter scare sounds, fewer flashes and calmer jump scares. The story stays the same."
+msgstr "Тише звуки скримеров, меньше вспышек и резких движений. Сюжет не меняется."
+
+msgid "Found a bug?"
+msgstr "Нашли ошибку?"
+
+msgid "Report a Problem"
+msgstr "Сообщить о проблеме"
+
+msgid "Found a bug? Send us a short report: game version, system, language and the last lines of the log. No personal data."
+msgstr "Нашли ошибку? Отправьте короткий отчёт: версия игры, система, язык и последние строки лога. Без личных данных."
+
+msgid "Send by e-mail"
+msgstr "Отправить письмом"
+
+msgid "Copy report"
+msgstr "Скопировать отчёт"
+
+msgid "Open log folder"
+msgstr "Открыть папку логов"
+
+msgid "Log file:"
+msgstr "Файл лога:"
+
+msgid "Your mail app should open with the report. Add a few words about what happened."
+msgstr "Должна открыться почта с отчётом. Добавьте пару слов о том, что случилось."
+
+msgid "Could not open a mail app. The report is copied: send it to %s."
+msgstr "Не удалось открыть почту. Отчёт скопирован, отправьте его на %s."
+
+msgid "Report copied. Send it to %s."
+msgstr "Отчёт скопирован. Отправьте его на %s."
+
+msgid "Could not open the folder. The path is shown above."
+msgstr "Не удалось открыть папку. Путь указан выше."
+
+msgid "Describe what happened:"
+msgstr "Опишите, что случилось:"
+
+msgid "Your feedback:"
+msgstr "Ваш отзыв:"
+
+msgid "WARNING"
+msgstr "ВНИМАНИЕ"
+
+msgid "This game contains sudden jump scares, loud sounds, flashing lights and screen interference."
+msgstr "В игре есть внезапные скримеры, громкие звуки, мигающий свет и помехи на экране."
+
+msgid "If you are sensitive to flashes or loud sounds, turn on softened scares. You can change this later in Settings."
+msgstr "Если вы чувствительны к вспышкам или громким звукам, включите смягчённые скримеры. Это можно изменить в Настройках."
+
+msgid "Softened scares: on"
+msgstr "Смягчённые скримеры: вкл"
+
+msgid "Enter: continue"
+msgstr "Enter — продолжить"
+
+msgid "Tap the screen to continue"
+msgstr "Коснитесь экрана, чтобы продолжить"
+
+msgid "SESSION CLOSED · 06:00 AM · SHIFT 4 OF 4"
+msgstr "СЕАНС ЗАКРЫТ · 06:00 AM · СМЕНА 4 ИЗ 4"
+
+msgid "End of Demo"
+msgstr "Конец демо"
+
+msgid "You made it to the end, but many hard shifts lie ahead. Await instructions. And thank you!"
+msgstr "Вы дошли до конца, но впереди еще много тяжелых смен. Ждите указаний. И спасибо!"
+
+msgid "Shift Summary"
+msgstr "Итоги смены"
+
+msgid "Main Menu"
+msgstr "В главное меню"
+
+msgid "Game Page / Wishlist"
+msgstr "Страница игры / вишлист"
+
+msgid "coming soon"
+msgstr "скоро"
+
+msgid "The game page is not open yet. Stay tuned!"
+msgstr "Страница игры ещё не открыта. Следите за новостями!"
+
+msgid "Feedback"
+msgstr "Обратная связь"
+
+msgid "Thank you! Your mail app should open now."
+msgstr "Спасибо! Сейчас откроется почта."
+
+msgid "Could not open a mail app. Write to us: %s"
+msgstr "Не удалось открыть почту. Напишите нам: %s"
