@@ -8,9 +8,12 @@ const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const STAND_BUTTON_WIDTH := 189.0
 const CLOCK_WIDTH := 171.0
+const NEEDS_WIDTH := 128.0
 const MARGIN := DispatchDesktop.DESKTOP_MARGIN
 
 var snake_button: Button
+var needs_tray: Button
+var needs_gauge: NeedsGauge
 
 var _desktop: DispatchDesktop
 var _workspace_button: Button
@@ -147,6 +150,10 @@ func _build_taskbar() -> void:
 		d._stand_button.tooltip_text = "Встать из-за стола и осмотреть каморку"
 		d._notifications.add_badge(d._stand_button, "Запасы")
 		d._stand_button.set_meta("guide_target", "desktop/stand")
+		needs_tray = d._button(d.base, "", d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		needs_gauge = NeedsGauge.new()
+		needs_tray.add_child(needs_gauge)
+		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		d.fatigue.build()
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
@@ -167,7 +174,9 @@ func _layout_taskbar() -> void:
 	var task_left := d.main_button.position.x + d.main_button.size.x + 7.0
 	var task_right := call_left - 4.0
 	if d.play_night_one:
-		var stand_left := call_left - STAND_BUTTON_WIDTH - 5.0
+		var needs_left := call_left - NEEDS_WIDTH - 5.0
+		var stand_left := needs_left - STAND_BUTTON_WIDTH - 4.0
+		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		TerminalUI.place(d._stand_button, stand_left, button_y, STAND_BUTTON_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		task_right = stand_left - 3.0
 	_slots_width = task_right - task_left
@@ -252,6 +261,20 @@ func position_system_menu() -> void:
 	var d := _desktop
 	var height := d.main_popup.get_combined_minimum_size().y
 	TerminalUI.place(d.main_popup, d.main_button.position.x, taskbar_top() - height - 4.0, 216, height)
+
+
+## Mirrors the operator's needs in the tray beside the clock.
+func refresh_needs() -> void:
+	var d := _desktop
+	if needs_tray == null or d.night == null:
+		return
+	var stamina: Dictionary = d.night.stamina
+	needs_gauge.set_values(stamina)
+	needs_tray.disabled = d.session.is_ended()
+	var summary := "Бодрость %d%% · Сытость %d%% · Жажда %d%%" % [
+		roundi(stamina.awake), roundi(stamina.full), roundi(100.0 - stamina.thirst)]
+	needs_tray.tooltip_text = summary + "\nВстать из-за стола и подойти к запасам."
+	needs_tray.accessibility_name = summary
 
 
 func update_clock() -> void:

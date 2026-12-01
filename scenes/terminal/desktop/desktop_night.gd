@@ -171,6 +171,7 @@ func refresh_night() -> void:
 		d.room.refresh_power()
 		d.taskbar.update_line_status()
 	d._stand_button.disabled = d.session.is_ended()
+	d.taskbar.refresh_needs()
 	d.room.refresh_status()
 	d.room.update_door_alarm()
 	var chapter := d.night.brief_demo()
