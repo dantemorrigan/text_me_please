@@ -56,8 +56,8 @@ func _ready() -> void:
 		$VHS.material.set_shader_parameter("use_screen_mask", false)
 		$Glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		$Bezel.hide()
-		resized.connect(_layout_mobile_menu)
-		_layout_mobile_menu()
+		resized.connect(_layout_expanded_menu)
+		_layout_expanded_menu()
 	_load_settings()
 	_start_audio_loops()
 	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
@@ -86,7 +86,7 @@ func _ready() -> void:
 	get_viewport().gui_focus_changed.connect(_move_cursor)
 
 
-func _layout_mobile_menu() -> void:
+func _layout_expanded_menu() -> void:
 	$Screen.position = (MOBILE_LAYOUT.safe_rect(size, get_window()).get_center() - $Screen.size * 0.5).round()
 	$Screen/Surface.position = -$Screen.position
 	$Screen/Surface.size = size
@@ -142,7 +142,7 @@ func _notification(what: int) -> void:
 			NOTIFICATION_APPLICATION_RESUMED:
 				get_tree().paused = false
 				if MOBILE_LAYOUT.is_expanded(get_window()):
-					_layout_mobile_menu.call_deferred()
+					_layout_expanded_menu.call_deferred()
 					if is_instance_valid(desktop):
 						desktop.refresh_screen_layout.call_deferred()
 
@@ -210,7 +210,7 @@ func _request_new_shift() -> void:
 
 
 func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, angry: bool = false,
-		carryover: Array[Dictionary] = [], personal_carryover: Dictionary = {}) -> void:
+		carryover: Array[Dictionary] = [], personal_carryover: Dictionary = {}, lab_settings: Dictionary = {}) -> void:
 	if quitting or _starting_shift or is_instance_valid(desktop):
 		return
 	_starting_shift = true
@@ -224,7 +224,8 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 		return
 	desktop = DESKTOP.instantiate() as DispatchDesktop
 	desktop.play_night_one = true
-	desktop.saving_enabled = true
+	desktop.saving_enabled = lab_settings.is_empty()
+	desktop.developer_settings = lab_settings
 	desktop.shop_account = carried_account
 	desktop.johnny_angry = angry
 	desktop.carried_cases = carryover
@@ -233,6 +234,7 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	desktop.return_to_title.connect(_return_from_desktop)
 	desktop.next_night_requested.connect(_start_next_night)
 	desktop.restart_night_requested.connect(_restart_night)
+	desktop.developer_night_requested.connect(_start_developer_night)
 	desktop.shutdown_finished.connect(_exit_game)
 	desktop.wallpaper_id = str(settings_file.get_value("display", "wallpaper", DispatchDesktop.DEFAULT_WALLPAPER))
 	desktop.wallpaper_changed.connect(_on_wallpaper_changed)
@@ -295,9 +297,10 @@ func _start_next_night() -> void:
 	var angry := desktop.personal_inbox.answered_angry()
 	var carryover := desktop.night.handoff_cases()
 	var personal_carryover := desktop.personal_inbox.blue_cat_state()
+	var lab_settings := desktop.developer_settings
 	_discard_desktop()
 	account.start_shift()
-	_start_shift({}, account, angry, carryover, personal_carryover)
+	_start_shift({}, account, angry, carryover, personal_carryover, lab_settings)
 
 
 func _restart_night() -> void:
@@ -308,8 +311,21 @@ func _restart_night() -> void:
 	account.restore(checkpoint.shop)
 	var carryover: Array[Dictionary] = []
 	carryover.assign(checkpoint.carried_cases)
+	var lab_settings := desktop.developer_settings
 	_discard_desktop()
-	_start_shift({}, account, checkpoint.johnny_angry, carryover, checkpoint.personal)
+	_start_shift({}, account, checkpoint.johnny_angry, carryover, checkpoint.personal, lab_settings)
+
+
+func _start_developer_night(number: int, automatic: bool, queues: Dictionary) -> void:
+	if _starting_shift or not is_instance_valid(desktop) or not desktop._developer_available() \
+			or number < 1 or number > ShopAccount.LAST_CAMPAIGN_SHIFT:
+		return
+	desktop.save_automatically()
+	_discard_desktop()
+	var account := ShopAccount.new()
+	account.shift = number - 1
+	account.start_shift()
+	_start_shift({}, account, false, [], {}, {"automatic": automatic, "queues": queues})
 
 
 func _discard_desktop() -> void:

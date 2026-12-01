@@ -109,7 +109,7 @@ func _build_catalog() -> void:
 		text.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		var name := TerminalUI.label(text, item.name, 15, true)
 		name.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var status := account.equipment_status(id)
+		var status := "" if id == "camera" else account.equipment_status(id)
 		if status.is_empty():
 			_money_label(text, item.price, 14)
 		else:
@@ -140,22 +140,34 @@ func _build_catalog() -> void:
 			picker.fit_to_longest_item = false
 			picker.set_meta("guide_target", "shop/install_target")
 			card.add_child(picker)
-			var saved_target: String = account.cart.get(selected_product, {}).get("target",
-				account.equipment_purchase(selected_product).get("target", target))
+			if selected_product != "camera":
+				target = account.cart.get(selected_product, {}).get("target",
+					account.equipment_purchase(selected_product).get("target", target))
+			if not targets.has(target):
+				target = targets.keys()[0]
 			for key: String in targets:
 				picker.add_item(targets[key])
 				picker.set_item_metadata(picker.item_count - 1, key)
-				if key == saved_target:
+				if key == target:
 					picker.select(picker.item_count - 1)
-			picker.item_selected.connect(func(index: int) -> void: target = picker.get_item_metadata(index))
-			picker.disabled = account.cart.has(selected_product) or not account.equipment_status(selected_product).is_empty()
+			picker.set_meta("shop_focus", "install_target")
+			picker.item_selected.connect(func(index: int) -> void:
+				target = picker.get_item_metadata(index)
+				if selected_product == "camera":
+					_refresh()
+			)
+			picker.disabled = selected_product != "camera" and (account.cart.has(selected_product)
+				or not account.equipment_status(selected_product).is_empty())
 		if selected_product == "camera":
 			_camera_sample(detail)
+			if target == "camera_03":
+				TerminalUI.muted(detail, "Предупреждает о движении на лестнице до стука у входа.")
 	_spacer(detail)
-	var status := account.equipment_status(selected_product)
+	var status := account.equipment_status(selected_product, target if selected_product == "camera" else "")
+	var in_cart := account.cart.has(ShopAccount.cart_key(selected_product, target))
 	if not status.is_empty():
 		_status(detail, status)
-	elif tab == "equipment" and account.cart.has(selected_product):
+	elif tab == "equipment" and in_cart:
 		TerminalUI.muted(detail, "Уже в корзине. Чтобы изменить место установки, удалите позицию.")
 	var actions := TerminalUI.row(detail, 7)
 	if tab == "supplies":
@@ -166,7 +178,7 @@ func _build_catalog() -> void:
 	TerminalUI.emphasis(add)
 	var no_refill_delivery: bool = item.group == "refills" and account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT
 	add.disabled = no_refill_delivery or (session.is_ended() and (account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT or item.group == "supplies")) \
-		or not status.is_empty() or (tab == "equipment" and account.cart.has(selected_product))
+		or not status.is_empty() or (tab == "equipment" and in_cart)
 	if no_refill_delivery:
 		TerminalUI.status_label(detail, "Доставка к следующей смене недоступна", "Urgent")
 	else:
@@ -181,29 +193,29 @@ func _build_cart() -> void:
 		TerminalUI.muted(list, "Корзина пуста.")
 	for group in GROUP_LABELS:
 		var heading_added := false
-		for id: String in account.cart:
-			var product: Dictionary = ShopAccount.PRODUCTS[id]
+		for key: String in account.cart:
+			var line: Dictionary = account.cart[key]
+			var product: Dictionary = ShopAccount.PRODUCTS[line.id]
 			if product.group != group:
 				continue
 			if not heading_added:
 				TerminalUI.status_label(list, group_label(group, account.shift, session.is_ended()), "Open", 16)
 				heading_added = true
-			var line: Dictionary = account.cart[id]
 			var item := TerminalUI.column(_panel(list, "cart_row", 7), 4)
 			var title := TerminalUI.row(item, 8)
-			_product_icon(title, id)
+			_product_icon(title, line.id)
 			var name := TerminalUI.wrapped(title, product.name, 16, true)
 			name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 			_money_label(title, int(product.price) * int(line.quantity), 16)
 			var actions := TerminalUI.row(item, 6)
 			if group != "equipment":
-				_stepper(actions, line.quantity, _change_cart_quantity.bind(id), account.LIMIT, id)
+				_stepper(actions, line.quantity, _change_cart_quantity.bind(key), account.LIMIT, key)
 				_spacer(actions, true)
 			else:
 				var destination := TerminalUI.muted(actions, _target_name(line))
 				destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var remove := TerminalUI.button(actions, "Удалить", account.remove.bind(id), "", "", 29)
-			remove.set_meta("shop_focus", "remove/" + id)
+			var remove := TerminalUI.button(actions, "Удалить", account.remove.bind(key), "", "", 29)
+			remove.set_meta("shop_focus", "remove/" + key)
 	var totals := _section(split, "Итого", 338)
 	_build_totals(totals)
 	_spacer(totals)
@@ -217,7 +229,8 @@ func _build_cart() -> void:
 func _camera_sample(parent: Node) -> void:
 	var comparison := TerminalUI.row(parent, 10)
 	var image := TextureRect.new()
-	image.texture = preload("res://assets/terminal/cameras/feeds/cam_01_alley.png")
+	var index := target.get_slice("_", 1).to_int() - 1
+	image.texture = load(SurveillanceSystem.FEED_PATH + SurveillanceSystem.CHANNELS[index].feed) as Texture2D
 	image.custom_minimum_size = Vector2(160, 85)
 	image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED

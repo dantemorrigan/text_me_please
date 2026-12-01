@@ -32,6 +32,10 @@ var selected_log: Dictionary = {}
 var message_positions := {}
 var _page: Control
 var _rendered_app := ""
+var _personal_log: VBoxContainer
+var _personal_controls: VBoxContainer
+var _personal_state: Array = []
+var _personal_follow_pending := false
 
 
 func _init(state: DispatchSession) -> void:
@@ -39,12 +43,20 @@ func _init(state: DispatchSession) -> void:
 
 
 func render(app: String, page: Control) -> void:
+	if app == "Dispatch" and app == _rendered_app and showing_personal and is_instance_valid(_personal_log) \
+			and page.is_ancestor_of(_personal_log) and not personal_inbox.messages.is_empty():
+		if _update_personal_thread():
+			rendered.emit(page)
+		return
 	var prior_focus := page.get_viewport().gui_get_focus_owner()
 	var focus_key := ""
 	if app == _rendered_app and is_instance_valid(prior_focus) and page.is_ancestor_of(prior_focus):
 		focus_key = str(prior_focus.get_meta("focus_key", ""))
 	_rendered_app = app
 	_page = page
+	_personal_log = null
+	_personal_state.clear()
+	_personal_follow_pending = false
 	TerminalUI.clear(_page)
 	match app:
 		"Dispatch":
@@ -88,6 +100,10 @@ func _dispatch_cases(parent: Node) -> void:
 	var row := TerminalUI.row(parent)
 	row.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var queue := _section(row, tr("Case Queue"), 190, "dispatch/queue")
+	var queue_panel := queue.get_parent() as Control
+	row.resized.connect(func() -> void:
+		queue_panel.custom_minimum_size.x = clampf(row.size.x * 0.21, 190.0, 235.0)
+	)
 	var heading := "Расшифровка" if not transcript_case.is_empty() and transcript_case == selected_case else tr("Conversation")
 	var conversation := _section(row, heading, 0, "dispatch/chat")
 	var card := _section(row, tr("Applicant Record"), 208, "dispatch/card")
@@ -100,7 +116,8 @@ func _dispatch_cases(parent: Node) -> void:
 		var subject: String = record.issue if not str(record.issue).is_empty() else record.address
 		if subject.is_empty():
 			subject = "Адрес не указан"
-		var caption := "%s, %s, %s, %s" % [name, subject, tr(record.status), record.time]
+		var marker := TerminalUI.case_marker(record)
+		var caption := "%s, %s, %s, %s" % [name, subject, marker[0], record.time]
 		var item := TerminalUI.button(queue_list, "", _select_case.bind(case_id), "QueueButton", "", 76)
 		var lines := TerminalUI.column(TerminalUI.button_content(item, caption), 2)
 		lines.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -120,10 +137,10 @@ func _dispatch_cases(parent: Node) -> void:
 			phone_tag.add_theme_color_override("font_color", TerminalUI.BLUE)
 		var metadata := TerminalUI.row(lines)
 		metadata.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		var marker := TerminalUI.case_marker(record)
 		var status := TerminalUI.label(metadata, marker[0], 13, true)
 		status.add_theme_color_override("font_color", marker[1])
 		status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		var deadline := int(record.get("deadline", 0))
 		var stamp := record.time as String
 		if deadline > 0 and record.status != "Closed":
@@ -187,44 +204,79 @@ func _personal(parent: Node) -> void:
 		var contact := _personal_panel(contacts, Color("#393247"))
 		TerminalUI.label(contact, personal_inbox.contact_name(), 15, true)
 	TerminalUI.wrapped(chat, personal_inbox.contact_name(), 18, true)
-	var log := TerminalUI.scrolling(chat)
-	log.add_theme_constant_override("separation", 4)
-	for entry in personal_inbox.messages:
-		var bubble := _personal_panel(log, Color("#3b324d") if entry.outgoing else Color("#282d42"), 6)
-		bubble.size_flags_horizontal = Control.SIZE_SHRINK_END if entry.outgoing else Control.SIZE_SHRINK_BEGIN
-		var body := TerminalUI.column(bubble, 2)
-		if entry.get("attachment", false):
-			if personal_inbox.photo_opened and ResourceLoader.exists(PersonalInbox.CRASH_PHOTO):
-				var photo := TextureRect.new()
-				photo.texture = load(PersonalInbox.CRASH_PHOTO) as Texture2D
-				photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-				photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-				photo.custom_minimum_size = Vector2(PERSONAL_MESSAGE_WIDTH, 216)
-				body.add_child(photo)
-			else:
-				TerminalUI.emphasis(TerminalUI.button(body, "Открыть фотографию", personal_inbox.open_photo), TerminalUI.BLUE)
-		else:
-			_message_body(body, entry.text)
-		TerminalUI.timestamp(body, entry.time)
-	var scroll := log.get_parent() as ScrollContainer
-	scroll.set_deferred("scroll_vertical", 99999)
-	if personal_inbox.typing:
-		TerminalUI.muted(chat, personal_inbox.contact_name() + " печатает…", 13)
+	_personal_log = TerminalUI.scrolling(chat)
+	_personal_log.add_theme_constant_override("separation", 4)
+	_personal_controls = TerminalUI.column(chat, 4)
+	_update_personal_thread()
+
+
+func _update_personal_thread() -> bool:
 	var choices := personal_inbox.blue_cat_choices()
+	var state: Array = [personal_inbox.messages.size(), personal_inbox.photo_opened,
+		personal_inbox.typing, personal_inbox.waiting_for_reply, choices]
+	if state == _personal_state:
+		return false
+	var scroll := _personal_log.get_parent() as ScrollContainer
+	var bar := scroll.get_v_scroll_bar()
+	var follow := _personal_follow_pending or bar.value >= bar.max_value - bar.page - 3.0
+	var first := _personal_log.get_child_count()
+	if not _personal_state.is_empty() and (state[1] != _personal_state[1] or int(state[0]) < first):
+		TerminalUI.clear(_personal_log)
+		first = 0
+	for index in range(first, int(state[0])):
+		var entry: Dictionary = personal_inbox.messages[index]
+		_personal_entry(entry)
+		follow = follow or entry.outgoing
+	_personal_state = state
+	TerminalUI.clear(_personal_controls)
+	if personal_inbox.typing:
+		TerminalUI.muted(_personal_controls, personal_inbox.contact_name() + " печатает…", 13)
 	if not choices.is_empty():
 		var options := HFlowContainer.new()
 		options.add_theme_constant_override("h_separation", 5)
 		options.add_theme_constant_override("v_separation", 5)
-		chat.add_child(options)
+		_personal_controls.add_child(options)
 		for index in choices:
 			var caption: String = PersonalInbox.BLUE_CAT_REPLIES[index][0]
 			var button := TerminalUI.button(options, caption, personal_inbox.ask_blue_cat.bind(index), "TabButton")
 			TerminalUI.emphasis(button, DispatchNotifications.PERSONAL_COLOR)
 	if personal_inbox.waiting_for_reply:
-		var answers := TerminalUI.row(chat)
+		var answers := TerminalUI.row(_personal_controls)
 		for angry in [true, false]:
 			var answer := TerminalUI.button(answers, "Да" if angry else "Нет", personal_inbox.answer.bind(angry), "TabButton")
 			answer.custom_minimum_size.x = 88
+	if follow and not _personal_follow_pending:
+		_follow_personal_tail(scroll)
+	return true
+
+
+func _personal_entry(entry: Dictionary) -> void:
+	var bubble := _personal_panel(_personal_log, Color("#3b324d") if entry.outgoing else Color("#282d42"), 6)
+	bubble.size_flags_horizontal = Control.SIZE_SHRINK_END if entry.outgoing else Control.SIZE_SHRINK_BEGIN
+	var body := TerminalUI.column(bubble, 2)
+	if entry.get("attachment", false):
+		if personal_inbox.photo_opened and ResourceLoader.exists(PersonalInbox.CRASH_PHOTO):
+			var photo := TextureRect.new()
+			photo.texture = load(PersonalInbox.CRASH_PHOTO) as Texture2D
+			photo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			photo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+			photo.custom_minimum_size = Vector2(PERSONAL_MESSAGE_WIDTH, 216)
+			body.add_child(photo)
+		else:
+			TerminalUI.emphasis(TerminalUI.button(body, "Открыть фотографию", personal_inbox.open_photo), TerminalUI.BLUE)
+	else:
+		_message_body(body, entry.text)
+	TerminalUI.timestamp(body, entry.time)
+
+
+func _follow_personal_tail(scroll: ScrollContainer) -> void:
+	_personal_follow_pending = true
+	var tree := scroll.get_tree()
+	await tree.process_frame
+	await tree.process_frame
+	if is_instance_valid(_personal_log) and is_instance_valid(scroll) and _personal_log.get_parent() == scroll:
+		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
+		_personal_follow_pending = false
 
 
 func _blue_cat_card(parent: Node) -> void:
@@ -526,6 +578,8 @@ func _end_of_shift() -> void:
 		var wage := TerminalUI.status_label(pay, night.shop.money(night.summary_wage),
 			"Verified" if night.summary_wage > 0 else "Closed", 24)
 		wage.autowrap_mode = TextServer.AUTOWRAP_OFF
+		if night is NightTwo and (night as NightTwo).service_bonus() > 0:
+			TerminalUI.muted(pay, "Проверка генератора · +%s" % night.shop.money((night as NightTwo).service_bonus()), 12)
 		TerminalUI.label(layout, "Выполнено заявок · %d из %d" % [night.score, night.incidents().size()], 17, true)
 		var report := TerminalUI.column(layout, 4)
 		for event: Dictionary in night.incidents():
@@ -544,8 +598,8 @@ func _end_of_shift() -> void:
 				result = "Просрочена"
 				color = "Declined"
 			if completed:
-				result = "Ложный вызов отклонён" if event.id == NightTwo.FALSE_CALL else "Выполнено"
-				color = "Verified"
+				result = "Отклонён" if event.id == NightTwo.FALSE_CALL else "Выполнено"
+				color = "Declined" if event.id == NightTwo.FALSE_CALL else "Verified"
 			elif night.outcomes.has(event.id) and record.get("resolution") != "wrong_crew" \
 					and (record.get("resolution") != "expired" or event.id == NightTwo.PIZZA):
 				result = "Заявительница погибла" if event.id == NightTwo.PIZZA else "Неудачный выезд"
@@ -641,7 +695,7 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		}.get(message.role, TerminalUI.INK)
 		role.add_theme_color_override("font_color", role_color)
 		var linked_case: String = message.get("case_id", "")
-		if channel.begins_with("crew/") and not session.case_by_id(linked_case).is_empty():
+		if (channel == "police" or channel.begins_with("crew/")) and not session.case_by_id(linked_case).is_empty():
 			var link := LinkButton.new()
 			link.text = linked_case
 			link.tooltip_text = "Открыть заявку " + linked_case

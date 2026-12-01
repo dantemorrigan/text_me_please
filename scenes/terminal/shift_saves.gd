@@ -112,8 +112,17 @@ static func _valid_stock(shop: Dictionary) -> bool:
 	var orders: Variant = shop.get("orders", [])
 	if not cart is Dictionary or not orders is Array:
 		return false
-	for id in cart:
-		if not _valid_product_line(cart[id]) or cart[id].id != id:
+	var loaded: Variant = shop.get("local_loaded", {})
+	if not loaded is Dictionary:
+		return false
+	for id in loaded:
+		if not ShopAccount.LOCAL_SUPPLIES.has(id) or not loaded[id] is int or loaded[id] < 0 or loaded[id] > ShopAccount.LOCAL_PORTIONS:
+			return false
+	for key in cart:
+		var line: Variant = cart[key]
+		if not _valid_product_line(line):
+			return false
+		if key != line.id and key != ShopAccount.cart_key(line.id, str(line.get("target", ""))):
 			return false
 	for order in orders:
 		if not order is Dictionary or not order.get("number") is int or not order.get("lines") is Array:
@@ -126,7 +135,8 @@ static func _valid_stock(shop: Dictionary) -> bool:
 
 static func _valid_product_line(line: Variant) -> bool:
 	return line is Dictionary and ShopAccount.PRODUCTS.has(line.get("id")) \
-		and line.get("quantity") is int and line.quantity >= 1 and line.quantity <= ShopAccount.LIMIT
+		and line.get("quantity") is int and line.quantity >= 1 and line.quantity <= ShopAccount.LIMIT \
+		and (line.id != "camera" or (line.quantity == 1 and ShopAccount.PRODUCTS.camera.targets.has(line.get("target"))))
 
 
 static func write(slot: String, data: Dictionary) -> Error:

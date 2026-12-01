@@ -29,6 +29,7 @@ var _work_counter: Label
 var _personal_counter: Label
 var _center_dirty := false
 var _call_toast: PanelContainer
+var _call_heading: Label
 var _caller: Label
 var answer_button: Button
 var _decline_button: Button
@@ -46,8 +47,8 @@ func _ready() -> void:
 		call_plate.set_content_margin(side, 10)
 	_call_toast.add_theme_stylebox_override("panel", call_plate)
 	var call_body := TerminalUI.column(_call_toast, 4)
-	var heading := TerminalUI.label(call_body, "Входящий звонок", 13, true)
-	heading.add_theme_color_override("font_color", WORK_COLOR)
+	_call_heading = TerminalUI.label(call_body, "Входящий звонок", 13, true)
+	_call_heading.add_theme_color_override("font_color", WORK_COLOR)
 	_caller = TerminalUI.label(call_body, "", 18, true)
 	_caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var actions := TerminalUI.row(call_body, 8)
@@ -91,8 +92,9 @@ func bind_calls(answer: Callable, decline: Callable) -> void:
 	_decline_button.pressed.connect(decline)
 
 
-func incoming_call(party: String = "") -> void:
+func incoming_call(party: String = "", waiting: bool = false) -> void:
 	_call_toast.visible = not party.is_empty()
+	_call_heading.text = "Абонент ждёт ответа" if waiting else "Входящий звонок"
 	_caller.text = party
 	_layout_overlays()
 

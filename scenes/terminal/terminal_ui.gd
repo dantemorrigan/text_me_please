@@ -32,8 +32,8 @@ static func case_marker(record: Dictionary) -> Array:
 		"resolved":
 			return ["Выполнено", GREEN]
 		"false_call_declined":
-			return ["Ложный вызов отклонён", GREEN]
-		"wrong_crew":
+			return ["Отклонён", RED]
+		"wrong_crew", "failed":
 			return ["Провалена", RED]
 		"expired":
 			return ["Просрочена", RED]
@@ -55,7 +55,7 @@ static func case_marker(record: Dictionary) -> Array:
 	return [priority, AMBER]
 
 
-static func phone_entry(parent: Node, entry: Dictionary, party: String, address: String) -> void:
+static func phone_entry(parent: Node, entry: Dictionary, party: String, address: String, compact: bool = false) -> void:
 	var incoming: bool = entry.role != "Dispatcher"
 	var role := str(TranslationServer.translate(entry.role))
 	if entry.role == "Resident" and not party.is_empty():
@@ -63,18 +63,19 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 	elif not incoming:
 		role = "Вы · диспетчер"
 	var accent := BLUE if incoming else GREEN
-	var card := panel(parent, "message_resident" if incoming else "message_dispatcher", 6, 6)
+	var card := panel(parent, "message_resident" if incoming else "message_dispatcher", 6, 4 if compact else 6)
 	var body := column(card, 3)
 	var meta := row(body, 5)
-	var speaker := label(meta, role, 13, true)
+	var speaker := label(meta, role, 12 if compact else 13, true)
 	speaker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	speaker.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	speaker.add_theme_color_override("font_color", accent)
 	timestamp(meta, entry.time)
 	var value: String = entry.text
+	var text_size := 14 if compact else 16
 	var at := value.findn(address) if not address.is_empty() else -1
 	if at < 0:
-		wrapped(body, value, 16)
+		wrapped(body, value, text_size)
 		return
 	var message := RichTextLabel.new()
 	message.fit_content = true
@@ -82,7 +83,7 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	message.add_theme_font_override("normal_font", SANS)
 	message.add_theme_font_override("bold_font", BOLD)
-	message.add_theme_font_size_override("normal_font_size", 16)
+	message.add_theme_font_size_override("normal_font_size", text_size)
 	message.add_theme_color_override("default_color", INK)
 	body.add_child(message)
 	message.add_text(value.substr(0, at))
@@ -100,6 +101,7 @@ static func make_theme() -> Theme:
 	theme.set_color("font_color", "Label", INK)
 	for properties in [
 		["Button", "button", 8, 9],
+		["CallButton", "button", 6, 5],
 		["TaskButton", "task_button", 6, 7],
 		["QueueButton", "queue_row", 6, 8],
 		["TabButton", "tab", 8, 8],

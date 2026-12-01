@@ -6,6 +6,7 @@ signal restart_night_requested
 signal next_night_requested
 signal shutdown_finished
 signal wallpaper_changed(id: String)
+signal developer_night_requested(number: int, automatic: bool, queues: Dictionary)
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
@@ -19,12 +20,10 @@ const REBOOT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
 const REBOOT_AMBIENCE := preload("res://assets/audio/horror/low_pressure.wav")
 const FATIGUE_SOUNDS := {
 	NightOne.FatigueCue.KNOCK: [preload("res://assets/audio/dispatch/office_door_knock.mp3"), -16.0],
-	NightOne.FatigueCue.SHADOW: [preload("res://assets/audio/activity/office_steps.wav"), -18.0],
 	NightOne.FatigueCue.SCRATCH: [preload("res://assets/audio/horror/phantom_scratch.wav"), -12.0],
 	NightOne.FatigueCue.BANG: [preload("res://assets/audio/horror/phantom_bang.wav"), -13.0],
 	NightOne.FatigueCue.WHISPER: [PERSONAL_AMBIENCE, -19.0],
 }
-const FATIGUE_SHADER := preload("res://scenes/terminal/fatigue_shadow.gdshader")
 const EMERGENCY_DISPLAY_SECONDS := 3.0
 const COMPUTER_HUM_DB := -9.0
 const CEILING_LIGHT_DB := -12.0
@@ -33,9 +32,10 @@ const CLICK := preload("res://assets/audio/sfx/mouse_click.wav")
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
-const CALL_WIDTH := 420.0
+const CALL_WIDTH := 362.0
 const BOSS_CALL_WIDTH := 350.0
 const CALL_TOP := 70.0
+const CALL_TRANSCRIPT_MAX_HEIGHT := 154.0
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const STAND_BUTTON_WIDTH := 189.0
@@ -68,6 +68,11 @@ var _power_panel: PanelContainer
 var _power_text: Label
 var _power_tint: ColorRect
 var _power_was_out := false
+var _door_alarm: PanelContainer
+var _door_alarm_title: Label
+var _door_alarm_hint: Label
+var _door_alarm_progress: ProgressBar
+var _door_alarm_fill: StyleBoxFlat
 var _activity_audio: AudioStreamPlayer
 var _snake_game: SnakeGame
 var _snake_round: Dictionary = {}
@@ -92,6 +97,8 @@ var rebooting := false
 var _reboot_recovery := false
 var _developer_speed := 1
 var _developer_camera_preview := false
+var developer_settings: Dictionary = {}
+var _developer_lab: DeveloperLab
 
 var screen_content: Control
 var wallpaper: TextureRect
@@ -143,9 +150,8 @@ var _night_tip_text: Label
 var _continue_brief: Button
 var _skip_brief: Button
 var _eyelids: ColorRect
-var _fatigue_overlay: ColorRect
+var _fatigue_vision: FatigueVision
 var _fatigue_audio: AudioStreamPlayer
-var _fatigue_motion: Tween
 var _sleep_motion: Tween
 var _microsleep := false
 var _voice: AudioStreamPlayer
@@ -161,6 +167,7 @@ var _boss_history_open := false
 var _call_panel: PanelContainer
 var _call_body: VBoxContainer
 var _call_actions: HFlowContainer
+var _call_transcript: VBoxContainer
 var _intercom_status: Label
 var _intercom_number: Label
 var _intercom_contents: Label
@@ -187,6 +194,7 @@ func _ready() -> void:
 	add_child(_notifications)
 	_notifications.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	apps.notifications = _notifications
+	session.ringing_reminded.connect(_show_call)
 	var black := ColorRect.new()
 	black.color = Color("#050908")
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -201,6 +209,7 @@ func _ready() -> void:
 	_build_launcher()
 	_build_window()
 	_build_taskbar()
+	_build_door_alarm()
 	_build_system_menu()
 	_build_audio()
 	_build_call_panel()
@@ -260,10 +269,12 @@ func _ready() -> void:
 			night.debrief_blocked = func() -> bool:
 				return _reboot_recovery or personal_inbox.reboot_pending()
 		night.carried_cases = carried_cases
+		night.automatic_story = developer_settings.get("automatic", true)
 		night.session = session
 		night.shop = shop_account
 		night.surveillance = surveillance
 		night.clock = clock_timer
+		night.can_show_vision = _can_show_fatigue_vision
 		apps.night = night
 		add_child(night)
 		if restoring:
@@ -336,8 +347,12 @@ func _ready() -> void:
 			_power_was_out = (night as NightTwo).outage
 			_refresh_power()
 		_refresh_night()
-	if night is NightThree:
+	if night is NightThree and night.automatic_story:
 		session.clock_changed.connect(personal_inbox.update_blue_cat)
+	if _developer_available():
+		_developer_lab = DeveloperLab.new()
+		_developer_lab.desktop = self
+		add_child(_developer_lab)
 	if restoring:
 		_call_changed()
 		replies.restore(loaded_shift.replies)
@@ -368,6 +383,8 @@ func refresh_screen_layout() -> void:
 		_power_panel.position.x = (base.size.x - _power_panel.size.x) * 0.5
 	if is_instance_valid(_modal_center):
 		_fit_to_safe_rect(_modal_center)
+	if modal_kind == "developer":
+		_developer_lab.fit(_safe_rect.size)
 	if is_instance_valid(_office_view):
 		_office_view.usable_rect = _safe_rect
 	if is_instance_valid(_room_activity):
@@ -375,6 +392,7 @@ func refresh_screen_layout() -> void:
 	if is_instance_valid(_room_view):
 		_room_view.usable_rect = _safe_rect
 	_fit_call_panel()
+	_layout_door_alarm()
 	if _guide != null:
 		_guide.usable_rect = _safe_rect
 		_refresh_guide.call_deferred()
@@ -752,6 +770,7 @@ func _move_in_room(destination: String) -> void:
 
 
 func _show_room_view(previous: String = "") -> void:
+	_fatigue_vision.leave_monitor()
 	_activity_cue("steps")
 	match modal_kind:
 		"office_door":
@@ -774,6 +793,7 @@ func _show_room_view(previous: String = "") -> void:
 			modal.add_child(_room_view)
 			_room_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			_refresh_room_status()
+	_update_door_alarm()
 
 
 func _clear_room_view() -> void:
@@ -797,17 +817,20 @@ func _refresh_room_status() -> void:
 	_room_view.update_room_status(outage, outage and second.recovery_at == -1,
 		third != null and third.intruder_in_corridor(),
 		third != null and third.silhouette == NightThree.Silhouette.WAITING,
-		session.call.get("status", "") == "Ringing")
+		session.call.get("status", "") == "Ringing",
+		second.generator_load() if second != null and not outage else 0)
 
 
 func _build_shift_activity(kind: String) -> void:
 	_room_activity = ShiftActivity.new()
 	_room_activity.night = night
 	_room_activity.generator = kind == "generator"
+	_room_activity.generator_practice = _room_activity.generator and _generator_practice_active()
 	_room_activity.usable_rect = _safe_rect
 	_room_activity.cue.connect(_activity_cue)
 	_room_activity.motion_changed.connect(_activity_motion.bind(kind))
 	_room_activity.completed.connect(_complete_generator_activity)
+	_room_activity.practice_advanced.connect(_refresh_guide)
 	_room_activity.return_requested.connect(_move_in_room.bind("room"))
 	modal.add_child(_room_activity)
 	_room_activity.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -815,9 +838,20 @@ func _build_shift_activity(kind: String) -> void:
 
 func _complete_generator_activity() -> void:
 	var second := night as NightTwo
-	if modal_kind != "generator" or session.is_ended() or second == null or not second.outage or second.recovery_at != -1:
+	if modal_kind != "generator" or session.is_ended() or second == null:
 		return
-	second.restart_generator()
+	if _room_activity.generator_practice and _generator_practice_active():
+		_room_activity.finish_practice()
+		night.next_demo_step()
+	elif second.outage and second.recovery_at == -1:
+		second.restart_generator()
+
+
+func _generator_practice_active() -> bool:
+	if not night is NightTwo or (night as NightTwo).outage:
+		return false
+	var chapter := night.brief_demo()
+	return not chapter.is_empty() and chapter.steps[night.demo_step].get("action") == "practice_generator"
 
 
 func _return_from_room() -> void:
@@ -836,6 +870,8 @@ func _build_office_view() -> void:
 		_office_view.patrol_requested.connect(_office_view.night.request_sleeper_police)
 	modal.add_child(_office_view)
 	_office_view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_fatigue_vision.door_presence_changed.connect(_office_view.set_phantom_visible)
+	_office_view.set_phantom_visible(_fatigue_vision.door_present)
 
 
 func _activity_cue(id: String) -> void:
@@ -879,6 +915,11 @@ func _refresh_power() -> void:
 	if not powered.is_empty():
 		_power_text.text += "\nНа резерве · " + powered
 	if emergency:
+		var cause: String = second.scene_events.get("outage_cause", "")
+		match cause:
+			"generator": _power_text.text += "\nГенератор потерял стабильность."
+			"queue": _power_text.text += "\nЛинию перегрузили заявки без исполнителя."
+			"lock": _power_text.text += "\nСработала защита электрозамка."
 		_power_text.text += "\nГенератор запускается…" if second.recovery_at != -1 else "\nГенератор внизу. Встань из-за стола."
 
 
@@ -889,6 +930,7 @@ func _on_power_changed() -> void:
 	if outage != _power_was_out:
 		_power_was_out = outage
 		if outage:
+			_fatigue_vision.stop()
 			if not modal_kind in ROOM_VIEWS:
 				_close_dialog(false)
 			_hide_call()
@@ -902,16 +944,102 @@ func _on_power_changed() -> void:
 
 
 func _on_visitor_changed(channel: int, present: bool) -> void:
+	if present:
+		_fatigue_vision.stop()
 	if channel == 0 and present:
 		if night is NightThree or not is_instance_valid(camera_view) or surveillance.selected != 0:
 			_play_cue("courier_knock_distant")
-	elif channel == 1 and present and night is NightThree:
-		_play_cue("crt_static_burst")
+	elif channel == 1 and present and night is NightThree and (night as NightThree).intruder_in_corridor():
+		_office_knock.volume_db = -5.0
+		_office_knock.play()
 	elif channel == 0:
 		_play_cue("crt_static_burst")
+	_update_door_alarm()
+
+
+func _build_door_alarm() -> void:
+	_door_alarm = PanelContainer.new()
+	_door_alarm.z_index = 22
+	_door_alarm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_door_alarm.minimum_size_changed.connect(_layout_door_alarm, CONNECT_DEFERRED)
+	_title_notifications.item_rect_changed.connect(_layout_door_alarm, CONNECT_DEFERRED)
+	var plate := StyleBoxFlat.new()
+	plate.bg_color = Color("#331a17")
+	plate.border_color = TerminalUI.RED
+	plate.set_border_width_all(1)
+	plate.border_width_left = 3
+	for side in [SIDE_TOP, SIDE_LEFT, SIDE_BOTTOM, SIDE_RIGHT]:
+		plate.set_content_margin(side, 7)
+	_door_alarm.add_theme_stylebox_override("panel", plate)
+	add_child(_door_alarm)
+	var contents := TerminalUI.column(_door_alarm, 3)
+	contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_door_alarm_title = TerminalUI.wrapped(contents, "ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ", 15, true)
+	_door_alarm_hint = TerminalUI.wrapped(contents, "", 13)
+	_door_alarm_progress = ProgressBar.new()
+	_door_alarm_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_door_alarm_progress.show_percentage = false
+	_door_alarm_progress.custom_minimum_size.y = 5
+	_door_alarm_progress.max_value = NightThree.OFFICE_MINUTES
+	var track := StyleBoxFlat.new()
+	track.bg_color = Color("#56352c")
+	_door_alarm_fill = StyleBoxFlat.new()
+	_door_alarm_progress.add_theme_stylebox_override("background", track)
+	_door_alarm_progress.add_theme_stylebox_override("fill", _door_alarm_fill)
+	contents.add_child(_door_alarm_progress)
+	_door_alarm.hide()
+
+
+func _update_door_alarm() -> void:
+	var third := night as NightThree
+	_door_alarm.visible = third != null and third.intruder_in_corridor() and not shutting_down
+	if not _door_alarm.visible:
+		return
+	var door := surveillance.door_state(1)
+	var locked := door == SurveillanceSystem.Door.LOCKED
+	var accent := TerminalUI.AMBER if locked else TerminalUI.RED
+	_door_alarm_title.add_theme_color_override("font_color", accent)
+	_door_alarm_fill.bg_color = accent
+	if locked:
+		_door_alarm_hint.text = "Дверь заперта. Держи её закрытой."
+	elif modal_kind == "office_door":
+		_door_alarm_hint.text = "Закрой дверь и удерживай засов." if door == SurveillanceSystem.Door.OPEN else "Удерживай засов изнутри."
+	elif modal_kind in ROOM_VIEWS:
+		_door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
+	elif surveillance.can_control_door(1) and surveillance.can_engage_lock(1):
+		var action := "Закрой и запри" if door == SurveillanceSystem.Door.OPEN else "Запри"
+		_door_alarm_hint.text = "%s дверь на камере 02 или удерживай засов изнутри." % action
+	elif door == SurveillanceSystem.Door.OPEN:
+		_door_alarm_hint.text = "Подойди к двери, закрой её и удерживай засов."
+	else:
+		_door_alarm_hint.text = "Подойди к двери и удерживай засов изнутри."
+	_door_alarm_progress.value = third.office_until - session.minute
+	_layout_door_alarm()
+
+
+func _layout_door_alarm() -> void:
+	if not _door_alarm.visible or _safe_rect.size.x <= 24.0:
+		return
+	var left := _safe_rect.position.x + 12.0
+	var right := _safe_rect.end.x - 12.0
+	var top := _safe_rect.position.y + 10.0
+	if window.visible and modal_kind not in ROOM_VIEWS:
+		var title_end := window_title.global_position.x - global_position.x + window_title.get_minimum_size().x + 8.0
+		var notifications_start := _title_notifications.global_position.x - global_position.x - 8.0
+		if notifications_start - title_end >= 284.0:
+			left = maxf(left, title_end)
+			right = minf(right, notifications_start)
+		else:
+			top = _safe_rect.position.y + CALL_TOP
+	var width := minf(414.0, right - left)
+	var x := clampf(_safe_rect.get_center().x - width * 0.5, left, right - width)
+	var height := _door_alarm.get_combined_minimum_size().y
+	TerminalUI.place(_door_alarm, x, top, width, height)
 
 
 func _on_office_knocked() -> void:
+	_fatigue_vision.stop()
+	_office_knock.volume_db = -10.0
 	_office_knock.play()
 	_queue_autosave()
 
@@ -942,8 +1070,10 @@ func _notify_deliveries() -> void:
 		if order.status == "arrived" and not _delivery_notified.has(number):
 			_delivery_notified[number] = true
 			courier_arrived = true
-			_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа",
-				"Курьер ждёт у наружной двери.")
+			if night is NightThree:
+				_post_notification("Cameras", "channel/0", NightThree.ENTRANCE_KNOCK, NightThree.ENTRANCE_VISITOR)
+			else:
+				_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа", "Курьер ждёт у наружной двери.")
 	if courier_arrived:
 		_courier_knock.play()
 
@@ -1089,16 +1219,9 @@ func _build_taskbar() -> void:
 		_eyelids.z_index = 21
 		_eyelids.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		add_child(_eyelids)
-		_fatigue_overlay = ColorRect.new()
-		_fatigue_overlay.z_index = 20
-		_fatigue_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_fatigue_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var fatigue_filter := ShaderMaterial.new()
-		fatigue_filter.shader = FATIGUE_SHADER
-		fatigue_filter.set_shader_parameter("figure_layer", OfficeDoorView.FIGURE_LAYER)
-		_fatigue_overlay.material = fatigue_filter
-		_fatigue_overlay.hide()
-		add_child(_fatigue_overlay)
+		_fatigue_vision = FatigueVision.new()
+		add_child(_fatigue_vision)
+		_fatigue_vision.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_clock_well = TerminalUI.panel(base, "clock_well", 6, 3)
 	clock = TerminalUI.label(_clock_well, "", 13)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -1256,14 +1379,15 @@ func _update_clock() -> void:
 
 
 func _update_line_status() -> void:
+	var power := night as NightTwo
 	if session.dispatch_suspended and not session.is_ended():
 		line_status.text = "АВАРИЙНЫЙ РЕЖИМ"
 		line_status.add_theme_color_override("font_color", TerminalUI.RED)
-	elif not session.is_ended() and night is NightTwo and ((night as NightTwo).is_lock_hot(0) or (night as NightTwo).is_lock_hot(1)):
+	elif not session.is_ended() and power != null and (power.is_lock_hot(0) or power.is_lock_hot(1)):
 		line_status.text = "ПЕРЕГРЕВ ЗАМКА"
 		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
-	elif not session.is_ended() and night is NightTwo and (night as NightTwo).overload_since != -1:
-		line_status.text = "ПЕРЕГРУЗКА ЛИНИИ"
+	elif not session.is_ended() and power != null and not power.outage and power.generator_load() >= NightTwo.GENERATOR_RESET_THRESHOLD:
+		line_status.text = "ГЕНЕРАТОР · %d%%" % power.generator_load()
 		line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
 	elif not session.call.is_empty():
 		line_status.text = tr("LINE IN USE")
@@ -1307,7 +1431,8 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	if kind == "night_return" and night != null and night.summary_ready:
 		_return_title()
 		return
-	if shutting_down or (kind == "developer" and not _developer_available()):
+	if shutting_down or (kind == "developer" and _developer_lab == null) \
+			or (kind == "save_shift" and not developer_settings.is_empty()):
 		return
 	if kind in SIDE_ACTIVITIES and (night == null or session.is_ended()):
 		return
@@ -1331,7 +1456,10 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	modal.color = Color(0.012, 0.023, 0.018, 0.76)
 	modal.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(modal)
-	move_child(modal, _notifications.get_index())
+	if kind == "developer":
+		modal.z_index = 21
+	else:
+		move_child(modal, _notifications.get_index())
 	if kind in ROOM_VIEWS:
 		modal.color = Color("#030404")
 		modal.z_index = 19
@@ -1347,7 +1475,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	_modal_center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_fit_to_safe_rect(_modal_center)
 	var panel := TerminalUI.panel(_modal_center, "dialog", 8, 12)
-	panel.custom_minimum_size.x = 455
+	panel.custom_minimum_size.x = 455 if kind != "developer" else 0
 	var layout := TerminalUI.column(panel, 9)
 	var heading := TerminalUI.panel(layout, "titlebar", 6, 5)
 	var captions := {
@@ -1371,7 +1499,8 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			TerminalUI.emphasis(_button(modal_buttons, tr("Shut Down"), _shutdown, "", "power"), TerminalUI.RED)
 			_cancel_button().grab_focus()
 		"title":
-			TerminalUI.muted(modal_body, "Смена сохранится. Продолжить можно из главного меню.")
+			TerminalUI.muted(modal_body, "Тестовая смена завершится." if not developer_settings.is_empty() \
+				else "Смена сохранится. Продолжить можно из главного меню.")
 			_button(modal_buttons, tr("Return to Title"), _return_title)
 			_cancel_button().grab_focus()
 		"note":
@@ -1420,7 +1549,18 @@ func _save_shift_dialog() -> void:
 
 
 func _developer_dialog() -> void:
-	var speed_row := TerminalUI.row(modal_body, 10)
+	_developer_lab.build(modal_body, modal_buttons)
+	_developer_lab.fit(_safe_rect.size)
+
+
+func _developer_clock_tools(body: VBoxContainer) -> void:
+	var finish := _button(body, "Завершить ночь со всеми заявками", _developer_finish_shift, "", "check")
+	finish.name = "DeveloperFinishShift"
+	finish.disabled = not _can_developer_finish_shift()
+	finish.tooltip_text = "Сразу зачтёт все заявки и откроет итоги с максимальной выплатой."
+	TerminalUI.emphasis(finish)
+
+	var speed_row := TerminalUI.row(body, 10)
 	TerminalUI.label(speed_row, "Ход смены", 14, true)
 	var speed := OptionButton.new()
 	speed_row.add_child(speed)
@@ -1438,13 +1578,15 @@ func _developer_dialog() -> void:
 		checkpoints[NightOne.DEBRIEF_MINUTE] = "Звонок начальника перед концом смены"
 	var minutes := checkpoints.keys()
 	minutes.sort()
-	var jump_row := TerminalUI.row(modal_body, 8)
+	var jump_row := TerminalUI.row(body, 8)
 	var jump := OptionButton.new()
 	jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	jump_row.add_child(jump)
 	for minute: int in minutes:
 		if minute > session.minute:
 			jump.add_item(checkpoints[minute], minute)
+	jump.clip_text = true
+	jump.fit_to_longest_item = false
 	if jump.item_count == 0:
 		jump.add_item("Смена завершена")
 		jump.disabled = true
@@ -1460,8 +1602,8 @@ func _developer_dialog() -> void:
 		if is_instance_valid(camera_view):
 			camera_view.preview_upgrade = value
 	)
-	modal_body.add_child(preview)
-	var scare_row := TerminalUI.row(modal_body, 8)
+	body.add_child(preview)
+	var scare_row := TerminalUI.row(body, 8)
 	var attacker := OptionButton.new()
 	attacker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	attacker.add_item("Ложный курьер")
@@ -1470,9 +1612,6 @@ func _developer_dialog() -> void:
 	_button(scare_row, "Проверить скример", func() -> void:
 		_show_attacker("coat" if attacker.selected == 1 else "courier", true, true)
 	)
-
-	_button(modal_buttons, "Закрыть", _close_dialog).grab_focus()
-
 
 func _set_developer_speed(factor: int) -> void:
 	if session.is_ended():
@@ -1490,17 +1629,29 @@ func _developer_advance_to(minute: int) -> void:
 	session.advance_minutes(minute - session.minute)
 
 
+func _can_developer_finish_shift() -> bool:
+	return _developer_available() and night != null and not session.is_ended() and not night.failed() \
+		and not shutting_down and not rebooting and not is_instance_valid(_scare)
+
+
+func _developer_finish_shift() -> void:
+	if _can_developer_finish_shift():
+		night.finish_shift_with_all_cases()
+
+
 func _shop_checkout_dialog() -> void:
 	for group in ShopWindow.GROUP_LABELS:
 		var shown := false
-		for id in shop_account.cart:
-			var product: Dictionary = ShopAccount.PRODUCTS[id]
+		for line in shop_account.cart.values():
+			var product: Dictionary = ShopAccount.PRODUCTS[line.id]
 			if product.group != group:
 				continue
 			if not shown:
 				TerminalUI.status_label(modal_body, ShopWindow.group_label(group, shop_account.shift, session.is_ended()), "Open", 13)
 				shown = true
-			TerminalUI.wrapped(modal_body, "%s ×%d" % [product.name, shop_account.cart[id].quantity], 14)
+			var target_label: String = product.get("targets", {}).get(line.target, "")
+			var caption: String = product.name if target_label.is_empty() else "%s · %s" % [product.name, target_label]
+			TerminalUI.wrapped(modal_body, "%s ×%d" % [caption, line.quantity], 14)
 	var total := shop_account.total()
 	TerminalUI.status_label(modal_body, "К оплате: " + shop_account.money(total), "Verified", 18)
 	TerminalUI.muted(modal_body, "Баланс после покупки: " + shop_account.money(shop_account.balance - total))
@@ -1632,6 +1783,21 @@ func _assignment_form(context: Dictionary) -> void:
 	if crew_picker.item_count == 0:
 		crew_picker.add_item(tr("No crews available"))
 		crew_picker.disabled = true
+	if not record_picker.disabled and not crew_picker.disabled:
+		var forecast := TerminalUI.wrapped(modal_body, "", 14)
+		var update_forecast := func() -> void:
+			var record := session.case_by_id(str(record_picker.get_selected_metadata()))
+			var limit := DispatchSession.last_crew_departure(record)
+			var late: bool = session.minute > limit or record.get("status") == "Closed"
+			var finish := session.minute + int(DispatchSession.TRAVEL_MINUTES.crew) + DispatchSession.CREW_WORK_MINUTES
+			forecast.text = "Выехать до %s. Работы закончатся около %s." % [
+				DispatchSession.format_time(limit), DispatchSession.format_time(finish)] if not late else \
+				"Для завершения заявки нужно было выехать до %s." % DispatchSession.format_time(limit)
+			forecast.add_theme_color_override("font_color", TerminalUI.AMBER if late else TerminalUI.GREEN)
+		update_forecast.call()
+		record_picker.item_selected.connect(func(_index: int) -> void: update_forecast.call())
+		session.clock_changed.connect(update_forecast)
+		forecast.tree_exiting.connect(func() -> void: session.clock_changed.disconnect(update_forecast), CONNECT_ONE_SHOT)
 	var error := TerminalUI.muted(modal_body, "")
 	error.add_theme_color_override("font_color", TerminalUI.AMBER)
 	error.hide()
@@ -1719,12 +1885,12 @@ func _close_case(case_id: String) -> void:
 
 
 func _build_call_panel() -> void:
-	_call_panel = TerminalUI.panel(self, "dialog", 8, 11)
+	_call_panel = TerminalUI.panel(self, "dialog", 8, 9)
 	_call_panel.z_index = 18
 	_call_panel.custom_minimum_size.x = CALL_WIDTH
 	_call_panel.minimum_size_changed.connect(_fit_call_panel, CONNECT_DEFERRED)
-	var layout := TerminalUI.column(_call_panel, 7)
-	_call_body = TerminalUI.column(layout, 6)
+	var layout := TerminalUI.column(_call_panel, 5)
+	_call_body = TerminalUI.column(layout, 5)
 	_call_actions = HFlowContainer.new()
 	_call_actions.add_theme_constant_override("h_separation", 5)
 	_call_actions.add_theme_constant_override("v_separation", 5)
@@ -1738,7 +1904,7 @@ func _show_call() -> void:
 	if shutting_down or rebooting or session.call.is_empty() or modal_kind in ROOM_VIEWS or is_instance_valid(_scare):
 		return
 	if session.call.direction == "Incoming" and session.call.status == "Ringing":
-		_notifications.incoming_call(session.call_party_label())
+		_notifications.incoming_call(session.call_party_label(), session.call.get("ring_reminded", false))
 		return
 	_call_panel.show()
 	var width := BOSS_CALL_WIDTH if night != null and night.is_boss_call() else CALL_WIDTH
@@ -1755,6 +1921,7 @@ func _hide_call() -> void:
 
 
 func _render_call() -> void:
+	_call_transcript = null
 	TerminalUI.clear(_call_body)
 	TerminalUI.clear(_call_actions)
 	_phone_dialog()
@@ -1768,7 +1935,14 @@ func _fit_call_panel() -> void:
 		return
 	# Wrapped labels and the button flow update their minimum size after layout.
 	var minimum := _call_panel.get_combined_minimum_size()
-	_call_panel.size = Vector2(minimum.x, minimum.y)
+	if is_instance_valid(_call_transcript):
+		var transcript_scroll := _call_transcript.get_parent() as ScrollContainer
+		var chrome_height := minimum.y - transcript_scroll.get_combined_minimum_size().y
+		var available_height := _taskbar_top() - CALL_TOP - chrome_height - 6.0
+		var limit := clampf(available_height, 26.0, CALL_TRANSCRIPT_MAX_HEIGHT)
+		transcript_scroll.custom_minimum_size.y = minf(_call_transcript.get_combined_minimum_size().y, limit)
+		minimum = _call_panel.get_combined_minimum_size()
+	_call_panel.size = minimum
 	_call_panel.position = Vector2(_safe_rect.end.x - _call_panel.size.x - 22, _safe_rect.position.y + CALL_TOP)
 
 
@@ -1779,14 +1953,20 @@ func _phone_dialog() -> void:
 		return
 	var source: Dictionary = session.incoming.get(state.source_id, {})
 	var record := session.case_by_id(source.get("case_id", state.get("context_case", "")))
-	var heading := TerminalUI.column(TerminalUI.panel(_call_body, "section_header", 5, 8), 2)
+	var heading := TerminalUI.column(TerminalUI.panel(_call_body, "section_header", 5, 6), 2)
 	var title := TerminalUI.row(heading, 6)
-	var caller := TerminalUI.label(title, session.call_party_label(), 20, true)
+	var caller := TerminalUI.label(title, session.call_party_label(), 18, true)
 	caller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caller.add_theme_color_override("font_color", TerminalUI.BLUE)
+	caller.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var status := TerminalUI.label(title, "На связи" if state.status == "Connected" else tr(state.status), 12, true)
 	status.add_theme_color_override("font_color", TerminalUI.status_color(state.status))
+	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var minimize := _button(title, "−", _hide_call, "MinimizeButton", "", 26)
+	minimize.custom_minimum_size.x = 31
+	minimize.tooltip_text = "Свернуть звонок"
+	minimize.accessibility_name = minimize.tooltip_text
 	var address: String = record.get("address", "")
 	if not address.is_empty():
 		TerminalUI.wrapped(heading, address + (" · " + str(record.unit) if not str(record.unit).is_empty() else ""), 13, true) \
@@ -1795,36 +1975,35 @@ func _phone_dialog() -> void:
 		TerminalUI.label(heading, "Срочная · до " + DispatchSession.format_time(record.deadline), 12, true) \
 			.add_theme_color_override("font_color", TerminalUI.RED)
 	var list := TerminalUI.scrolling(_call_body)
-	list.get_parent().custom_minimum_size.y = 166
+	_call_transcript = list
+	list.minimum_size_changed.connect(_fit_call_panel, CONNECT_DEFERRED)
 	if state.messages.is_empty():
 		TerminalUI.muted(list, "Ожидаем собеседника…")
 	for message: Dictionary in state.messages:
-		TerminalUI.phone_entry(list, message, session.call_party_label(), address)
+		TerminalUI.phone_entry(list, message, session.call_party_label(), address, true)
 	if state.status == "Connected":
 		if not source.is_empty():
 			if night != null:
 				var prompts := night.resident_prompts(source.case_id)
 				if not prompts.is_empty():
 					var choices := TerminalUI.column(_call_body, 3)
-					TerminalUI.muted(choices, "Что спросить", 12)
 					for text in prompts:
-						var question := _button(choices, text, night.ask_resident.bind(source.case_id, text, true), "", "", 28)
+						var question := _button(choices, text, night.ask_resident.bind(source.case_id, text, true), "CallButton", "", 28)
 						question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var accept := _button(_call_actions, "Принять заявку", _accept_call_case.bind(source.case_id), "", "check")
+			var accept := _button(_call_actions, "Принять заявку", _accept_call_case.bind(source.case_id), "CallButton", "check", 29)
 			accept.disabled = session.dispatch_suspended
 			TerminalUI.emphasis(accept)
 		elif state.tag == DispatchReplies.POLICE_TAG:
 			var context_case: String = state.get("context_case", "")
 			if not context_case.is_empty() and session.case_by_id(context_case).get("status") != "Closed":
 				var refer := _button(_call_body, "Объяснить ситуацию и запросить патруль",
-					_refer_from_phone.bind(context_case), "", "", 32)
+					_refer_from_phone.bind(context_case), "CallButton", "", 32)
 				refer.disabled = session.dispatch_suspended
 				TerminalUI.emphasis(refer, TerminalUI.BLUE)
 			for text in apps.replies.police_prompts():
-				var question := _button(_call_body, text, apps.replies.ask_police.bind(text, true), "", "", 28)
+				var question := _button(_call_body, text, apps.replies.ask_police.bind(text, true), "CallButton", "", 28)
 				question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_button(_call_actions, tr("End Call"), session.end_call)
-	_button(_call_actions, tr("Hide"), _hide_call)
+	_button(_call_actions, tr("End Call"), session.end_call, "CallButton", "", 29)
 	_scroll_to_latest_call_line(list.get_parent() as ScrollContainer)
 
 
@@ -1978,11 +2157,14 @@ func _complete_demo_action(chapter_index: int, step_index: int) -> void:
 
 
 func _refresh_night() -> void:
+	if is_instance_valid(_room_activity) and _room_activity.generator_practice and not _generator_practice_active():
+		_room_activity.finish_practice()
 	if night is NightTwo:
 		_refresh_power()
 		_update_line_status()
 	_stand_button.disabled = session.is_ended()
 	_refresh_room_status()
+	_update_door_alarm()
 	var chapter := night.brief_demo()
 	var demo := not chapter.is_empty()
 	var third := night as NightThree
@@ -2010,15 +2192,12 @@ func _refresh_night() -> void:
 				offline.append("%02d" % (index + 1))
 		if not offline.is_empty():
 			alert = "Камера без сигнала: %s. Выберите канал и перезагрузите его." % ", ".join(offline)
-	if at_office_door:
-		alert = "Шаги за дверью. Не отпирай её." if surveillance.door_state(1) == SurveillanceSystem.Door.LOCKED \
-			else "Шаги за дверью. Встань из-за стола и запри дверь изнутри."
-	elif knocked:
+	if knocked:
 		alert = "Стук в дверь диспетчерской."
 	var power_out := night is NightTwo and (night as NightTwo).outage
 	var attention: bool = knocked or power_out or night.stamina.values().min() < 47.0
 	TerminalUI.emphasis(_stand_button, TerminalUI.RED if at_office_door else (TerminalUI.AMBER if attention else TerminalUI.INK))
-	_night_tip.visible = at_office_door or knocked or (not alert.is_empty() and not (active_app == "Dispatch" and apps.showing_personal))
+	_night_tip.visible = not at_office_door and (knocked or (not alert.is_empty() and not (active_app == "Dispatch" and apps.showing_personal)))
 	_night_tip_text.text = alert
 	_refresh_guide.call_deferred()
 
@@ -2035,6 +2214,11 @@ func _refresh_guide() -> void:
 			"room":
 				if night is NightTwo and (night as NightTwo).outage and (night as NightTwo).recovery_at == -1:
 					_guide.point_to(_guide_target(modal, "room/generator"), "Спустись к генератору, чтобы восстановить питание.")
+				elif _generator_practice_active():
+					_guide.point_to(_guide_target(modal, "room/generator"), "Нажми на лестницу, чтобы спуститься к генератору.")
+			"generator":
+				if _room_activity.generator_practice and not _room_activity.practice_load_reset:
+					_guide.point_to(_guide_target(modal, "generator/reset"), "Сбрось нагрузку на учебной панели.")
 			"note":
 				if not case_id.is_empty() and modal.get_meta("case_context", "") == case_id:
 					_guide.point_to(_guide_target(modal, "save_note"), "Выбери причину вызова из списка и сохрани заметку.")
@@ -2160,7 +2344,7 @@ func _play_supply_sound(id: String) -> void:
 
 
 func _doze(deep: bool) -> void:
-	if shutting_down or rebooting or _microsleep:
+	if shutting_down or rebooting or _microsleep or _fatigue_vision.active():
 		return
 	_eyelids.show()
 	_microsleep = deep
@@ -2174,33 +2358,40 @@ func _doze(deep: bool) -> void:
 	_sleep_motion.tween_callback(func() -> void: _microsleep = false)
 
 
+func _can_show_fatigue_vision(kind: NightOne.FatigueCue) -> bool:
+	if kind == NightOne.FatigueCue.ZOMBIE and is_instance_valid(_office_view) and _office_view.looking:
+		return false
+	return not shutting_down and not rebooting and not _microsleep \
+		and not _office_knock.playing and not _courier_knock.playing and not _fatigue_vision.active() \
+		and (kind != NightOne.FatigueCue.FLOOD or modal_kind not in ROOM_VIEWS)
+
+
 func _play_misperception(kind: NightOne.FatigueCue) -> void:
-	if shutting_down or rebooting or _microsleep or _office_knock.playing or _courier_knock.playing:
+	if not _can_show_fatigue_vision(kind):
+		return
+	if kind == NightOne.FatigueCue.FLOOD:
+		_fatigue_audio.stop()
+		_fatigue_vision.play_flood()
+		return
+	if kind == NightOne.FatigueCue.ZOMBIE:
+		_fatigue_audio.stop()
+		_fatigue_vision.play_door_visit()
 		return
 	var sound: Array = FATIGUE_SOUNDS[kind]
 	_fatigue_audio.stream = sound[0]
 	_fatigue_audio.volume_db = sound[1]
 	_fatigue_audio.play()
-	if kind != NightOne.FatigueCue.SHADOW:
-		return
-	var filter := _fatigue_overlay.material as ShaderMaterial
-	filter.set_shader_parameter("motion", 0.0)
-	_fatigue_overlay.show()
-	_fatigue_motion = create_tween()
-	_fatigue_motion.tween_property(filter, "shader_parameter/motion", 1.0, 1.0)
-	_fatigue_motion.tween_callback(_fatigue_overlay.hide)
 
 
 func _stop_fatigue() -> void:
 	if _sleep_motion != null:
 		_sleep_motion.kill()
-	if _fatigue_motion != null:
-		_fatigue_motion.kill()
 	_microsleep = false
 	if _eyelids != null:
 		_eyelids.color.a = 0.0
 		_eyelids.hide()
-		_fatigue_overlay.hide()
+	if _fatigue_vision != null:
+		_fatigue_vision.stop()
 	if _fatigue_audio != null:
 		_fatigue_audio.stop()
 
@@ -2232,7 +2423,7 @@ func _call_changed() -> void:
 		elif state.direction == "Incoming":
 			if is_instance_valid(_snake_game):
 				_snake_game.pause_round()
-			_notifications.incoming_call(session.call_party_label())
+			_notifications.incoming_call(session.call_party_label(), state.get("ring_reminded", false))
 			phone.stream = _cue("phone_incoming_loop")
 			phone.play()
 		else:
@@ -2285,6 +2476,7 @@ func _close_dialog(restore_focus: bool = true) -> void:
 		if _restore_call_after_room:
 			_show_call()
 		_restore_call_after_room = false
+		_update_door_alarm()
 	if _guide != null:
 		_refresh_guide.call_deferred()
 
@@ -2400,7 +2592,7 @@ func _shutdown() -> void:
 	phone.stop()
 	_voice.stop()
 	_stop_fatigue()
-	var interface := [base, _notifications, _call_panel, _guide, modal, _power_tint,
+	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, _power_tint,
 		screen_content.get_node_or_null("EmergencyDisplay")]
 	var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for layer: CanvasItem in interface:
@@ -2515,7 +2707,8 @@ func _button(parent: Node, caption: String, action: Callable, kind: String = "",
 
 func _connect_page_audio(app_page: Control) -> void:
 	for button: Button in app_page.find_children("*", "Button", true, false):
-		button.button_down.connect(_click)
+		if not button.button_down.is_connected(_click):
+			button.button_down.connect(_click)
 
 
 func _click() -> void:

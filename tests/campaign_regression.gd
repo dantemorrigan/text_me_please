@@ -131,7 +131,15 @@ func _night_two(ui: DispatchDesktop) -> void:
 	_advance(ui, 145)
 	_patrol(ui, NightTwo.SUBSTATION)
 	_advance(ui, 170)
+	var success := ["Выполнено", TerminalUI.GREEN]
+	_require(TerminalUI.case_marker(_case(ui, NightTwo.ROOF)) == success
+		and TerminalUI.case_marker(_case(ui, NightTwo.PIZZA)) == success,
+		"Successful crew and police calls must share the same result in the queue")
 	_require(_case(ui, NightTwo.SUBSTATION).resolution == "resolved", "Patrol must close Ray's original case")
+	var generator_case := _case(ui, NightTwo.SUBSTATION_CHECK)
+	_require(ui.session.police_messages.any(func(message: Dictionary) -> bool:
+		return message.text == NightTwo.SUBSTATION_CLEARED and message.get("case_id") == generator_case.id
+	), "Police follow-up must link to the new generator case")
 	_crew(ui, NightTwo.SUBSTATION_CHECK, "Electric 01")
 	_advance(ui, NightTwo.SCHEDULED_OUTAGE_MINUTE)
 	_require(night.outage and ui.session.dispatch_suspended, "Overload must suspend dispatch")
@@ -141,6 +149,8 @@ func _night_two(ui: DispatchDesktop) -> void:
 	_advance(ui, 235)
 	ui.session.close_case(_case(ui, NightTwo.FALSE_CALL).id)
 	_require(_case(ui, NightTwo.FALSE_CALL).resolution == "false_call_declined", "Correct whiskey refusal must not count as a failure")
+	_require(TerminalUI.case_marker(_case(ui, NightTwo.FALSE_CALL)) == ["Отклонён", TerminalUI.RED]
+		and night.outcomes.get(NightTwo.FALSE_CALL, false), "Whiskey refusal gets a short red label and counts toward pay")
 	_advance(ui, 274)
 	night.request_sleeper_police()
 	_advance(ui, NightTwo.PHOTO_MINUTE)
@@ -163,8 +173,10 @@ func _night_three(ui: DispatchDesktop) -> void:
 	_advance(ui, 190)
 	_require(not _case(ui, NightThree.PARTY).messages.any(func(message: Dictionary) -> bool: return message.role == "Police Desk"),
 		"Police follow-up must stay in the police channel")
-	_require(ui.session.police_messages.any(func(message: Dictionary) -> bool: return message.text.contains("подростки")),
-		"Police follow-up must be present in the police channel")
+	var party_case := _case(ui, NightThree.PARTY)
+	_require(ui.session.police_messages.any(func(message: Dictionary) -> bool:
+		return message.text.contains("подростки") and message.get("case_id") == party_case.id
+	), "Police follow-up must link to the party case")
 	_require(ui.personal_inbox.is_blue_cat(), "Blue Cat must appear in Personal")
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
@@ -219,11 +231,55 @@ func _night_four(ui: DispatchDesktop) -> void:
 	_advance(ui, NightFour.DITCH_MINUTE)
 	_patrol(ui, NightFour.DITCH)
 	_advance(ui, NightFour.FINAL_MESSAGE_MINUTE)
+	var ditch_case := _case(ui, NightFour.DITCH)
 	_require(night.outcomes.get(NightFour.DITCH, false) and night.scene_events.has("final_message"), "Ditch call and final story beat")
-	_require(ui.session.police_reports[0].status == "Closed"
-		and ui.session.police_messages.any(func(message: Dictionary) -> bool: return message.text.contains("ограждение")),
-		"The fourth-night patrol must deliver its result before the case closes")
+	var patrol_result := ui.session.police_messages.any(func(message: Dictionary) -> bool:
+		return message.text.contains("ограждение") and message.get("case_id") == ditch_case.id
+	)
+	_require(ui.session.police_reports[0].status == "Closed" and patrol_result,
+		"The fourth-night result must arrive before the case closes and link to the case from the police chat")
 	await _finish(ui, 5)
+
+
+func _developer_completion(ui: DispatchDesktop) -> void:
+	var shift := ui.shop_account.shift
+	var balance := ui.shop_account.balance
+	ui._open_dialog("developer", {})
+	var complete := _button(ui.modal_body, "Завершить ночь со всеми заявками")
+	_require(complete != null and not complete.disabled, "A running campaign night must offer developer completion")
+	complete.pressed.emit()
+	await process_frame
+	var events := ui.night.incidents()
+	var full_pay := NightOne.CASE_PAY * events.size() + NightOne.COMPLETE_SHIFT_BONUS
+	if shift == 2:
+		full_pay += NightTwo.SERVICE_BONUS
+	_require(ui.active_app == "End of Shift" and ui.night.summary_ready and not ui.night.failed()
+		and ui.session.call.is_empty() and ui.clock_timer.is_stopped(), "Developer completion must reach the ordinary successful handoff")
+	_require(ui.night.score == events.size() and ui.night.summary_wage == full_pay
+		and ui.shop_account.balance == balance + full_pay, "Developer completion must pay the full wage and bonus")
+	for event: Dictionary in events:
+		var record := _case(ui, event.id)
+		_require(record.status == "Closed" and record.resolution == event.get("success_resolution", "resolved"),
+			"Developer completion must close each case with its successful result: " + event.id)
+	if shift == 2:
+		_require(_case(ui, NightTwo.SUBSTATION_CHECK).resolution == "resolved",
+			"Developer completion must also handle Ray's follow-up case")
+	_require(ui.night.handoff_cases().is_empty(), "Completed routine cases must not carry over")
+	var saved := ShiftSaves.read(ShiftSaves.AUTO)
+	_require(saved.night.score == events.size() and saved.shop.balance == balance + full_pay,
+		"Autosave must capture the completed score and balance")
+	ui._open_dialog("developer", {})
+	_require(_button(ui.modal_body, "Завершить ночь со всеми заявками").disabled,
+		"A finished night must disable developer completion")
+	ui._developer_finish_shift()
+	_require(ui.shop_account.balance == balance + full_pay, "Developer completion must not pay twice")
+	ui._close_dialog()
+	var next := _button(ui.page, "Начать ночь %d" % (shift + 1))
+	if shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
+		_require(next != null, "Developer completion must unlock the next night")
+		next.pressed.emit()
+	else:
+		_require(next == null, "Developer completion must retain the demo ending")
 
 
 func _run() -> void:
@@ -255,8 +311,26 @@ func _run() -> void:
 	_menu._return_from_desktop()
 	_menu._delete_save(ShiftSaves.MANUAL)
 	_require(not ShiftSaves.exists(ShiftSaves.MANUAL) and ShiftSaves.exists(ShiftSaves.AUTO), "Deleting the manual save must preserve autosave")
+	_menu._start_shift()
+	await _developer_completion(await _opening(1))
+	var second := await _opening(2)
+	_advance(second, NightTwo.SCHEDULED_OUTAGE_MINUTE)
+	_require((second.night as NightTwo).outage and _case(second, NightTwo.PIZZA).resolution == "expired",
+		"Fixture must reach a blackout with an earlier failed case")
+	await _developer_completion(second)
+	var third := await _opening(3)
+	var carry: Dictionary = NightOne.EVENTS[2].duplicate(true)
+	carry.minute = 65
+	carry.carried = true
+	third.night.carried_cases.append(carry)
+	var third_night := third.night as NightThree
+	_advance(third, third_night.courier_minute() + third_night.courier_try_delay())
+	_require(third_night.intruder_in_corridor(), "Fixture must reach a live break-in")
+	await _developer_completion(third)
+	await _developer_completion(await _opening(4))
+	_menu._return_from_desktop()
 	_menu._delete_save(ShiftSaves.AUTO)
 	_menu.queue_free()
 	await create_timer(4.0).timeout
-	print("PASS: four consecutive playable nights, branching story, dispatch, deliveries, survival, payout and autosave")
+	print("PASS: four consecutive playable nights, branching story, dispatch, deliveries, survival, payout, autosave and developer completion")
 	quit()

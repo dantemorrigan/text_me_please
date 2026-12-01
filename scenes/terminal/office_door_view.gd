@@ -8,6 +8,7 @@ signal return_requested
 const CHANNEL := 1
 const ROOM_ASSETS := "res://assets/terminal/room/"
 const FIGURE_LAYER := preload("res://assets/terminal/room/peephole_figure_layer.png")
+const PHANTOM_ATLAS := preload("res://assets/terminal/hallucinations/door_zombie.webp")
 const FIGURE_CYCLE_SECONDS := 8.0
 const LENS := preload("res://scenes/terminal/peephole.gdshader")
 var system: SurveillanceSystem
@@ -33,6 +34,8 @@ var _empty: Texture2D
 var _occupied: Texture2D
 var _lens := ShaderMaterial.new()
 var _figure_time := 0.0
+var _phantom_present := false
+var _phantom_time := 0.0
 
 
 func _ready() -> void:
@@ -43,6 +46,7 @@ func _ready() -> void:
 	_occupied = load(ROOM_ASSETS + "peephole_occupied.jpg") as Texture2D
 	_lens.shader = LENS
 	_lens.set_shader_parameter("figure_layer", FIGURE_LAYER)
+	_lens.set_shader_parameter("phantom_atlas", PHANTOM_ATLAS)
 	picture = TextureRect.new()
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	picture.material = _lens
@@ -156,6 +160,18 @@ func _exit_tree() -> void:
 func _process(delta: float) -> void:
 	_figure_time = fmod(_figure_time + delta, FIGURE_CYCLE_SECONDS)
 	_lens.set_shader_parameter("figure_time", _figure_time)
+	if _phantom_present:
+		_phantom_time += delta
+		_lens.set_shader_parameter("phantom_time", _phantom_time)
+
+
+func set_phantom_visible(present: bool) -> void:
+	if _phantom_present == present:
+		return
+	_phantom_present = present
+	_phantom_time = 0.0
+	_lens.set_shader_parameter("phantom_time", 0.0)
+	_refresh()
 
 
 func _refresh() -> void:
@@ -171,13 +187,15 @@ func _refresh() -> void:
 		if looking and third != null:
 			third.look_away_from_silhouette()
 		looking = false
-	var seen := looking and third != null and third.silhouette == NightThree.Silhouette.SEEN
+	var seen := looking and third != null and third.visitor_at_office_door()
+	var phantom := looking and _phantom_present and not seen and not visitor and not intruder
 	picture.texture = (_occupied if visitor else _empty) if looking else (_ajar if open else (_latched if locked else _wide))
 	if seen and not is_processing():
 		_figure_time = 0.0
 		_lens.set_shader_parameter("figure_time", 0.0)
-	set_process(seen)
+	set_process(seen or phantom)
 	_lens.set_shader_parameter("figure_visible", seen)
+	_lens.set_shader_parameter("phantom_visible", phantom)
 	_lens.set_shader_parameter("peephole", looking)
 	_lens.set_shader_parameter("room_light", Vector4(0.74, 0.43, 0.21, 0.38) if looking else Vector4(0.24, 0.52, 0.25, 0.50))
 	_lens.set_shader_parameter("occupied", looking and visitor)

@@ -5,13 +5,16 @@ uniform bool dimmed = false;
 uniform float signal_tear : hint_range(0.0, 1.0) = 0.0;
 uniform bool fill_cup = false;
 uniform sampler2D coffee_atlas : source_color, filter_linear, repeat_disable;
-uniform bool machine_coffee = false;
 uniform bool cup_overflow = false;
 uniform float cup_level : hint_range(0.0, 1.0) = 0.0;
 uniform float pour_progress : hint_range(0.0, 1.0) = 0.0;
 uniform ivec2 visible_stock = ivec2(0);
 uniform sampler2D stock_atlas : source_color, filter_linear, repeat_disable;
 uniform vec4 stock_region = vec4(423.0, 282.0, 570.0, 254.0);
+uniform int pantry_view = 0;
+uniform bool pantry_replace_thermos = false;
+uniform bool pantry_cooler = false;
+uniform sampler2D pantry_models : source_color, filter_linear, repeat_disable;
 uniform vec4 wall_clock_face = vec4(0.0);
 uniform float wall_clock_minutes = 0.0;
 // Center and horizontal/vertical falloff in the source photograph.
@@ -25,6 +28,9 @@ uniform float preview_time = -1.0;
 uniform float output_aspect = 1.6;
 uniform float image_aspect = 1.6;
 uniform sampler2D figure_layer : source_color, filter_linear, repeat_disable;
+uniform bool phantom_visible = false;
+uniform float phantom_time = 0.0;
+uniform sampler2D phantom_atlas : source_color, filter_linear, repeat_disable;
 
 vec2 figure_sample(vec2 lens) {
 	float phase = figure_time * TAU / 8.0;
@@ -37,6 +43,19 @@ vec2 figure_sample(vec2 lens) {
 	float turn = (0.026 * sin(phase + 0.5) + 0.008 * sin(phase * 3.0)) * collar;
 	vec2 from_neck = pose - neck;
 	return neck + mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * from_neck;
+}
+
+vec4 phantom_sample(vec2 lens) {
+	float sway = 0.010 * sin(phantom_time * 4.0);
+	vec2 local = (lens - vec2(0.52 + sway, 0.97)) / vec2(0.79, 1.60) + 0.5;
+	float frame = floor(mod(max(0.0, phantom_time - 0.60) * 8.0, 10.0));
+	vec2 cell = vec2(mod(frame, 5.0), floor(frame / 5.0));
+	vec2 cell_uv = clamp(local, vec2(0.004), vec2(0.996));
+	vec4 actor = texture(phantom_atlas, (cell_uv + cell) / vec2(5.0, 2.0));
+	float inside = step(0.0, local.x) * step(local.x, 1.0) * step(0.0, local.y) * step(local.y, 1.0);
+	actor.a *= inside;
+	actor.rgb *= vec3(0.40, 0.55, 0.55);
+	return actor;
 }
 
 float tape_noise(vec2 coordinate) {
@@ -108,8 +127,7 @@ vec3 paint_wall_clock(vec3 scene, vec2 lens) {
 }
 
 vec3 coffee_frame(vec2 local, float column) {
-	float row = machine_coffee ? 1.0 : 0.0;
-	return texture(coffee_atlas, (local + vec2(column, row)) / vec2(7.0, 2.0)).rgb;
+	return texture(coffee_atlas, (local + vec2(column, 0.0)) / vec2(7.0, 2.0)).rgb;
 }
 
 vec3 coffee_in_cup(vec3 scene, vec2 lens, float clock) {
@@ -138,7 +156,7 @@ vec3 coffee_in_cup(vec3 scene, vec2 lens, float clock) {
 	}
 
 	// Trace the stream in the photograph's coordinates so it shares the VHS lighting and noise.
-	vec2 spout = machine_coffee ? vec2(0.494, 0.436) : vec2(0.498, 0.421);
+	vec2 spout = vec2(0.498, 0.421);
 	float fall = clamp((lens.y - spout.y) / (impact.y - spout.y), 0.0, 1.0);
 	float travel = clock * 28.0 - fall * 17.0;
 	float sideways = smoothstep(0.0, 0.30, fall) * (0.0013 * sin(travel) + 0.00045 * sin(2.3 * travel));
@@ -183,8 +201,47 @@ void fragment() {
 	vec3 scene = texture(TEXTURE, lens).rgb;
 	scene.r = texture(TEXTURE, lens + vec2(0.0013, 0.0)).r;
 	scene.b = texture(TEXTURE, lens - vec2(0.0013, 0.0)).b;
+	vec2 pantry_fit = max(vec2(output_aspect / image_aspect, image_aspect / output_aspect), vec2(1.0));
+	vec2 fitted_pantry_uv = (UV - vec2(0.5)) * pantry_fit + vec2(0.5);
+	if (pantry_view == 4) {
+		// Use the unobstructed edge of the existing wall and worktop behind the new model.
+		float worktop = 1.0 - abs(fract(lens.x * 1.45 + 0.27) * 2.0 - 1.0);
+		scene = texture(TEXTURE, vec2(mix(0.81, 0.98, worktop), fitted_pantry_uv.y)).rgb;
+		float brewer_shadow = light_pool_mask(fitted_pantry_uv, vec4(0.41, 0.85, 0.19, 0.051));
+		float mug_shadow = light_pool_mask(fitted_pantry_uv, vec4(0.77, 0.91, 0.075, 0.020));
+		scene *= 1.0 - 0.42 * max(brewer_shadow, mug_shadow);
+	}
+	if (pantry_replace_thermos) {
+		vec4 area = pantry_view == 1 ? vec4(0.629, 0.402, 0.687, 0.587) : vec4(0.247, 0.214, 0.408, 0.857);
+		vec2 edge = min(lens - area.xy, area.zw - lens);
+		float mask = smoothstep(0.0, 0.015, min(edge.x, edge.y));
+		float plaster_edge = pantry_view == 1 ? 0.622 : 0.228;
+		vec3 left = texture(TEXTURE, vec2(max(plaster_edge, 2.0 * area.x - lens.x), lens.y)).rgb;
+		vec3 right = texture(TEXTURE, vec2(2.0 * area.z - lens.x, lens.y)).rgb;
+		vec3 patch = mix(left, right, smoothstep(area.x, area.z, lens.x));
+		scene = mix(scene, patch, mask);
+	}
 	if (fill_cup) {
 		scene = coffee_in_cup(scene, lens, clock);
+	}
+	if (pantry_view != 0) {
+		if (pantry_view == 3 || pantry_view == 4) {
+			vec4 models = texture(pantry_models, fitted_pantry_uv);
+			vec2 inside = step(vec2(0.0), fitted_pantry_uv) * step(fitted_pantry_uv, vec2(1.0));
+			if (pantry_view == 3) {
+				scene *= 0.24;
+			}
+			scene = mix(scene, models.rgb, models.a * inside.x * inside.y);
+		} else {
+			vec4 models = texture(pantry_models, lens);
+			vec2 machine_base = pantry_view == 1 ? vec2(0.661, 0.571) : vec2(0.322, 0.795);
+			vec2 cooler_base = pantry_view == 1 ? vec2(0.769, 0.565) : vec2(0.687, 0.770);
+			vec2 feet = pantry_view == 1 ? vec2(0.049, 0.018) : vec2(0.105, 0.032);
+			float shadow = (pantry_replace_thermos ? light_pool_mask(lens, vec4(machine_base, feet)) : 0.0)
+				+ (pantry_cooler ? light_pool_mask(lens, vec4(cooler_base, feet * 0.65)) : 0.0);
+			scene *= 1.0 - 0.36 * min(shadow, 1.0);
+			scene = mix(scene, models.rgb, models.a);
+		}
 	}
 	if (visible_stock.y > 0) {
 		vec4 sandwiches = stock_layer(lens, visible_stock.y, 1.0);
@@ -202,6 +259,10 @@ void fragment() {
 		vec4 figure = texture(figure_layer, pose);
 		float inside = step(0.0, pose.x) * step(pose.x, 1.0) * step(0.0, pose.y) * step(pose.y, 1.0);
 		scene = mix(scene, figure.rgb, figure.a * inside);
+	}
+	if (phantom_visible) {
+		vec4 phantom = phantom_sample(lens);
+		scene = mix(scene, phantom.rgb, phantom.a);
 	}
 	scene = room_atmosphere(scene, lens, clock);
 	float light_pool = exp(-dot(lens - vec2(0.60, 0.14), lens - vec2(0.60, 0.14)) * 7.0);

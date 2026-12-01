@@ -21,3 +21,13 @@
 | `horror/low_pressure.wav` | DaGameKnower, [Creepy ambient noise sound effect](https://opengameart.org/content/creepy-ambient-noise-sound-effect), фрагмент 3,1 с |
 | `horror/static_burst.wav` | xhunterko, [Static](https://opengameart.org/node/22007), фрагмент 0,43 с |
 | `horror/reboot_cut.wav` | psychhead_, [Horror Hit Soundpack 1, Bassy 9](https://opengameart.org/content/horror-hit-soundpack-1), смешан с фрагментом Static |
+
+## Звуки галлюцинации у двери
+
+Короткие фрагменты из предоставленных записей.
+
+| Файл | Исходная запись |
+| --- | --- |
+| `horror/phantom_zombie_scratches.wav` | `Sound_01569.mp3` |
+| `horror/phantom_zombie_growl.wav` | `rev-zombi.mp3` |
+| `horror/phantom_zombie_breath_in.wav`, `horror/phantom_zombie_breath_out.wav` | `zvuki-mertvyh-hrip.mp3` |

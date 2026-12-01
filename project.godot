@@ -24,6 +24,7 @@ window/size/mode=3
 window/size/window_width_override=1280
 window/size/window_height_override=800
 window/stretch/mode="viewport"
+window/stretch/aspect="expand"
 window/handheld/orientation=4
 window/size/min_width=640
 window/size/min_height=400

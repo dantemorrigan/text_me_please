@@ -49,13 +49,14 @@ const PRODUCTS := {
 		"targets": {"street": "Наружная дверь · Вход с улицы", "office": "Внутренняя дверь · Диспетчерская"},
 	},
 	"cooler": {
-		"name": "Кулер для питьевой воды", "price": 6400, "group": "equipment",
-		"description": "До трёх порций воды за смену прямо в диспетчерской.", "unit": "Сменные бутыли продаются в расходниках.",
+		"name": "Кулер для питьевой воды", "price": 4200, "group": "equipment",
+		"description": "До трёх порций воды за смену прямо в диспетчерской.",
+		"unit": "Первая бутыль в шкафчике. Сменные бутыли доставят к следующей смене.",
 	},
 	"machine": {
-		"name": "Кофемашина", "price": 8900, "group": "equipment",
+		"name": "Кофемашина", "price": 5500, "group": "equipment",
 		"description": "До трёх чашек за смену без курьера и ручного налива.",
-		"unit": "Пачки зёрен продаются в расходниках.",
+		"unit": "Первая пачка в шкафчике. Новые зёрна доставят к следующей смене.",
 	},
 	"generator": {
 		"name": "Резервный генератор", "price": 3200, "group": "equipment",
@@ -72,6 +73,7 @@ const STATUS_LABELS := {
 var balance := STARTING_BALANCE
 var inventory := {"food": 1, "water": 2, "coffee": 1, "beans": 0, "jug": 0}
 var local_used := {"coffee": 0, "water": 0}
+var local_loaded := {"coffee": 0, "water": 0}
 var orders: Array[Dictionary] = []
 var cart: Dictionary[String, Dictionary] = {}
 var shift := 0
@@ -82,7 +84,7 @@ var next_number := 1
 func snapshot() -> Dictionary:
 	return {
 		"balance": balance, "starting_balance": STARTING_BALANCE,
-		"inventory": inventory.duplicate(), "local_used": local_used.duplicate(),
+		"inventory": inventory.duplicate(), "local_used": local_used.duplicate(), "local_loaded": local_loaded.duplicate(),
 		"orders": orders.duplicate(true), "cart": cart.duplicate(true),
 		"shift": shift, "paid_shift": paid_shift, "next_number": next_number,
 	}
@@ -95,20 +97,30 @@ func restore(data: Variant) -> void:
 	shift = maxi(0, int(data.get("shift", 0)))
 	paid_shift = clampi(int(data.get("paid_shift", 0)), 0, shift)
 	next_number = maxi(1, int(data.get("next_number", 1)))
-	cart.assign(data.get("cart", {}))
+	cart.clear()
+	for line: Dictionary in data.get("cart", {}).values():
+		var target: String = line.get("target", "")
+		cart[cart_key(line.id, target)] = {"id": line.id, "quantity": line.quantity, "target": target}
 	var saved_inventory: Variant = data.get("inventory")
 	if saved_inventory is Dictionary:
 		for id in inventory:
 			inventory[id] = maxi(0, int(saved_inventory.get(id, inventory[id])))
 	var saved_usage: Dictionary = data.get("local_used", {})
+	var saved_load: Dictionary = data.get("local_loaded", {})
 	for id in local_used:
 		local_used[id] = clampi(int(saved_usage.get(id, 0)), 0, LOCAL_PORTIONS)
+		local_loaded[id] = clampi(int(saved_load.get(id, 0)), 0, LOCAL_PORTIONS)
 	var saved_orders: Variant = data.get("orders")
 	if saved_orders is Array:
 		for entry in saved_orders:
 			if entry is Dictionary and entry.get("lines") is Array and STATUS_LABELS.has(entry.get("status")):
 				orders.append(entry.duplicate(true))
 				next_number = maxi(next_number, int(entry.number) + 1)
+	if not data.has("local_loaded"):
+		for id in LOCAL_SUPPLIES:
+			var setup: Array = LOCAL_SUPPLIES[id]
+			if equipment_status(setup[0]) == "installed" and inventory[setup[1]] == 0:
+				inventory[setup[1]] = LOCAL_PORTIONS
 	if not data.has("starting_balance"):
 		_migrate_legacy_balance()
 
@@ -136,13 +148,22 @@ func start_shift() -> void:
 				inventory[line.id] += int(line.quantity) * LOCAL_PORTIONS
 			order.status = "received"
 		elif order.group == "equipment" and order.status == "waiting":
-			order.status = "installed"
+			_install_equipment(order)
 		elif order.group == "supplies" and order.status not in ["received", "returned"]:
 			order.status = "placed"
 			order.delivery_shift = shift
 			order.arrival = DELIVERY_MINUTES
 			order.departure = 5
+			order.erase("quoted_arrival")
 	_update(true)
+
+
+func _install_equipment(order: Dictionary) -> void:
+	order.status = "installed"
+	for line: Dictionary in order.lines:
+		match line.id:
+			"machine": inventory.beans += LOCAL_PORTIONS
+			"cooler": inventory.jug += LOCAL_PORTIONS
 
 
 func finish_shift(earned: int) -> void:
@@ -170,20 +191,25 @@ func time_window(order: Dictionary) -> String:
 		return "Получен" if order.status == "received" else "К началу смены %d" % order.delivery_shift
 	if order.group == "equipment":
 		return "Уже установлено" if order.status == "installed" else "Между сменами"
-	return "%s – %s" % [time_label(order.arrival), time_label(mini(order.arrival + 15, DispatchSession.SHIFT_END))]
+	var estimate: int = order.get("quoted_arrival", order.arrival)
+	return "%s – %s" % [time_label(estimate), time_label(mini(estimate + 15, DispatchSession.SHIFT_END))]
 
 
-func equipment_purchase(id: String) -> Dictionary:
+static func cart_key(id: String, target: String = "") -> String:
+	return "camera/" + target if id == "camera" else id
+
+
+func equipment_purchase(id: String, target: String = "") -> Dictionary:
 	for order in orders:
 		if order.group == "equipment":
 			for line: Dictionary in order.lines:
-				if line.id == id:
+				if line.id == id and (target.is_empty() or line.target == target):
 					return {"status": order.status, "target": line.target}
 	return {}
 
 
-func equipment_status(id: String) -> String:
-	return equipment_purchase(id).get("status", "")
+func equipment_status(id: String, target: String = "") -> String:
+	return equipment_purchase(id, target).get("status", "")
 
 
 func order_by_number(number: int) -> Dictionary:
@@ -200,12 +226,13 @@ func add(id: String, quantity: int, target: String = "") -> bool:
 	if item.group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
 		return false
 	if item.group == "equipment":
-		if cart.has(id) or not equipment_status(id).is_empty():
-			return false
 		var targets: Dictionary = item.get("targets", {})
 		if not targets.is_empty() and not targets.has(target):
 			return false
-		cart[id] = {"id": id, "quantity": 1, "target": target}
+		var key := cart_key(id, target)
+		if cart.has(key) or not equipment_status(id, target if id == "camera" else "").is_empty():
+			return false
+		cart[key] = {"id": id, "quantity": 1, "target": target}
 	else:
 		var previous: Dictionary = cart.get(id, {})
 		cart[id] = {"id": id, "quantity": mini(LIMIT, int(previous.get("quantity", 0)) + quantity), "target": ""}
@@ -214,7 +241,7 @@ func add(id: String, quantity: int, target: String = "") -> bool:
 
 
 func change_quantity(id: String, step: int) -> void:
-	if cart.has(id) and PRODUCTS[id].group != "equipment":
+	if cart.has(id) and PRODUCTS[cart[id].id].group != "equipment":
 		cart[id].quantity = clampi(cart[id].quantity + step, 1, LIMIT)
 		changed.emit()
 
@@ -238,10 +265,10 @@ func checkout_problem(minute: int) -> String:
 		return "Смена завершена."
 	if total() > balance:
 		return "Не хватает %s." % money(total() - balance)
-	for id in cart:
-		if PRODUCTS[id].group == "supplies" and minute + DELIVERY_MINUTES >= DispatchSession.SHIFT_END:
+	for line in cart.values():
+		if PRODUCTS[line.id].group == "supplies" and minute + DELIVERY_MINUTES >= DispatchSession.SHIFT_END:
 			return "Доставка на эту смену закрыта. Уберите из корзины еду, кофе и питьевую воду."
-		if PRODUCTS[id].group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
+		if PRODUCTS[line.id].group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
 			return "Доставка к следующей смене недоступна. Уберите из корзины зёрна и бутыли."
 	return ""
 
@@ -254,29 +281,62 @@ func checkout(minute: int) -> Array[int]:
 	for group in ["supplies", "refills", "equipment"]:
 		var lines: Array[Dictionary] = []
 		var sum := 0
-		for id in cart:
-			if PRODUCTS[id].group == group:
-				lines.append(cart[id].duplicate())
-				sum += int(PRODUCTS[id].price) * int(cart[id].quantity)
+		for line in cart.values():
+			if PRODUCTS[line.id].group == group:
+				lines.append(line.duplicate())
+				sum += int(PRODUCTS[line.id].price) * int(line.quantity)
 		if lines.is_empty():
 			continue
-		var number := next_number
-		next_number += 1
-		numbers.append(number)
-		var status := "placed"
-		if group == "equipment":
-			status = "installed" if shift >= 2 and minute < DispatchSession.SHIFT_END else "waiting"
-		elif group == "refills":
-			status = "waiting"
-		orders.push_front({
-			"number": number, "group": group, "lines": lines, "total": sum,
-			"status": status,
-			"placed": minute, "ordered_shift": shift, "delivery_shift": shift + int(group == "refills"),
-			"departure": minute + 5, "arrival": minute + DELIVERY_MINUTES,
-		})
+		var order := _place_order(group, lines, sum, minute)
+		numbers.append(order.number)
+		if group == "equipment" and shift >= 2 and minute < DispatchSession.SHIFT_END:
+			_install_equipment(order)
 	cart.clear()
 	_update(true)
 	return numbers
+
+
+func _place_order(group: String, lines: Array[Dictionary], total_price: int, minute: int) -> Dictionary:
+	var order := {
+		"number": next_number, "group": group, "lines": lines, "total": total_price,
+		"status": "placed" if group == "supplies" else "waiting",
+		"placed": minute, "ordered_shift": shift, "delivery_shift": shift + int(group == "refills"),
+		"departure": minute + 5, "arrival": minute + DELIVERY_MINUTES,
+	}
+	next_number += 1
+	orders.push_front(order)
+	return order
+
+
+func install_for_developer(id: String, target: String, minute: int) -> void:
+	var existing := equipment_purchase(id, target if id == "camera" else "")
+	if existing.get("target") == target and existing.status == "installed":
+		return
+	for index in range(orders.size() - 1, -1, -1):
+		var order := orders[index]
+		if order.group != "equipment":
+			continue
+		var lines: Array = order.lines
+		for line: Dictionary in lines.duplicate():
+			if line.id == id and (id != "camera" or line.target == target):
+				lines.erase(line)
+		if lines.is_empty():
+			orders.remove_at(index)
+	var lines: Array[Dictionary] = [{"id": id, "quantity": 1, "target": target}]
+	_install_equipment(_place_order("equipment", lines, 0, minute))
+	_update(false)
+
+
+func developer_delivery(minute: int) -> void:
+	var lines: Array[Dictionary] = [
+		{"id": "coffee", "quantity": 1, "target": ""},
+		{"id": "water", "quantity": 2, "target": ""},
+		{"id": "food", "quantity": 1, "target": ""},
+	]
+	var order := _place_order("supplies", lines, 0, minute)
+	order.arrival = minute
+	order.departure = minute
+	update_deliveries(minute, true)
 
 
 func update_deliveries(minute: int, one_at_a_time: bool = false) -> void:
@@ -319,6 +379,15 @@ func entrance_order() -> Dictionary:
 	return {}
 
 
+func requeue_entrance_order(number: int, next_minute: int) -> void:
+	var order := order_by_number(number)
+	if order.get("status") == "arrived" and order.delivery_shift == shift:
+		order.quoted_arrival = order.get("quoted_arrival", order.arrival)
+		order.arrival = next_minute
+		order.status = "delayed"
+		_update(true)
+
+
 func collect_order(number: int) -> bool:
 	var order := order_by_number(number)
 	if order.is_empty() or order.status != "arrived":
@@ -357,13 +426,33 @@ func local_available(id: String) -> int:
 	var setup: Array = LOCAL_SUPPLIES[id]
 	if equipment_status(setup[0]) != "installed":
 		return 0
-	return mini(int(inventory[setup[1]]), LOCAL_PORTIONS - int(local_used[id]))
+	return mini(int(local_loaded[id]), LOCAL_PORTIONS - int(local_used[id]))
+
+
+func spare_refills(id: String) -> int:
+	return ceili(float(inventory[LOCAL_SUPPLIES[id][1]]) / LOCAL_PORTIONS)
+
+
+func can_refill_local(id: String) -> bool:
+	var setup: Array = LOCAL_SUPPLIES[id]
+	return equipment_status(setup[0]) == "installed" and local_loaded[id] == 0 and inventory[setup[1]] > 0
+
+
+func refill_local(id: String) -> bool:
+	if not can_refill_local(id):
+		return false
+	var stock: String = LOCAL_SUPPLIES[id][1]
+	var amount := mini(LOCAL_PORTIONS, int(inventory[stock]))
+	inventory[stock] -= amount
+	local_loaded[id] = amount
+	_update(true)
+	return true
 
 
 func consume_local(id: String) -> bool:
 	if local_available(id) <= 0:
 		return false
-	inventory[LOCAL_SUPPLIES[id][1]] -= 1
+	local_loaded[id] -= 1
 	local_used[id] += 1
 	_update(true)
 	return true

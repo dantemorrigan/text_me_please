@@ -88,7 +88,8 @@ func ask_police(text: String, phone: bool = false) -> void:
 	if phone:
 		session.add_call_line("Dispatcher", text)
 	else:
-		session.add_police_message("Dispatcher", text)
+		var case_id: String = session.police_reports[0].case_id if text == POLICE_PROMPTS[1] and not session.police_reports.is_empty() else ""
+		session.add_police_message("Dispatcher", text, case_id)
 
 
 func _on_call() -> void:
@@ -116,7 +117,8 @@ func _on_message(channel: String, target: String, text: String) -> void:
 				if crew_question_locked(target, text) else _crew_reply(target, line)
 			_queue_chat("crew/" + target, tr(target), "Crew", reply, {"reference_case": session.crew_case_context(target)})
 		"police":
-			_queue_chat("police", tr("Police Desk"), "Police Desk", _police_reply(line))
+			var case_id: String = _referenced_case(line).get("id", target)
+			_queue_chat("police", tr("Police Desk"), "Police Desk", _police_reply(line), {"reference_case": case_id})
 		"phone":
 			_reply_on_phone(target, line)
 
@@ -210,7 +212,7 @@ func _deliver_chat(thread: String, reply: Dictionary) -> void:
 		else:
 			session.add_crew_message(crew_id, reply.role, reply.text, route.get("crew_case", route.get("reference_case")))
 	else:
-		session.add_police_message(reply.role, reply.text)
+		session.add_police_message(reply.role, reply.text, route.get("reference_case", ""))
 
 
 func _cancel_closed_threads() -> void:

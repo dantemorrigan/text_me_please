@@ -9,6 +9,7 @@ const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
 const FEED_SHADER := preload("res://scenes/terminal/camera_feed.gdshader")
 const SIGNAL_GLITCH := preload("res://scenes/terminal/camera_signal_glitch.gdshader")
+const CORRIDOR_FIGURE := preload("res://assets/terminal/room/peephole_figure_layer.png")
 const SIGNAL_GLITCH_SOUND := preload("res://assets/audio/dispatch/crt_static_burst.wav")
 const SIGNAL_GLITCH_SECONDS := 0.42
 const CAMERA_BLUE := Color("#9ddde7")
@@ -117,6 +118,7 @@ func _build_monitor(parent: Node) -> void:
 	_fill(screen, background, 8, 6)
 	_feed_material = ShaderMaterial.new()
 	_feed_material.shader = FEED_SHADER
+	_feed_material.set_shader_parameter("corridor_figure", CORRIDOR_FIGURE)
 	picture = _texture(screen, null, 8, 6)
 	picture.material = _feed_material
 	video = VideoStreamPlayer.new()
@@ -270,7 +272,9 @@ func _refresh_visitor() -> void:
 	if night_two is NightFour:
 		suspicious = online and index == 0 and (night_two as NightFour).delivery_at_entrance()
 	var intruder := index == 1 and third != null and third.intruder_in_corridor()
-	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious)
+	var at_door := online and index == 1 and third != null and third.visitor_at_office_door()
+	_feed_material.set_shader_parameter("corridor_figure_visible", at_door)
+	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious or at_door)
 	visitor_panel.get_parent().visible = corridor or intruder
 	visitor_police.visible = corridor
 	maintenance.get_parent().visible = not (corridor or intruder)
@@ -335,9 +339,8 @@ func _refresh_quality() -> void:
 
 
 func _has_camera_upgrade() -> bool:
-	var upgrade := shop_account.equipment_purchase("camera") if shop_account != null else {}
 	var target := "camera_%02d" % (system.selected + 1)
-	return upgrade.get("status") == "installed" and upgrade.get("target") == target
+	return shop_account != null and shop_account.equipment_status("camera", target) == "installed"
 
 
 func _refresh_door(index: int, online: bool) -> void:

@@ -8,22 +8,29 @@ signal supply_warning(need: String, title: String, detail: String)
 signal supply_used(id: String)
 signal personal_message_due
 
-const REAL_SHIFT_SECONDS := 8 * 60
+const REAL_SHIFT_SECONDS := 9 * 60 + 30
 const CASE_PAY := 1000
 const COMPLETE_SHIFT_BONUS := 500
 const MINUTE_SECONDS := float(REAL_SHIFT_SECONDS) / DispatchSession.SHIFT_END
 const INTRO_DELAY_SECONDS := 5.0
 const CAT := "n1-cat"
 const FIRST_CASE_MINUTE := 45
-const CAT_GUIDE_END_MINUTE := 135
+const CAT_GUIDE_END_MINUTE := 120
 const INTRO := "n1-briefing"
 const DEBRIEF := "n1-debrief"
 const DEBRIEF_MINUTE := 326
 const PERSONAL_MESSAGE_MINUTE := 312
 const RESIDENT_RING_MINUTES := 18
 const SUPPLIES_MINUTE := 180
-enum FatigueCue { KNOCK, SHADOW, SCRATCH, BANG, WHISPER }
-const FATIGUE_SEQUENCE := [FatigueCue.KNOCK, FatigueCue.SHADOW, FatigueCue.SCRATCH, FatigueCue.WHISPER, FatigueCue.BANG]
+const URGENT_CHAT_REMINDER := 22
+const ROUTINE_CHAT_REMINDER := 36
+const CREW_CHAT_REMINDER := 12
+const CHAT_REMINDER_SPACING := 9
+enum FatigueCue { KNOCK, SCRATCH, BANG, WHISPER, FLOOD, ZOMBIE }
+const FATIGUE_SEQUENCE := [FatigueCue.KNOCK, FatigueCue.SCRATCH, FatigueCue.WHISPER, FatigueCue.BANG]
+const FLOOD_AWAKE := 44.0
+const ZOMBIE_AWAKE := 37.5
+const VISION_INTERVAL := 12
 const EVENTS := [
 	{"id": CAT, "minute": FIRST_CASE_MINUTE, "name": "Лена Уолш", "avatar": "feminine", "address": "maple-14", "street": "Мейпл-стрит, 14", "unit": "Первый этаж",
 		"issue": "Кошка под лестницей", "crew": "Plumbing 01",
@@ -32,7 +39,7 @@ const EVENTS := [
 		"issue": "Нет света на этаже", "crew": "Electric 01", "phone": true,
 		"text": "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно, это может плохо закончиться.",
 		"done": "Свет на площадке снова горит. Спасибо, теперь можно спуститься."},
-	{"id": "n1-water", "minute": 225, "name": "Марта Кинг", "avatar": "feminine", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
+	{"id": "n1-water", "minute": 205, "name": "Марта Кинг", "avatar": "feminine", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
 		"issue": "Нет холодной воды", "crew": "Plumbing 01", "priority": "routine", "phone": true, "voice": "female",
 		"text": "Эш-авеню, 27, третья квартира. Из холодного крана вода не идет, а горячая есть. Поможете?",
 		"done": "Холодная вода пошла. Спасибо вам!"},
@@ -126,12 +133,17 @@ var _debrief_due := false
 var _last_minute := 0
 var _next_doze := 188
 var _next_misperception := SUPPLIES_MINUTE
+var _next_chat_reminder := 0
+var _vision_stage := 0
+var _next_vision := SUPPLIES_MINUTE
+var can_show_vision: Callable
 var _fatigue_cue := 0
 var _boss_callback := ""
 var debrief_blocked: Callable
 var _intro_due := false
 var _intro_timer: Timer
 var _intro_delay := INTRO_DELAY_SECONDS
+var automatic_story := true
 
 
 func briefing() -> Array:
@@ -218,6 +230,8 @@ func checkpoints() -> Dictionary:
 
 
 func _scenario_tick(now: int) -> void:
+	if not automatic_story:
+		return
 	if now == PERSONAL_MESSAGE_MINUTE:
 		personal_message_due.emit()
 	for minute in CAMERA_FAULTS:
@@ -233,6 +247,8 @@ func snapshot() -> Dictionary:
 		"warning_levels": _warning_levels, "finished_briefing": _finished_briefing,
 		"debrief_due": _debrief_due, "next_doze": _next_doze, "boss_callback": _boss_callback,
 		"next_misperception": _next_misperception, "fatigue_cue": _fatigue_cue,
+		"next_chat_reminder": _next_chat_reminder,
+		"vision_stage": _vision_stage, "next_vision": _next_vision,
 		"intro_due": _intro_due, "intro_delay": _intro_timer.time_left if is_instance_valid(_intro_timer) else 0.0,
 	}
 
@@ -257,12 +273,20 @@ func restore(data: Dictionary) -> void:
 	_last_minute = session.minute
 	_next_doze = data.next_doze
 	_next_misperception = data.get("next_misperception", SUPPLIES_MINUTE)
+	_next_chat_reminder = data.get("next_chat_reminder", 0)
+	_vision_stage = data.get("vision_stage", 0)
+	_next_vision = data.get("next_vision", SUPPLIES_MINUTE)
 	_fatigue_cue = data.get("fatigue_cue", 0)
 	_boss_callback = data.boss_callback
 	_intro_due = data.intro_due
 	_intro_delay = data.intro_delay
 	for event: Dictionary in incidents():
 		_set_case_priority(event)
+	for action in session.dispatch_actions:
+		if action.service == "crew" and action.state == "finished" and outcomes.has(action.source_id):
+			var record := session.case_by_id(action.case_id)
+			if record.get("status") == "Closed" and not record.has("resolution"):
+				record.resolution = "resolved" if outcomes[action.source_id] else "failed"
 
 
 func begin() -> void:
@@ -276,7 +300,7 @@ func begin() -> void:
 	session.case_declined.connect(_skip_declined_briefing)
 	surveillance.changed.connect(func() -> void: presentation_changed.emit())
 	if not session.is_ended():
-		if _intro_delay > 0.0 and not _finished_briefing:
+		if automatic_story and _intro_delay > 0.0 and not _finished_briefing:
 			_intro_timer = Timer.new()
 			_intro_timer.one_shot = true
 			add_child(_intro_timer)
@@ -305,6 +329,26 @@ func try_scheduled_call() -> void:
 
 func _boss_call(tag: String) -> void:
 	session.start_call("Incoming", "Начальник", false, tag, {"internal": true, "voice": "boss"})
+
+
+func developer_briefing(chapter: int, debrief: bool = false) -> void:
+	_intro_due = false
+	_debrief_due = false
+	if is_instance_valid(_intro_timer):
+		_intro_timer.stop()
+	if not debrief:
+		_finished_briefing = false
+		brief_step = chapter
+	_boss_call(DEBRIEF if debrief else INTRO)
+
+
+func developer_offer(event: Dictionary) -> bool:
+	if session.incoming.has(event.id) or (event.get("phone", false) and not session.call.is_empty()):
+		return false
+	_offer(event)
+	_set_case_priority(event)
+	presentation_changed.emit()
+	return session.incoming.has(event.id)
 
 
 func is_boss_call() -> bool:
@@ -348,7 +392,7 @@ func _on_connected(tag: String) -> void:
 		return
 	match tag:
 		INTRO:
-			_show_brief(0)
+			_show_brief(maxi(0, brief_step))
 		DEBRIEF:
 			var completed := _count_successes()
 			var line := "Хорошая работа. К этому часу ты обработал все заявки."
@@ -422,7 +466,7 @@ func failed() -> bool:
 	return false
 
 
-func _offer(event: Dictionary) -> void:
+func _offer(event: Dictionary, allow_call: bool = true) -> void:
 	var id: String = event.id
 	if _offered.has(id):
 		return
@@ -431,7 +475,7 @@ func _offer(event: Dictionary) -> void:
 		"priority": event.get("priority", "shift"), "window": event.get("window", 0), "carried": event.get("carried", false),
 		"reported_address_id": event.address, "reported_address": event.street, "target_address_id": event.address}
 	var sent := false
-	if event.get("phone", false) and session.call.is_empty():
+	if allow_call and event.get("phone", false) and session.call.is_empty():
 		sent = session.start_call("Incoming", event.name, false, id, details)
 	if not sent:
 		sent = session.receive_chat(id, details, event.text)
@@ -590,6 +634,7 @@ func _dispatch_arrived(action: Dictionary) -> void:
 				session.add_crew_message(crew_id, "Crew", "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно.", case_id)
 				session.add_case_message(case_id, "Resident", "Плюша убежала на улицу…")
 				session.add_case_message(case_id, "Resident", ":cry:")
+				session.settle_case(case_id, "failed")
 		else:
 			outcomes[event.id] = true
 			session.add_case_message(case_id, "Resident", event.done)
@@ -612,7 +657,7 @@ func _tick() -> void:
 	if session.is_ended():
 		_end_shift()
 		return
-	if now >= first_case_minute() and not _finished_briefing:
+	if automatic_story and now >= first_case_minute() and not _finished_briefing:
 		skip_briefing()
 	var expires: int = session.call.get("expires_minute", 0)
 	if expires > 0 and now >= expires and session.call.get("status") == "Ringing":
@@ -621,18 +666,63 @@ func _tick() -> void:
 	stamina.thirst = maxf(0.0, stamina.thirst - delta * 0.20)
 	stamina.full = maxf(0.0, stamina.full - delta * 0.17)
 	stamina.awake = maxf(0.0, stamina.awake - delta * (0.18 + (0.05 if stamina.thirst < 30.0 or stamina.full < 30.0 else 0.0)))
-	for event: Dictionary in incidents():
-		if now >= event.minute and not session.dispatch_suspended:
-			_offer(event)
+	if automatic_story:
+		for event: Dictionary in incidents():
+			if now >= event.minute and not session.dispatch_suspended:
+				_offer(event)
 	_expire_urgent(now)
 	_scenario_tick(now)
-	if now == DEBRIEF_MINUTE:
+	if automatic_story and now == DEBRIEF_MINUTE:
 		_debrief_due = true
 		try_scheduled_call()
+	if not session.remind_waiting_caller():
+		_remind_waiting_chats(now)
 	_update_supply_warnings()
 	_tick_fatigue(now)
 	_last_minute = now
 	presentation_changed.emit()
+
+
+func _remind_waiting_chats(now: int) -> void:
+	if session.is_ended() or session.dispatch_suspended or now < _next_chat_reminder:
+		return
+	for record in session.cases:
+		if record.status != "Open" or session.has_active_police_report(record.id):
+			continue
+		if record.source_id == session.call.get("source_id") or record.id == session.call.get("context_case"):
+			continue
+		if _remind_case_contact(record, now):
+			_next_chat_reminder = now + CHAT_REMINDER_SPACING
+			return
+
+
+func _remind_case_contact(record: Dictionary, now: int) -> bool:
+	if not str(record.crew).is_empty():
+		var trip := session.active_crew_dispatch(record.crew, record.id)
+		if trip.is_empty() or trip.get("details_reminded", false) or now - int(trip.minute) < CREW_CHAT_REMINDER:
+			return false
+		if crew_updates(record.crew, record.id).is_empty():
+			return false
+		trip.details_reminded = true
+		return session.add_crew_message(record.crew, "Crew", "Есть уточнения по заявке? Если узнали что-то ещё, передайте нам.", record.id)
+	if record.get("contact_reminded", false):
+		return false
+	var source: Dictionary = session.incoming.get(record.source_id, {})
+	var delay := URGENT_CHAT_REMINDER if record.get("priority") == "urgent" else ROUTINE_CHAT_REMINDER
+	if source.get("channel") == "service" and now - int(source.minute) >= delay:
+		record.contact_reminded = true
+		session.add_police_message("Police Desk", "Уточните, кто займётся этой заявкой. Мы уже освободили площадку.", record.id)
+		return true
+	if str(record.address_id).is_empty():
+		return false
+	var conversation: Array = record.messages if not record.messages.is_empty() else record.call_transcript
+	if conversation.is_empty():
+		return false
+	var latest: Dictionary = conversation.back()
+	if latest.role != "Resident" or now - DispatchSession.message_minute(latest.time) < delay:
+		return false
+	record.contact_reminded = true
+	return session.add_case_message(record.id, "Resident", "Вы ещё на связи? Мне ждать?")
 
 
 func fatigue_tier() -> int:
@@ -649,6 +739,13 @@ func _fatigue_can_interrupt() -> bool:
 func _tick_fatigue(now: int) -> void:
 	if now < SUPPLIES_MINUTE or not _fatigue_can_interrupt():
 		return
+	if now >= _next_vision and _vision_stage < 2:
+		if _vision_stage == 0 and stamina.awake <= FLOOD_AWAKE and _vision_available(FatigueCue.FLOOD):
+			_start_vision(FatigueCue.FLOOD, now)
+			return
+		if stamina.awake <= ZOMBIE_AWAKE and _vision_available(FatigueCue.ZOMBIE):
+			_start_vision(FatigueCue.ZOMBIE, now)
+			return
 	var tier := fatigue_tier()
 	if tier == 0:
 		return
@@ -662,6 +759,18 @@ func _tick_fatigue(now: int) -> void:
 		_fatigue_cue = (_fatigue_cue + 1) % FATIGUE_SEQUENCE.size()
 		_next_misperception = now + (12 if tier == 2 else 19) + 2 * _fatigue_cue
 		misperception.emit(cue)
+
+
+func _vision_available(cue: FatigueCue) -> bool:
+	return not can_show_vision.is_valid() or can_show_vision.call(cue)
+
+
+func _start_vision(cue: FatigueCue, now: int) -> void:
+	_vision_stage = 1 if cue == FatigueCue.FLOOD else 2
+	_next_vision = now + VISION_INTERVAL
+	_next_misperception = maxi(_next_misperception, _next_vision)
+	_next_doze = maxi(_next_doze, _next_vision)
+	misperception.emit(cue)
 
 
 func use_supply(index: int, local: bool = false) -> bool:
@@ -700,6 +809,26 @@ func _count_successes() -> int:
 	for successful in outcomes.values():
 		completed += int(successful)
 	return completed
+
+
+func finish_shift_with_all_cases() -> void:
+	skip_briefing()
+	var events := incidents()
+	events.sort_custom(func(a: Dictionary, b: Dictionary) -> bool: return a.minute < b.minute)
+	for event: Dictionary in events:
+		if not session.incoming.has(event.id):
+			_offer(event, false)
+		var source: Dictionary = session.incoming.get(event.id, {})
+		if source.is_empty():
+			continue
+		outcomes[event.id] = true
+		session.resolve_case_for_developer(source.case_id, event.get("success_resolution", "resolved"))
+	_resolve_developer_followups()
+	session.finish_shift()
+
+
+func _resolve_developer_followups() -> void:
+	pass
 
 
 func settle_shift_cases() -> void:

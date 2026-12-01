@@ -6,8 +6,6 @@ var _transitioning := false
 
 
 func _ready() -> void:
-	if OS.has_feature("mobile"):
-		get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_EXPAND
 	if MOBILE_LAYOUT.is_expanded(get_window()):
 		$Bezel.hide()
 		$Glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

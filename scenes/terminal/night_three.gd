@@ -3,7 +3,11 @@ extends NightTwo
 
 signal office_knocked
 
-const COURIER_MINUTE := 194
+const COURIER_MINUTE := 201
+const OUTAGE_APPROACH_MINUTES := 16
+const CAMERA_WARNING_MINUTES := 8
+const ENTRANCE_KNOCK := "Стук у входа"
+const ENTRANCE_VISITOR := "За дверью говорят: «Доставка»."
 const KNOCK_MINUTE := 272
 const VISIT_MINUTES := 24
 const OFFICE_MINUTES := 10
@@ -28,7 +32,7 @@ const CALLS := [
 		"priority": "urgent", "window": 62, "any_crew": true, "police": true,
 		"text": "Оук-роуд, 25, музыка из двенадцатой. Компания подростков, орут уже второй час. Они утром разойдутся, а мне через два часа вставать.",
 		"expiry": "Музыка стихла. Жительница говорит, что подростки разбежались ещё до приезда помощи."},
-	{"id": BURNING, "minute": 198, "name": "Мэй Фишер", "avatar": "feminine", "address": "park-8",
+	{"id": BURNING, "minute": 183, "name": "Мэй Фишер", "avatar": "feminine", "address": "park-8",
 		"street": "Парк-авеню, 8", "unit": "Квартира 4", "issue": "Запах гари из квартиры",
 		"phone": true, "voice": "female", "crew": "Electric 01", "police": true,
 		"priority": "urgent", "window": 53,
@@ -155,15 +159,21 @@ func intruder_in_corridor() -> bool:
 	return office_until > session.minute and not session.is_ended()
 
 
+func visitor_at_office_door() -> bool:
+	return not session.is_ended() and (intruder_in_corridor() or silhouette in [Silhouette.WAITING, Silhouette.SEEN])
+
+
 func _scenario_tick(now: int) -> void:
 	_check_line_load(now)
 	if (recovery_at != -1 and now >= recovery_at) or (fallback_at != -1 and now >= fallback_at):
 		_restore_power()
-	if can_start_false_delivery(now) and courier_until == -1 and office_until == -1:
+	if automatic_story and now == courier_minute() - CAMERA_WARNING_MINUTES and surveillance.signal_state(2) == SurveillanceSystem.SignalState.ONLINE \
+			and shop.equipment_status("camera", "camera_03") == "installed":
+		_stairs_warning()
+	if automatic_story and can_start_false_delivery(now) and courier_until == -1 and office_until == -1:
 		_start_courier(now)
-	if now >= knock_minute() and silhouette == Silhouette.ABSENT:
-		silhouette = Silhouette.WAITING
-		office_knocked.emit()
+	if automatic_story and now >= knock_minute() and silhouette == Silhouette.ABSENT:
+		_start_silhouette()
 	if courier_until != -1:
 		if now >= courier_until:
 			_clear_courier()
@@ -192,7 +202,17 @@ func _scenario_tick(now: int) -> void:
 
 
 func arrival_blocked() -> bool:
-	return session.minute == courier_minute() or courier_at_door() or intruder_in_corridor()
+	return (automatic_story and session.minute == courier_minute()) or courier_at_door() or intruder_in_corridor()
+
+
+func _start_silhouette() -> void:
+	silhouette = Silhouette.WAITING
+	visitor_changed.emit(1, true)
+	office_knocked.emit()
+
+
+func _stairs_warning() -> void:
+	session.notice.emit("Cameras", "channel/2", "Движение на служебной лестнице", "Кто-то спускается к наружному входу. Проверь камеру 01.")
 
 
 func can_start_false_delivery(now: int) -> bool:
@@ -223,6 +243,7 @@ func peek_at_silhouette() -> void:
 func look_away_from_silhouette() -> void:
 	if silhouette == Silhouette.SEEN:
 		silhouette = Silhouette.GONE
+		visitor_changed.emit(1, intruder_in_corridor())
 		presentation_changed.emit()
 
 
@@ -262,15 +283,25 @@ func _finish_police_visit(action: Dictionary, text: String) -> void:
 	session.finish_police_visit(action.responder, text)
 
 
-func _start_courier(now: int) -> void:
+func _start_courier(now: int, _test_appearance: String = "") -> void:
 	_courier_pried_street = false
 	courier_until = now + courier_wait_minutes()
 	courier_try_at = now + courier_try_delay()
+	if outage and scene_events.has("outage_started_at"):
+		courier_try_at = maxi(courier_try_at, int(scene_events.outage_started_at) + OUTAGE_APPROACH_MINUTES)
+		courier_until = maxi(courier_until, courier_try_at + 4)
 	_visitor_feed(0, courier_feed_name())
 	visitor_changed.emit(0, true)
-	session.notice.emit("Cameras", "channel/0", "Стук у входа", "За дверью говорят: «Доставка».")
-	if surveillance.door_state(0) == SurveillanceSystem.Door.OPEN:
+	session.notice.emit("Cameras", "channel/0", ENTRANCE_KNOCK, ENTRANCE_VISITOR)
+	if surveillance.door_state(0) == SurveillanceSystem.Door.OPEN and not outage:
 		_enter_corridor()
+
+
+func _start_outage(cause: String = "generator") -> void:
+	if courier_at_door():
+		courier_try_at = maxi(courier_try_at, session.minute + OUTAGE_APPROACH_MINUTES)
+		courier_until = maxi(courier_until, courier_try_at + 4)
+	super._start_outage(cause)
 
 
 func _clear_courier() -> void:

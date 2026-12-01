@@ -12,14 +12,48 @@ const ROOM_STOCK_REGION := Vector4(701.0, 299.0, 176.0, 100.0)
 const DESK_ART := preload("res://assets/terminal/room/dispatch_desk_overhead.jpg")
 const VHS := preload("res://scenes/terminal/peephole.gdshader")
 const CLOCK_DIAL := Vector4(0.541, 0.210, 0.023, 0.038)
-const ROOM_ANCHORS := {
-	"generator": Vector2(0.122, 0.48),
-	"pc": Vector2(0.410, 0.64),
-	"desk": Vector2(0.409, 0.76),
-	"break_room": Vector2(0.696, 0.61),
-	"office_door": Vector2(0.874, 0.37),
+const ROOM_OUTLINES := {
+	"generator": [Vector2(0.008, 0.165), Vector2(0.186, 0.165), Vector2(0.199, 0.565),
+		Vector2(0.132, 0.634), Vector2(0.135, 0.738), Vector2(0.049, 0.772)],
+	"pc": [Vector2(0.367, 0.454), Vector2(0.457, 0.454), Vector2(0.458, 0.548),
+		Vector2(0.472, 0.552), Vector2(0.482, 0.627), Vector2(0.325, 0.627),
+		Vector2(0.332, 0.595), Vector2(0.352, 0.580), Vector2(0.354, 0.560), Vector2(0.367, 0.550)],
+	"desk": [Vector2(0.132, 0.632), Vector2(0.207, 0.566), Vector2(0.351, 0.557),
+		Vector2(0.349, 0.579), Vector2(0.331, 0.594), Vector2(0.324, 0.629), Vector2(0.482, 0.629),
+		Vector2(0.472, 0.568), Vector2(0.565, 0.563), Vector2(0.610, 0.629),
+		Vector2(0.607, 0.656), Vector2(0.596, 0.658), Vector2(0.586, 0.894), Vector2(0.481, 0.894),
+		Vector2(0.479, 0.657), Vector2(0.133, 0.657)],
+	"break_room": [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vector2(0.636, 0.430),
+		Vector2(0.646, 0.416), Vector2(0.668, 0.416), Vector2(0.677, 0.432), Vector2(0.676, 0.555),
+		Vector2(0.810, 0.555), Vector2(0.832, 0.581), Vector2(0.829, 0.600),
+		Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)],
+	"office_door": [Vector2(0.782, 0.162), Vector2(0.993, 0.162), Vector2(0.958, 0.765),
+		Vector2(0.813, 0.771), Vector2(0.820, 0.603), Vector2(0.829, 0.600), Vector2(0.832, 0.581),
+		Vector2(0.812, 0.553), Vector2(0.772, 0.551)],
 }
+const DESK_PC_OUTLINE := [Vector2(0.478, 0.226), Vector2(0.679, 0.226), Vector2(0.722, 0.417),
+	Vector2(0.726, 0.695), Vector2(0.762, 0.727), Vector2(0.780, 0.931), Vector2(0.382, 0.931),
+	Vector2(0.390, 0.725), Vector2(0.422, 0.694), Vector2(0.428, 0.372), Vector2(0.456, 0.362)]
 const INK := Color("#e3dbca")
+
+class Hotspot extends Button:
+	var outline := PackedVector2Array()
+
+	func _has_point(point: Vector2) -> bool:
+		return outline.size() >= 3 and Geometry2D.is_point_in_polygon(point, outline)
+
+	func fit_to_outline(points: PackedVector2Array) -> void:
+		outline.clear()
+		if points.size() < 3:
+			hide()
+			return
+		var bounds := Rect2(points[0], Vector2.ZERO)
+		for point in points:
+			bounds = bounds.expand(point)
+		TerminalUI.place(self, bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y)
+		for point in points:
+			outline.append(point - bounds.position)
+		show()
 
 var overhead := false
 var focus_destination := "pc"
@@ -33,10 +67,15 @@ var usable_rect: Rect2:
 		if is_node_ready():
 			_layout()
 
-var actions: Dictionary[String, Button] = {}
+var actions: Dictionary[String, Hotspot] = {}
 var _picture: TextureRect
 var _lens := ShaderMaterial.new()
 var _status: Label
+var _highlights: Control
+var _pantry: PantryView
+var _alert_colors: Dictionary[String, Color] = {}
+var _counter_outline: Array
+var _keyboard_mode := false
 
 
 func _ready() -> void:
@@ -53,20 +92,25 @@ func _ready() -> void:
 	_picture.material = _lens
 	add_child(_picture)
 	_picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_highlights = Control.new()
+	_highlights.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	add_child(_highlights)
+	_highlights.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_highlights.draw.connect(_draw_highlights)
 	var hotspots := Control.new()
 	hotspots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hotspots)
 	hotspots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if overhead:
-		actions["room"] = OfficeDoorView.room_action(hotspots, "Отойти от стола", travel_requested.emit.bind("room"))
-		actions["pc"] = OfficeDoorView.room_action(hotspots, "Сесть за компьютер", sit_requested.emit)
+		actions["room"] = _add_hotspot(hotspots, "Отойти от стола", travel_requested.emit.bind("room"))
+		actions["pc"] = _add_hotspot(hotspots, "Сесть за компьютер", sit_requested.emit)
 	else:
-		actions["generator"] = OfficeDoorView.room_action(hotspots, "Спуститься к генератору", travel_requested.emit.bind("generator"))
+		actions["generator"] = _add_hotspot(hotspots, "Спуститься к генератору", travel_requested.emit.bind("generator"))
 		actions["generator"].set_meta("guide_target", "room/generator")
-		actions["pc"] = OfficeDoorView.room_action(hotspots, "Сесть за компьютер", sit_requested.emit)
-		actions["desk"] = OfficeDoorView.room_action(hotspots, "Осмотреть стол", travel_requested.emit.bind("desk"))
-		actions["break_room"] = OfficeDoorView.room_action(hotspots, "К запасам", travel_requested.emit.bind("break_room"))
-		actions["office_door"] = OfficeDoorView.room_action(hotspots, "К двери", travel_requested.emit.bind("office_door"))
+		actions["desk"] = _add_hotspot(hotspots, "Осмотреть стол", travel_requested.emit.bind("desk"))
+		actions["office_door"] = _add_hotspot(hotspots, "К двери", travel_requested.emit.bind("office_door"))
+		actions["break_room"] = _add_hotspot(hotspots, "К запасам", travel_requested.emit.bind("break_room"))
+		actions["pc"] = _add_hotspot(hotspots, "Сесть за компьютер", sit_requested.emit)
 	_status = TerminalUI.wrapped(hotspots, "", 15, true)
 	_status.add_theme_color_override("font_outline_color", Color("#111512"))
 	_status.add_theme_constant_override("outline_size", 6)
@@ -75,6 +119,8 @@ func _ready() -> void:
 	_layout()
 	set_process(not overhead)
 	if not overhead:
+		_pantry = PantryView.new()
+		add_child(_pantry)
 		_lens.set_shader_parameter("wall_clock_face", CLOCK_DIAL)
 		_lens.set_shader_parameter("stock_atlas", ROOM_STOCK)
 		_lens.set_shader_parameter("stock_region", ROOM_STOCK_REGION)
@@ -86,6 +132,34 @@ func _ready() -> void:
 	focus.grab_focus()
 	modulate.a = 0.0
 	create_tween().tween_property(self, "modulate:a", 1.0, 0.23).set_trans(Tween.TRANS_SINE)
+
+
+func _add_hotspot(parent: Control, caption: String, action: Callable) -> Hotspot:
+	var hotspot := Hotspot.new()
+	hotspot.accessibility_name = caption
+	hotspot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		hotspot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
+	hotspot.pressed.connect(action)
+	hotspot.mouse_entered.connect(_highlights.queue_redraw)
+	hotspot.mouse_exited.connect(_highlights.queue_redraw)
+	hotspot.focus_entered.connect(_highlights.queue_redraw)
+	hotspot.focus_exited.connect(_highlights.queue_redraw)
+	parent.add_child(hotspot)
+	return hotspot
+
+
+func _input(event: InputEvent) -> void:
+	var keyboard_mode := _keyboard_mode
+	if event is InputEventMouse or event is InputEventScreenTouch:
+		keyboard_mode = false
+	elif event.is_action_pressed("ui_focus_next") or event.is_action_pressed("ui_focus_prev") \
+			or event.is_action_pressed("ui_left") or event.is_action_pressed("ui_right") \
+			or event.is_action_pressed("ui_up") or event.is_action_pressed("ui_down"):
+		keyboard_mode = true
+	if _keyboard_mode != keyboard_mode:
+		_keyboard_mode = keyboard_mode
+		_highlights.queue_redraw()
 
 
 func _process(_delta: float) -> void:
@@ -104,14 +178,30 @@ func _refresh_scene() -> void:
 		_:
 			_picture.texture = ROOM_ART
 	_lens.set_shader_parameter("visible_stock", ShiftActivity.stock_counts(shop))
+	_pantry.show_stock(_lens, shop, PantryView.View.ROOM, _lens.get_shader_parameter("dimmed") == true)
+	var machine := shop.equipment_status("machine") == "installed"
+	var cooler := shop.equipment_status("cooler") == "installed"
+	var base_outline: Array = ROOM_OUTLINES.break_room
+	var outline := base_outline.slice(0, 7)
+	if machine:
+		outline = [Vector2(0.611, 0.554), Vector2(0.623, 0.466), Vector2(0.631, 0.440),
+			Vector2(0.656, 0.426), Vector2(0.689, 0.432), Vector2(0.699, 0.456), Vector2(0.699, 0.554)]
+	if cooler:
+		var top := 0.376 if shop.local_loaded.water > 0 else 0.442
+		outline.append_array([Vector2(0.744, 0.554), Vector2(0.749, top), Vector2(0.788, top), Vector2(0.793, 0.555)])
+	outline.append_array(base_outline.slice(7))
+	if outline != _counter_outline:
+		_counter_outline = outline
+		_layout()
 
 
-func update_room_status(power_out: bool, generator_ready: bool, threat: bool, knocked: bool, ringing: bool) -> void:
+func update_room_status(power_out: bool, generator_ready: bool, threat: bool, knocked: bool, ringing: bool, generator_load: int) -> void:
 	_lens.set_shader_parameter("dimmed", power_out)
-	TerminalUI.emphasis(actions.pc, TerminalUI.AMBER if ringing else INK)
+	var high_load := generator_load >= NightTwo.GENERATOR_RESET_THRESHOLD
+	_alert_colors["pc"] = TerminalUI.AMBER if ringing else INK
 	if not overhead:
-		TerminalUI.emphasis(actions.office_door, TerminalUI.RED if threat else (TerminalUI.AMBER if knocked else INK))
-		TerminalUI.emphasis(actions.generator, TerminalUI.AMBER if generator_ready else INK)
+		_alert_colors["office_door"] = TerminalUI.RED if threat else (TerminalUI.AMBER if knocked else INK)
+		_alert_colors["generator"] = TerminalUI.AMBER if generator_ready or high_load else INK
 	if threat:
 		_status.text = "Шаги у двери диспетчерской."
 	elif ringing:
@@ -120,30 +210,62 @@ func update_room_status(power_out: bool, generator_ready: bool, threat: bool, kn
 		_status.text = "Питание отключилось. Генератор внизу."
 	elif knocked:
 		_status.text = "Стук у двери диспетчерской."
+	elif high_load:
+		_status.text = "Генератор под нагрузкой · %d%%." % generator_load
 	else:
 		_status.text = ""
 	_status.add_theme_color_override("font_color", TerminalUI.RED if threat else INK)
+	_highlights.queue_redraw()
 
 
 func _layout() -> void:
 	if size.x <= 0.0 or size.y <= 0.0:
 		return
-	var bounds := (usable_rect if usable_rect.has_area() else Rect2(Vector2.ZERO, size)).grow(-19)
-	var aspect := size.x / size.y
+	var safe := usable_rect if usable_rect.has_area() else Rect2(Vector2.ZERO, size)
+	var bounds := safe.grow(-19)
+	var aspect := maxf(size.x / size.y, 1.26)
 	_lens.set_shader_parameter("output_aspect", aspect)
+	var crop := Vector2(minf(aspect / 1.6, 1.0), minf(1.6 / aspect, 1.0))
 	if overhead:
-		_place(actions.room, Vector2(bounds.position.x, bounds.end.y - 22), bounds, 0.0)
-		_place(actions.pc, Vector2(bounds.end.x, bounds.end.y - 22), bounds, 1.0)
+		actions.room.fit_to_outline(_corners(Rect2(bounds.position.x, bounds.end.y - 44, 48, 44)))
+		_fit_to_art(actions.pc, DESK_PC_OUTLINE, crop, safe)
 	else:
-		var crop := Vector2(minf(aspect / 1.6, 1.0), minf(1.6 / aspect, 1.0))
 		for id: String in actions:
-			var point: Vector2 = ((ROOM_ANCHORS[id] - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size
-			_place(actions[id], point, bounds, 0.5)
+			var outline: Array = _counter_outline if id == "break_room" and not _counter_outline.is_empty() else ROOM_OUTLINES[id]
+			_fit_to_art(actions[id], outline, crop, safe)
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - (86.0 if overhead else 50.0),
 		bounds.size.x, 42.0)
+	_highlights.queue_redraw()
 
 
-func _place(button: Button, point: Vector2, bounds: Rect2, align: float) -> void:
-	var minimum := button.get_combined_minimum_size()
-	button.size = minimum
-	button.position = (point - minimum * Vector2(align, 0.5)).clamp(bounds.position, bounds.end - minimum)
+func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2) -> void:
+	var projected := PackedVector2Array()
+	for uv: Vector2 in outline:
+		projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
+	var clipped := Geometry2D.intersect_polygons(projected, _corners(safe))
+	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array())
+
+
+func _corners(rect: Rect2) -> PackedVector2Array:
+	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
+		rect.end, Vector2(rect.position.x, rect.end.y)])
+
+
+func _draw_highlights() -> void:
+	for id: String in actions:
+		var hotspot := actions[id]
+		if not hotspot.visible or hotspot.disabled:
+			continue
+		var highlighted := hotspot.has_focus() if _keyboard_mode else hotspot.is_hovered()
+		var accent: Color = _alert_colors.get(id, INK)
+		if highlighted:
+			var points := PackedVector2Array()
+			for point in hotspot.outline:
+				points.append(point + hotspot.position)
+			_highlights.draw_colored_polygon(points, Color(accent, 0.12))
+			points.append(points[0])
+			_highlights.draw_polyline(points, Color(accent, 0.36), 1.25, true)
+		if id == "room":
+			var center := hotspot.position + hotspot.size * 0.5
+			_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),
+				center + Vector2(4, 7)]), Color(INK, 0.9), 1.8, true)

@@ -2,6 +2,7 @@ class_name ShiftActivity
 extends Control
 
 signal completed
+signal practice_advanced
 signal cue(id: String)
 signal motion_changed(active: bool)
 signal return_requested
@@ -13,6 +14,7 @@ const STOCK_REGION := Vector4(511.0, 324.0, 458.0, 259.0)
 const VHS := preload("res://scenes/terminal/peephole.gdshader")
 const COFFEE_LOW := 0.67
 const COFFEE_HIGH := 0.87
+const MACHINE_FILL := 0.77
 const GENERATOR_LOW := 0.40
 const GENERATOR_HIGH := 0.73
 const VISIBLE_STOCK_LIMIT := 3
@@ -20,6 +22,8 @@ const BEIGE := Color("#e3dbca")
 
 var night: NightOne
 var generator := false
+var generator_practice := false
+var practice_load_reset := false
 var usable_rect: Rect2:
 	set(value):
 		usable_rect = value
@@ -30,12 +34,24 @@ var _surface := ShaderMaterial.new()
 var _hotspots: Control
 var _visual: Control
 var _choices: Array[Button] = []
+var _pantry: PantryView
+var _cupboard_button: Button
+var _ready_coffee: Button
+var _reload_coffee: Button
+var _reload_water: Button
 var _back: Button
 var _action: Button
 var _drink: Button
 var _status: Label
+var _load_panel: PanelContainer
+var _load_readout: Label
+var _load_bar: ProgressBar
+var _load_fill: StyleBoxFlat
+var _load_note: Label
+var _load_reset: Button
 var _shade: ColorRect
 var _in_coffee := false
+var _in_cupboard := false
 var _local_coffee := false
 var _level := 0.0
 var _starter_stage := 0
@@ -87,9 +103,18 @@ func _ready() -> void:
 		["Перекусить", _use_supply.bind(2, false)],
 	]:
 		_choices.append(OfficeDoorView.room_action(_hotspots, choice[0], choice[1]))
+	if not generator:
+		_pantry = PantryView.new()
+		add_child(_pantry)
+		_cupboard_button = OfficeDoorView.room_action(_hotspots, "Открыть шкафчик", _open_cupboard)
+		_ready_coffee = OfficeDoorView.room_action(_hotspots, "Выпить готовый кофе", _use_supply.bind(1, false))
+		_reload_water = OfficeDoorView.room_action(_hotspots, "Заменить бутыль", _refill.bind("water"))
+		_reload_coffee = OfficeDoorView.room_action(_hotspots, "Засыпать зёрна", _refill.bind("coffee"))
 	_action = OfficeDoorView.room_action(_hotspots, "", _operate)
 	_drink = OfficeDoorView.room_action(_hotspots, "Выпить кофе", _drink_coffee)
 	_back = OfficeDoorView.room_action(_hotspots, "В каморку", go_back)
+	if generator:
+		_build_load_panel()
 	resized.connect(_layout)
 	night.presentation_changed.connect(_refresh)
 	night.shop.changed.connect(_refresh)
@@ -100,6 +125,75 @@ func _ready() -> void:
 	_refresh()
 	_back.grab_focus()
 	_reveal()
+
+
+func _build_load_panel() -> void:
+	_load_panel = PanelContainer.new()
+	var casing := StyleBoxFlat.new()
+	casing.bg_color = Color("#161d19")
+	casing.border_color = Color("#7a7764")
+	casing.set_border_width_all(2)
+	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
+		casing.set_content_margin(side, 10)
+	_load_panel.add_theme_stylebox_override("panel", casing)
+	_hotspots.add_child(_load_panel)
+	var rows := TerminalUI.column(_load_panel, 6)
+	_load_readout = TerminalUI.label(rows, "", 19, true)
+	_load_readout.add_theme_font_override("font", TerminalUI.MONO)
+	_load_bar = ProgressBar.new()
+	_load_bar.show_percentage = false
+	_load_bar.custom_minimum_size.y = 10
+	var trough := StyleBoxFlat.new()
+	trough.bg_color = Color("#343b31")
+	_load_bar.add_theme_stylebox_override("background", trough)
+	_load_fill = StyleBoxFlat.new()
+	_load_bar.add_theme_stylebox_override("fill", _load_fill)
+	rows.add_child(_load_bar)
+	_load_note = TerminalUI.wrapped(rows, "", 13)
+	_load_note.add_theme_color_override("font_color", BEIGE)
+	_load_reset = OfficeDoorView.room_action(rows, "Сбросить нагрузку", _reset_generator_load)
+	_load_reset.set_meta("guide_target", "generator/reset")
+	TerminalUI.emphasis(_load_reset, TerminalUI.AMBER)
+	_load_panel.minimum_size_changed.connect(_layout, CONNECT_DEFERRED)
+
+
+func _refresh_load_panel(power: NightTwo) -> void:
+	var load_percent := power.generator_load() if power != null else NightTwo.NORMAL_GENERATOR_LOAD
+	if generator_practice:
+		load_percent = 100 if practice_load_reset else 93
+	var critical := load_percent >= NightTwo.GENERATOR_RESET_THRESHOLD
+	var color := Color("#ff8071") if load_percent == 100 else (Color("#ffd478") if critical else Color("#a4f7c2"))
+	_load_readout.text = "НАГРУЗКА %d%%" % load_percent
+	_load_readout.add_theme_color_override("font_color", color)
+	_load_bar.value = load_percent
+	_load_fill.bg_color = color
+	_load_reset.disabled = power == null or not power.can_reset_generator_load()
+	if generator_practice:
+		_load_reset.disabled = practice_load_reset
+		_load_note.text = "Сброс принят. Теперь попробуй запуск после сбоя." if practice_load_reset else "Учебный режим. Попробуй сброс при 93%."
+	elif power != null and power.outage:
+		_load_note.text = "Питание восстанавливается." if power.recovery_at != -1 else "Защита сработала. Нужен перезапуск."
+	elif power != null and power.generator_relief_remaining() > 0:
+		_load_note.text = "Нагрузка сброшена. Стабилизация: %d мин." % power.generator_relief_remaining()
+	elif critical:
+		_load_note.text = "Сброс доступен." if not _load_reset.disabled else "Разбери очередь заявок, чтобы снова разрешить сброс."
+	else:
+		_load_note.text = "Ручной сброс от %d%%." % NightTwo.GENERATOR_RESET_THRESHOLD
+
+
+func _reset_generator_load() -> void:
+	if generator_practice:
+		if not practice_load_reset:
+			practice_load_reset = true
+			cue.emit("relay_tick")
+			_refresh()
+			_action.grab_focus()
+			practice_advanced.emit()
+		return
+	var power := night as NightTwo
+	if power != null and power.reset_generator_load():
+		cue.emit("relay_tick")
+		_back.grab_focus()
 
 
 func _reveal() -> void:
@@ -113,8 +207,7 @@ func _present_art(name: String) -> void:
 		return
 	_art = name
 	_picture.texture = load(ROOM + name + ".jpg") as Texture2D
-	_surface.set_shader_parameter("fill_cup", _in_coffee)
-	_surface.set_shader_parameter("machine_coffee", _in_coffee and _local_coffee)
+	_surface.set_shader_parameter("fill_cup", _in_coffee and not _local_coffee)
 	var beam := Vector4(0.27, 0.57, 0.43, 0.49)
 	if generator:
 		beam = Vector4(0.48, 0.49, 0.49, 0.50)
@@ -155,22 +248,37 @@ func _refresh() -> void:
 				_present_art("break_corner")
 	var water: int = night.shop.inventory.water
 	var sandwiches: int = night.shop.inventory.food
-	_surface.set_shader_parameter("visible_stock", stock_counts(night.shop) if not generator and not _in_coffee else Vector2i.ZERO)
+	var counter := not generator and not _in_coffee and not _in_cupboard
+	var machine := night.shop.equipment_status("machine") == "installed"
+	var cooler := night.shop.equipment_status("cooler") == "installed"
+	_surface.set_shader_parameter("visible_stock", stock_counts(night.shop) if counter else Vector2i.ZERO)
+	if is_instance_valid(_pantry) and _in_coffee and _local_coffee:
+		_pantry.show_stock(_surface, night.shop, PantryView.View.BREWER, dark)
+		_pantry.update_brew(_level / MACHINE_FILL)
+	elif is_instance_valid(_pantry) and not _in_coffee:
+		_pantry.show_stock(_surface, night.shop, PantryView.View.CUPBOARD if _in_cupboard else PantryView.View.COUNTER, dark)
+	else:
+		_surface.set_shader_parameter("pantry_view", 0)
+		_surface.set_shader_parameter("pantry_replace_thermos", false)
 	for button in _choices:
-		button.visible = not generator and not _in_coffee
-	_choices[1].visible = _choices[1].visible and night.shop.equipment_status("machine") == "installed"
+		button.visible = counter
+	_choices[0].visible = counter and not machine
+	_choices[1].visible = counter and machine
 	_choices[1].disabled = _busy or dark
 	_choices[0].disabled = _busy
 	_choices[2].visible = _choices[2].visible and water > 0
 	_choices[2].disabled = _busy or not _usable(0, false)
-	_choices[3].visible = _choices[3].visible and night.shop.equipment_status("cooler") == "installed"
+	_choices[3].visible = counter and cooler
 	_choices[3].disabled = _busy or not _usable(0, true)
 	_choices[4].visible = _choices[4].visible and sandwiches > 0
 	_choices[4].disabled = _busy or not _usable(2, false)
 	_choices[2].text = "Выпить воду · %d" % water
 	_choices[3].text = "Вода из кулера · %d" % night.shop.local_available("water")
+	_choices[1].text = "К кофемашине · %d" % night.shop.local_available("coffee")
 	_choices[4].text = "Перекусить · %d" % sandwiches
-	_back.text = "Отойти от кружки" if _in_coffee else ("Подняться в каморку" if generator else "В каморку")
+	if is_instance_valid(_pantry):
+		_refresh_cupboard(counter, machine, cooler)
+	_back.text = "Закрыть шкафчик" if _in_cupboard else ("Отойти от кружки" if _in_coffee else ("Подняться в каморку" if generator else "В каморку"))
 	_back.disabled = _busy
 	_drink.visible = _in_coffee
 	_drink.disabled = _busy or _moving or not _coffee_ready() or not _usable(1, _local_coffee)
@@ -181,6 +289,8 @@ func _refresh() -> void:
 		_refresh_starter()
 	elif _in_coffee:
 		_refresh_coffee(dark)
+	elif _in_cupboard:
+		_status.text = "Бутыли · %d     Зёрна · %d" % [night.shop.spare_refills("water"), night.shop.spare_refills("coffee")]
 	elif _feedback.is_empty():
 		_status.text = "Бодрость %d%% · Сытость %d%% · Жажда %d%%" % [
 			roundi(night.stamina.awake), roundi(night.stamina.full), roundi(100.0 - night.stamina.thirst)]
@@ -191,9 +301,47 @@ func _refresh() -> void:
 	_visual.queue_redraw()
 
 
+func _refresh_cupboard(counter: bool, machine: bool, cooler: bool) -> void:
+	var account := night.shop
+	_cupboard_button.visible = counter
+	_cupboard_button.disabled = _busy or night.session.is_ended()
+	_ready_coffee.visible = counter and machine and account.inventory.coffee > 0
+	_ready_coffee.disabled = _busy or not _usable(1, false)
+	_reload_water.visible = _in_cupboard and cooler
+	_reload_coffee.visible = _in_cupboard and machine
+	_reload_water.disabled = not account.can_refill_local("water") or night.session.is_ended()
+	_reload_coffee.disabled = not account.can_refill_local("coffee") or night.session.is_ended()
+	_reload_water.text = "Заменить бутыль" if account.local_loaded.water == 0 else "В кулере · %d порц." % account.local_loaded.water
+	_reload_coffee.text = "Засыпать зёрна" if account.local_loaded.coffee == 0 else "В кофемашине · %d порц." % account.local_loaded.coffee
+	_reload_water.tooltip_text = "В шкафчике нет запасных бутылей." if account.spare_refills("water") == 0 else ""
+	_reload_coffee.tooltip_text = "В шкафчике нет зёрен." if account.spare_refills("coffee") == 0 else ""
+
+
+func _open_cupboard() -> void:
+	_in_cupboard = true
+	_feedback = ""
+	cue.emit("latch")
+	_refresh()
+	_back.grab_focus()
+	_reveal()
+
+
+func _refill(id: String) -> void:
+	if not _in_cupboard or night.session.is_ended() or not night.shop.refill_local(id):
+		return
+	_in_cupboard = false
+	_feedback = "Установлена новая бутыль." if id == "water" else "Зёрна засыпаны в кофемашину."
+	cue.emit("relay_tick")
+	_refresh()
+	_pantry.animate_refill(id)
+	_back.grab_focus()
+	_reveal()
+
+
 func _refresh_starter() -> void:
 	var power := night as NightTwo
-	var needs_start := power != null and power.outage and power.recovery_at == -1
+	_refresh_load_panel(power)
+	var needs_start := (power != null and power.outage and power.recovery_at == -1) or (generator_practice and practice_load_reset)
 	_action.visible = needs_start
 	if not needs_start:
 		if _moving:
@@ -201,7 +349,10 @@ func _refresh_starter() -> void:
 		_starter_stage = 0
 		_level = 0.0
 		_feedback = ""
-		_status.text = "Генератор запускается. Питание восстанавливается." if power != null and power.recovery_at != -1 else "Генератор в норме."
+		if generator_practice:
+			_status.text = "Сначала потренируйся сбрасывать нагрузку."
+		else:
+			_status.text = "Генератор запускается. Питание восстанавливается." if power != null and power.recovery_at != -1 else "Генератор в норме."
 		return
 	match _starter_stage:
 		0:
@@ -217,6 +368,15 @@ func _refresh_starter() -> void:
 			_action.text = "Вернуть нагрузку"
 
 
+func finish_practice() -> void:
+	generator_practice = false
+	practice_load_reset = false
+	if _moving:
+		_set_motion(false)
+	_starter_stage = 0
+	_refresh()
+
+
 func _refresh_coffee(dark: bool) -> void:
 	if _busy:
 		_status.text = "Глоток горячего кофе."
@@ -225,6 +385,11 @@ func _refresh_coffee(dark: bool) -> void:
 	elif not _usable(1, _local_coffee):
 		var stock: int = night.shop.local_available("coffee") if _local_coffee else night.shop.inventory.coffee
 		_status.text = "Кофе закончился." if stock <= 0 else "Ты пока не хочешь кофе."
+		if _local_coffee and stock == 0:
+			if night.shop.local_used.coffee >= ShopAccount.LOCAL_PORTIONS:
+				_status.text = "Кофемашина приготовила три порции за смену."
+			elif night.shop.spare_refills("coffee") > 0:
+				_status.text = "Засыпь зёрна из шкафчика припасов."
 	elif _moving:
 		_status.text = "Кофемашина готовит порцию." if _local_coffee else "Останови струю, когда уровень войдёт в отмеченную зону."
 	elif _overflowed:
@@ -234,13 +399,16 @@ func _refresh_coffee(dark: bool) -> void:
 	elif _coffee_ready():
 		_status.text = "Кофе готов."
 	else:
-		_status.text = "Налей кофе до отметки."
+		_status.text = "Включи кофемашину." if _local_coffee else "Налей кофе до отметки."
 	var start := "Сварить кофе" if _local_coffee else "Налить кофе"
 	if _spilled:
 		_action.text = "Вытереть стол" if _overflowed else "Вылить кофе"
+	elif _local_coffee and _moving:
+		_action.text = "Готовится…"
 	else:
 		_action.text = "Остановить струю" if _moving else ("Кофе налит" if _coffee_ready() else start)
-	_action.disabled = _busy or (not _moving and (_coffee_ready() or not _usable(1, _local_coffee) or (_local_coffee and dark)))
+	_action.disabled = _busy or (_local_coffee and _moving) \
+		or (not _moving and (_coffee_ready() or not _usable(1, _local_coffee) or (_local_coffee and dark)))
 
 
 func _approach_coffee(local: bool) -> void:
@@ -301,9 +469,9 @@ func _operate() -> void:
 func _process(delta: float) -> void:
 	if _in_coffee:
 		_pour_age += delta
-	_level = fposmod(_level + delta * 0.52, 1.0) if generator else minf(1.0, _level + delta * (0.6 if _local_coffee else 0.31))
-	if _in_coffee and _local_coffee and _level >= 0.77:
-		_level = 0.77
+	_level = fposmod(_level + delta * 0.52, 1.0) if generator else minf(1.0, _level + delta * (0.42 if _local_coffee else 0.31))
+	if _in_coffee and _local_coffee and _level >= MACHINE_FILL:
+		_level = MACHINE_FILL
 		_set_motion(false)
 		_refresh()
 		_drink.grab_focus()
@@ -337,7 +505,7 @@ func _use_supply(index: int, local: bool) -> void:
 		_busy = false
 		_refresh()
 		return
-	_feedback = "Глоток воды." if index == 0 else "Быстрый перекус."
+	_feedback = ["Глоток воды.", "Глоток горячего кофе.", "Быстрый перекус."][index]
 	_refresh()
 	var motion := create_tween().set_trans(Tween.TRANS_SINE)
 	var focus_points := [Vector2(0.55, 0.60), Vector2(0.493, 0.61), Vector2(0.78, 0.70)]
@@ -357,6 +525,12 @@ func _use_supply(index: int, local: bool) -> void:
 
 func go_back() -> void:
 	if _busy:
+		return
+	if _in_cupboard:
+		_in_cupboard = false
+		_refresh()
+		_cupboard_button.grab_focus()
+		_reveal()
 		return
 	if not _in_coffee:
 		return_requested.emit()
@@ -380,15 +554,27 @@ func _layout() -> void:
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - 52.0, caption_width, 52.0)
 	if generator:
 		_anchor(_action, _point(Vector2(0.68, 0.81)) - Vector2(12, 0), bounds, 1.0)
+		var panel_width := minf(246.0, bounds.size.x)
+		var panel_right := clampf(_point(Vector2(0.87, 0.0)).x, bounds.position.x + panel_width, bounds.end.x)
+		TerminalUI.place(_load_panel, panel_right - panel_width, bounds.position.y + bounds.size.y * 0.12, panel_width, 0)
 	elif _in_coffee:
-		_anchor(_action, _point(Vector2(0.51, 0.28)) + Vector2(28, 0), bounds)
-		_anchor(_drink, _point(Vector2(0.66, 0.62)) + Vector2(12, 15), bounds)
+		if _local_coffee:
+			_anchor(_action, _point(Vector2(0.59, 0.29)), bounds)
+			_anchor(_drink, _point(Vector2(0.80, 0.73)), bounds)
+		else:
+			_anchor(_action, _point(Vector2(0.51, 0.28)) + Vector2(28, 0), bounds)
+			_anchor(_drink, _point(Vector2(0.66, 0.62)) + Vector2(12, 15), bounds)
+	elif _in_cupboard:
+		_anchor(_reload_water, _point(Vector2(0.37, 0.84)), bounds, 0.5)
+		_anchor(_reload_coffee, _point(Vector2(0.67, 0.84)), bounds, 0.5)
 	else:
 		_anchor(_choices[0], _point(Vector2(0.30, 0.55)) - Vector2(16, 0), bounds, 1.0)
-		_anchor(_choices[1], _point(Vector2(0.30, 0.55)) + Vector2(-16, 44), bounds, 1.0)
-		_anchor(_choices[2], _point(Vector2(0.57, 0.49)) - Vector2(8, 7), bounds, 0.5)
-		_anchor(_choices[3], _point(Vector2(0.57, 0.49)) + Vector2(-8, 35), bounds, 0.5)
-		_anchor(_choices[4], _point(Vector2(0.79, 0.685)), bounds, 0.5)
+		_anchor(_choices[1], _point(Vector2(0.30, 0.55)) - Vector2(16, 0), bounds, 1.0)
+		_anchor(_choices[2], _point(Vector2(0.54, 0.63)), bounds, 0.5)
+		_anchor(_choices[3], _point(Vector2(0.737, 0.50)), bounds)
+		_anchor(_choices[4], _point(Vector2(0.84, 0.70)), bounds, 0.5)
+		_anchor(_cupboard_button, _point(Vector2(0.51, 0.92)), bounds, 0.5)
+		_anchor(_ready_coffee, _point(Vector2(0.30, 0.63)) - Vector2(16, 0), bounds, 1.0)
 	_visual.queue_redraw()
 
 
@@ -400,8 +586,9 @@ func _anchor(button: Button, point: Vector2, bounds: Rect2, align: float = 0.0) 
 
 func _point(uv: Vector2) -> Vector2:
 	var output_aspect := size.x / maxf(size.y, 1.0)
-	var crop := Vector2(minf(output_aspect / 1.6, 1.0), minf(1.6 / output_aspect, 1.0))
-	return ((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size
+	var ratio := Vector2(output_aspect / 1.6, 1.6 / output_aspect)
+	var framing := ratio.max(Vector2.ONE) if _in_cupboard or (_in_coffee and _local_coffee) else ratio.min(Vector2.ONE)
+	return ((uv - Vector2(0.5, 0.5)) / framing + Vector2(0.5, 0.5)) * size
 
 
 func _draw_instruments() -> void:
@@ -413,9 +600,16 @@ func _draw_instruments() -> void:
 			var mark := _point(Vector2(0.642 + index * 0.0187, 0.659))
 			var target := fraction >= GENERATOR_LOW and fraction <= GENERATOR_HIGH
 			var active := fraction <= _level
-			var ink := Color("#cbe2ba") if target else Color("#d99761")
-			_visual.draw_rect(Rect2(mark - Vector2(3, 8), Vector2(6, 15)), ink if active else Color(ink, 0.32))
-	elif _in_coffee and not _busy:
+			var ink := Color("#b9ffd1") if target else Color("#ffba72")
+			var diode := Rect2(mark - Vector2(4, 10), Vector2(8, 20))
+			if active:
+				_visual.draw_rect(diode.grow(2.0), Color(ink, 0.23))
+				_visual.draw_rect(diode, ink)
+			else:
+				_visual.draw_rect(diode, Color(ink, 0.35) if target else Color("#302b24"))
+				if target:
+					_visual.draw_rect(diode, Color(ink, 0.82), false, 1.0)
+	elif _in_coffee and not _local_coffee and not _busy:
 		var top := _point(Vector2(0.389, 0.525))
 		var bottom := _point(Vector2(0.389, 0.775))
 		_visual.draw_line(top, bottom, Color("#34302b"), 5, true)

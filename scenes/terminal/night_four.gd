@@ -9,6 +9,7 @@ const FINAL_MESSAGE_MINUTE := 342
 const DITCH := "n4-ditch"
 const DITCH_MINUTE := 273
 const DELIVERY_WAIT_MINUTES := 44
+const ENTRANCE_GRACE_MINUTES := 8
 
 const REQUESTS := [
 	{"id": "n4-entrance", "minute": FIRST_REQUEST, "name": "Джулия Кент", "avatar": "feminine", "address": "cedar-43",
@@ -126,11 +127,11 @@ func begin() -> void:
 
 func can_start_false_delivery(now: int) -> bool:
 	return now >= courier_minute() and now < DITCH_MINUTE and not scene_events.has("false_courier") \
-		and shop.entrance_order().is_empty()
+		and (shop.entrance_order().is_empty() or now >= courier_minute() + ENTRANCE_GRACE_MINUTES)
 
 
 func arrival_blocked() -> bool:
-	return super.arrival_blocked() or can_start_false_delivery(session.minute)
+	return super.arrival_blocked() or (automatic_story and can_start_false_delivery(session.minute))
 
 
 func courier_feed_name() -> String:
@@ -145,9 +146,12 @@ func courier_try_delay() -> int:
 	return 30
 
 
-func _start_courier(now: int) -> void:
+func _start_courier(now: int, test_appearance: String = "") -> void:
 	scene_events.false_courier = true
-	_prepare_entry_visit({}, now)
+	var waiting_order := shop.entrance_order()
+	if not waiting_order.is_empty():
+		shop.requeue_entrance_order(waiting_order.number, now + 1)
+	_prepare_entry_visit({}, now, "impostor" if not test_appearance.is_empty() else "", test_appearance)
 	super._start_courier(now)
 	intercom_changed.emit()
 
@@ -161,7 +165,7 @@ func _clear_courier() -> void:
 func _scenario_tick(now: int) -> void:
 	_update_real_delivery(now)
 	super._scenario_tick(now)
-	if now >= FINAL_MESSAGE_MINUTE and not scene_events.has("final_message"):
+	if automatic_story and now >= FINAL_MESSAGE_MINUTE and not scene_events.has("final_message"):
 		scene_events.final_message = true
 		final_message_due.emit()
 
@@ -206,7 +210,7 @@ func collect_delivery() -> bool:
 	return true
 
 
-func _update_real_delivery(now: int) -> void:
+func _update_real_delivery(now: int, test_variant: String = "") -> void:
 	if courier_at_door() or intruder_in_corridor():
 		return
 	var order := shop.entrance_order()
@@ -215,10 +219,10 @@ func _update_real_delivery(now: int) -> void:
 			_clear_real_delivery()
 		return
 	if _entry_visit.is_empty():
-		_prepare_entry_visit(order, now)
+		_prepare_entry_visit(order, now, test_variant)
 		_visitor_feed(0, courier_feed_name())
 		visitor_changed.emit(0, true)
-		session.notice.emit("Cameras", "channel/0", "Стук у входа", "За дверью говорят: «Доставка».")
+		session.notice.emit("Cameras", "channel/0", ENTRANCE_KNOCK, ENTRANCE_VISITOR)
 		intercom_changed.emit()
 	elif now >= int(_entry_visit.until):
 		_send_real_delivery_away()
@@ -236,18 +240,23 @@ func _clear_real_delivery() -> void:
 	intercom_changed.emit()
 
 
-func _prepare_entry_visit(order: Dictionary, now: int) -> void:
+func _prepare_entry_visit(order: Dictionary, now: int, test_variant: String = "", test_appearance: String = "") -> void:
 	var real := not order.is_empty()
 	var actual_number := int(order.get("number", 0))
 	var stated_number := actual_number
 	var items := PackedStringArray()
 	if real:
-		var error := randi_range(0, 7)
+		var error: int = {"exact": 2, "number": 0, "contents": 1}.get(test_variant, -1)
+		if error == -1:
+			error = randi_range(0, 7)
 		if error == 0:
 			stated_number += 1
 		for line: Dictionary in order.lines:
 			var quantity := int(line.quantity) + int(error == 1 and items.is_empty())
 			items.append("%s ×%d" % [ShopAccount.PRODUCTS[line.id].name, quantity])
+	elif test_variant == "impostor":
+		stated_number = shop.next_number + 1
+		items.append("%s ×2" % ShopAccount.PRODUCTS.coffee.name)
 	else:
 		stated_number = shop.next_number + 1
 		var expected_order: Dictionary = {}
@@ -262,7 +271,7 @@ func _prepare_entry_visit(order: Dictionary, now: int) -> void:
 			stated_number = int(expected_order.number) + randi_range(0, 2)
 			for line: Dictionary in expected_order.lines:
 				items.append("%s ×%d" % [ShopAccount.PRODUCTS[line.id].name, int(line.quantity) + int(items.is_empty())])
-	var coat := randi_range(0, 2) < (1 if real else 2)
+	var coat := randi_range(0, 2) < (1 if real else 2) if test_variant.is_empty() else test_appearance == "coat"
 	_entry_visit = {"order": actual_number, "number": shop.order_caption(stated_number), "contents": ", ".join(items),
 		"feed": "cam_01_stranger" if coat else "cam_01_courier", "until": now + DELIVERY_WAIT_MINUTES}
 

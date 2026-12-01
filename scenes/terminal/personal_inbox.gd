@@ -21,6 +21,8 @@ const BLUE_CAT_REPLIES := [
 const CRASH_PHOTO := "res://assets/terminal/personal/ditch.jpg"
 const QUESTION := "Ты на меня злишься?"
 const DELETION_REBOOT_DELAY := 2.0
+const JOHNNY_REMINDER_MINUTES := 12
+const BLUE_CAT_REMINDER_MINUTES := 25
 enum ReplyPhase { IDLE, TYPING, EMOTE, REBOOT, BLUE_CAT }
 
 var session: DispatchSession
@@ -33,6 +35,7 @@ var _offered := false
 var _phase := ReplyPhase.IDLE
 var _angry := false
 var _reply_timer: Timer
+var _reminder_due := -1
 var blue_cat_contacted := false
 var blue_cat_attack_pending := false
 var _blue_cat_beat := 0
@@ -46,6 +49,7 @@ func _ready() -> void:
 	_reply_timer.one_shot = true
 	_reply_timer.timeout.connect(_advance_reply)
 	add_child(_reply_timer)
+	session.clock_changed.connect(_remind_after_silence)
 
 
 func snapshot() -> Dictionary:
@@ -54,7 +58,7 @@ func snapshot() -> Dictionary:
 	return {
 		"messages": messages, "waiting": waiting_for_reply, "typing": typing, "shift": _shift,
 		"photo_opened": photo_opened, "offered": _offered, "phase": _phase, "angry": _angry, "reply_delay": _reply_timer.time_left,
-		"blue_cat": cat,
+		"blue_cat": cat, "reminder_due": _reminder_due,
 	}
 
 
@@ -68,6 +72,9 @@ func restore(data: Dictionary) -> void:
 	_phase = data.phase
 	_angry = data.angry
 	_restore_blue_cat(data.get("blue_cat", {}))
+	_reminder_due = data.get("reminder_due", -1)
+	if not data.has("reminder_due") and waiting_for_reply and not messages.is_empty():
+		_reminder_due = DispatchSession.message_minute(messages[0].time) + JOHNNY_REMINDER_MINUTES
 	if _phase != ReplyPhase.IDLE:
 		_reply_timer.start(maxf(0.01, data.reply_delay))
 
@@ -80,6 +87,7 @@ func begin_shift(number: int, carryover: Dictionary = {}) -> void:
 	photo_opened = false
 	waiting_for_reply = false
 	typing = false
+	_reminder_due = -1
 	messages.clear()
 	_restore_blue_cat(carryover)
 	if is_blue_cat() and _blue_cat_reply != -1:
@@ -94,6 +102,7 @@ func offer() -> void:
 		return
 	_offered = true
 	waiting_for_reply = true
+	_reminder_due = session.minute + JOHNNY_REMINDER_MINUTES
 	_append(QUESTION)
 	message_received.emit()
 
@@ -131,6 +140,7 @@ func answer(angry: bool) -> void:
 	if not waiting_for_reply:
 		return
 	waiting_for_reply = false
+	_reminder_due = -1
 	typing = true
 	_angry = angry
 	_phase = ReplyPhase.TYPING
@@ -163,10 +173,10 @@ func _restore_blue_cat(data: Dictionary) -> void:
 		messages.assign(data.history)
 
 
-func update_blue_cat() -> void:
+func update_blue_cat(force: bool = false) -> void:
 	if _shift != 3 or session.is_ended() or _blue_cat_beat >= BLUE_CAT_MINUTES.size():
 		return
-	if typing or session.minute < maxi(BLUE_CAT_MINUTES[_blue_cat_beat], _blue_cat_last_beat + 32):
+	if typing or (not force and session.minute < maxi(BLUE_CAT_MINUTES[_blue_cat_beat], _blue_cat_last_beat + 32)):
 		return
 	var text: String
 	match _blue_cat_beat:
@@ -180,7 +190,21 @@ func update_blue_cat() -> void:
 				else "Можешь не отвечать. Я ещё напишу."
 	_blue_cat_beat += 1
 	_blue_cat_last_beat = session.minute
+	_reminder_due = session.minute + BLUE_CAT_REMINDER_MINUTES if _blue_cat_beat < BLUE_CAT_MINUTES.size() and not blue_cat_choices().is_empty() else -1
 	_append(text)
+	message_received.emit()
+
+
+func _remind_after_silence() -> void:
+	if _reminder_due < 0 or session.minute < _reminder_due or session.is_ended() or typing:
+		return
+	_reminder_due = -1
+	if waiting_for_reply:
+		_append("Ты тут?")
+	elif is_blue_cat() and not blue_cat_choices().is_empty():
+		_append("Ты ещё здесь?")
+	else:
+		return
 	message_received.emit()
 
 
@@ -206,6 +230,7 @@ func ask_blue_cat(index: int) -> void:
 	if index not in blue_cat_choices():
 		return
 	_blue_cat_asked.append(index)
+	_reminder_due = -1
 	_blue_cat_reply = index
 	blue_cat_contacted = true
 	typing = true
