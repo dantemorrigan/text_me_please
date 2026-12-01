@@ -1,10 +1,6 @@
 extends Control
 
-const SETTINGS_PATH := "user://menu_settings.cfg"
-const DEFAULT_MUSIC := 0.32
 const MUSIC_FADE_SECONDS := 1.8
-const DEFAULT_AMBIENCE := 0.13
-const DEFAULT_EFFECTS := 0.38
 
 const FOCUS_SOUND := preload("res://assets/audio/sfx/relay_tick.wav")
 const MOUSE_SOUND := preload("res://assets/audio/sfx/mouse_click.wav")
@@ -23,13 +19,6 @@ const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 @onready var no_save: Label = %NoSave
 @onready var settings_button: Button = %OpenSettings
 @onready var exit_button: Button = %Exit
-@onready var reset_settings_button: Button = %ResetSettings
-@onready var settings_back: Button = %SettingsBack
-@onready var music_slider: HSlider = %MusicVolume
-@onready var ambience_slider: HSlider = %AmbienceVolume
-@onready var effects_slider: HSlider = %EffectsVolume
-@onready var language_button: Button = %LanguageSelect
-@onready var settings_save_timer: Timer = %SettingsSaveTimer
 @onready var cursor: TextureRect = %Cursor
 @onready var music: AudioStreamPlayer = $Music
 @onready var focus_feedback: AudioStreamPlayer = %FocusFeedback
@@ -37,7 +26,11 @@ const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 @onready var terminal_feedback: AudioStreamPlayer = %TerminalFeedback
 @onready var hard_drive_boot: AudioStreamPlayer = %HardDriveBoot
 
-var settings_file := ConfigFile.new()
+## The shared settings file (GameSettings); the menu keeps the wallpaper and the language there too.
+var settings_file: ConfigFile:
+	get:
+		return GameSettings.file
+var settings_list: SettingsPanel
 var quitting := false
 var _starting_shift := false
 var desktop: DispatchDesktop
@@ -60,34 +53,26 @@ func _ready() -> void:
 		$Bezel.hide()
 		resized.connect(_layout_expanded_menu)
 		_layout_expanded_menu()
+	GameLog.start()
 	_load_settings()
+	GameSettings.track_crt($VHS)
+	GameSettings.track_crt($Gameplay/VHS)
 	_start_audio_loops()
-	music_slider.value_changed.connect(_on_volume_changed.bind(&"Music", "music"))
-	ambience_slider.value_changed.connect(_on_volume_changed.bind(&"Ambience", "ambience"))
-	effects_slider.value_changed.connect(_on_volume_changed.bind(&"Effects", "effects"))
-	settings_save_timer.timeout.connect(_save_settings)
-	settings_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
 	_build_pause_menu()
-	_setup_language_button()
+	_build_settings_list()
 
 	_build_save_panel()
 	start_button.pressed.connect(_request_new_shift)
 	continue_button.pressed.connect(_show_saves)
 	settings_button.pressed.connect(_open_settings)
 	exit_button.pressed.connect(_exit_game)
-	reset_settings_button.pressed.connect(_reset_settings)
-	settings_back.pressed.connect(_show_main.bind(settings_button))
 	_show_main(start_button)
 
-	for button in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back, language_button]:
+	for button in [start_button, continue_button, settings_button, exit_button]:
 		if not OS.has_feature("android"):
 			button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
-	for control in [start_button, continue_button, settings_button, exit_button, reset_settings_button, settings_back,
-			language_button, music_slider, ambience_slider, effects_slider]:
-		control.focus_entered.connect(focus_feedback.play)
-	for slider in [music_slider, ambience_slider, effects_slider]:
-		slider.gui_input.connect(_on_slider_input.bind(slider))
+		button.focus_entered.connect(focus_feedback.play)
 	get_viewport().gui_focus_changed.connect(_move_cursor)
 	_blink_logo()
 
@@ -150,9 +135,7 @@ func _notification(what: int) -> void:
 			NOTIFICATION_APPLICATION_PAUSED:
 				if is_instance_valid(desktop):
 					desktop.save_automatically()
-				if not settings_save_timer.is_stopped():
-					settings_save_timer.stop()
-					_save_settings()
+				_flush_settings()
 				# Leaving the app mid-shift lands on the pause menu when the player comes back.
 				if not open_pause():
 					get_tree().paused = true
@@ -172,7 +155,9 @@ func _android_back() -> void:
 		pause_menu.back()
 	elif is_instance_valid(desktop):
 		desktop.android_back()
-	elif settings_panel.visible or save_panel.visible:
+	elif settings_panel.visible:
+		settings_list.back()
+	elif save_panel.visible:
 		_show_main(settings_button)
 	elif main_panel.visible:
 		_exit_game()
@@ -186,9 +171,7 @@ func _exit_game() -> void:
 	if is_instance_valid(desktop):
 		desktop.save_automatically()
 		desktop.stop_audio()
-	if not settings_save_timer.is_stopped():
-		settings_save_timer.stop()
-		_save_settings()
+	_flush_settings()
 	exit_button.disabled = true
 	await get_tree().create_timer(0.1).timeout
 	_stop_menu_music()
@@ -201,7 +184,7 @@ func _exit_game() -> void:
 
 
 func _unhandled_input(event: InputEvent) -> void:
-	if event.is_action_pressed("ui_cancel") and (settings_panel.visible or save_panel.visible):
+	if event.is_action_pressed("ui_cancel") and save_panel.visible:
 		get_viewport().set_input_as_handled()
 		_show_main(settings_button)
 
@@ -218,8 +201,35 @@ func _show_main(focus_button: Button) -> void:
 
 func _open_settings() -> void:
 	main_panel.hide()
+	header.hide()
+	settings_list.show_list()
 	settings_panel.show()
-	music_slider.grab_focus()
+	_fit_settings_list.call_deferred()
+	settings_list.focus_first()
+
+
+## Autowrapped hints report a wide minimum size for one frame; pin the list to its slot.
+func _fit_settings_list() -> void:
+	TerminalUI.place(settings_list, 112, 34, 576, 530)
+
+
+func _build_settings_list() -> void:
+	settings_list = SettingsPanel.new()
+	settings_list.font_size = 22
+	settings_list.caption_width = 250
+	settings_list.row_height = 42
+	settings_list.list_height = 400
+	settings_panel.add_child(settings_list)
+	_fit_settings_list()
+	settings_list.back_requested.connect(_show_main.bind(settings_button))
+	settings_list.focus_sound.connect(focus_feedback.play)
+	settings_list.press_sound.connect(func(by_mouse: bool) -> void:
+		_play_feedback(MOUSE_SOUND if by_mouse else KEY_SOUND))
+
+
+func _flush_settings() -> void:
+	if is_instance_valid(settings_list):
+		settings_list.flush()
 
 
 func _request_new_shift() -> void:
@@ -409,22 +419,8 @@ func _return_to_title_from_pause() -> void:
 		desktop.system.return_title()
 
 
-func volume(key: String) -> float:
-	var defaults := {"music": DEFAULT_MUSIC, "ambience": DEFAULT_AMBIENCE, "effects": DEFAULT_EFFECTS}
-	return float(settings_file.get_value("audio", key, defaults[key]))
-
-
-func set_volume(key: String, value: float) -> void:
-	var slider: HSlider = {"music": music_slider, "ambience": ambience_slider, "effects": effects_slider}[key]
-	slider.value = value
-
-
-func language_info() -> Dictionary:
-	return GameLocale.info(GameLocale.current())
-
-
-func change_language(step: int) -> void:
-	_change_language(step)
+## The pause menu tells the host about a language switch so the shift refreshes its texts on resume.
+func note_language_changed() -> void:
 	_language_switched = true
 
 
@@ -526,81 +522,8 @@ func _play_feedback(sound: AudioStream) -> void:
 
 
 func _load_settings() -> void:
-	settings_file.load(SETTINGS_PATH)
+	GameSettings.load_settings()
 	GameLocale.load_from(settings_file)
-	_apply_audio_settings()
-
-
-func _setup_language_button() -> void:
-	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-		var style := language_button.get_theme_stylebox(state).duplicate() as StyleBox
-		style.content_margin_left = 16.0
-		language_button.add_theme_stylebox_override(state, style)
-	language_button.add_theme_constant_override("h_separation", 14)
-	language_button.pressed.connect(_change_language.bind(1))
-	language_button.gui_input.connect(_on_language_input)
-	_show_language()
-
-
-func _show_language() -> void:
-	var language := GameLocale.info(GameLocale.current())
-	language_button.text = language.name
-	language_button.icon = language.flag
-	language_button.accessibility_name = "%s: %s" % [tr("Language"), language.name]
-
-
-func _change_language(step: int) -> void:
-	var code := GameLocale.cycle(GameLocale.current(), step)
-	GameLocale.apply(code)
-	settings_file.set_value(GameLocale.SECTION, GameLocale.KEY, code)
-	_show_language()
-	settings_save_timer.stop()
-	_save_settings()
-
-
-func _on_language_input(event: InputEvent) -> void:
-	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
-		if event.is_action_pressed(direction[0]):
-			_play_feedback(KEY_SOUND)
-			_change_language(direction[1])
-			language_button.accept_event()
-			return
-
-
-func _reset_settings() -> void:
-	settings_file.set_value("audio", "music", DEFAULT_MUSIC)
-	settings_file.set_value("audio", "ambience", DEFAULT_AMBIENCE)
-	settings_file.set_value("audio", "effects", DEFAULT_EFFECTS)
-	_apply_audio_settings()
-	settings_save_timer.stop()
-	_save_settings()
-
-
-func _apply_audio_settings() -> void:
-	music_slider.set_value_no_signal(float(settings_file.get_value("audio", "music", DEFAULT_MUSIC)))
-	ambience_slider.set_value_no_signal(float(settings_file.get_value("audio", "ambience", DEFAULT_AMBIENCE)))
-	effects_slider.set_value_no_signal(float(settings_file.get_value("audio", "effects", DEFAULT_EFFECTS)))
-	_set_bus_volume(&"Music", music_slider.value)
-	_set_bus_volume(&"Ambience", ambience_slider.value)
-	_set_bus_volume(&"Effects", effects_slider.value)
-
-
-func _on_volume_changed(value: float, bus_name: StringName, key: String) -> void:
-	_set_bus_volume(bus_name, value)
-	settings_file.set_value("audio", key, value)
-	settings_save_timer.start()
-
-
-func _set_bus_volume(bus_name: StringName, value: float) -> void:
-	var bus := AudioServer.get_bus_index(bus_name)
-	AudioServer.set_bus_mute(bus, is_zero_approx(value))
-	AudioServer.set_bus_volume_db(bus, linear_to_db(maxf(value, 0.001)))
-
-
-func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
-	if event is InputEventPanGesture:
-		slider.value -= event.delta.y * 0.02
-		slider.accept_event()
 
 
 func _on_wallpaper_changed(id: String) -> void:
@@ -609,6 +532,4 @@ func _on_wallpaper_changed(id: String) -> void:
 
 
 func _save_settings() -> void:
-	var error := settings_file.save(SETTINGS_PATH)
-	if error != OK:
-		push_warning("Could not save menu settings: %s" % error_string(error))
+	GameSettings.save()

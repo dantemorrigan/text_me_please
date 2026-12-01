@@ -444,7 +444,7 @@ func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool =
 		line.add_child(icon)
 	var name := TerminalUI.label(line, tr(crew.id), font_size, true)
 	if use_icon:
-		var name_width := TerminalUI.BOLD.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+		var name_width := TerminalUI.BOLD.get_string_size(name.text, HORIZONTAL_ALIGNMENT_LEFT, -1, GameSettings.font(font_size)).x
 		name.custom_minimum_size.x = ceilf(name_width)
 	TerminalUI.label(line, "—", font_size)
 	var status := TerminalUI.status_label(line, session.crew_status_label(crew.status), crew.status, font_size)

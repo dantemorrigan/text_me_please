@@ -56,7 +56,7 @@ func _init(desktop: DispatchDesktop) -> void:
 
 
 func build() -> void:
-	voice = _player(&"Effects")
+	voice = _player(&"Voices")
 	for profile in VOICE_PROFILES:
 		for size in VOICE_SIZES:
 			_phone_voices[profile + "_" + size] = _voice_bank(profile, size)

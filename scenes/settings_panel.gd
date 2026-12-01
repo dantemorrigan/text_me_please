@@ -1,0 +1,407 @@
+class_name SettingsPanel
+extends VBoxContainer
+## The settings list shared by the title screen and the pause menu: volumes (music, ambience,
+## effects, voices), CRT strength, screen shake, text size, softened scares, language and the
+## "Report a Problem" page. Values live in GameSettings and apply at once; saving is debounced.
+## Built in code; every string goes through tr() (see docs/LOCALIZATION.md).
+
+signal back_requested
+signal language_changed
+## Hosts play their own UI sounds: a tick when focus moves, a click or key on press.
+signal focus_sound
+signal press_sound(by_mouse: bool)
+
+const INK := Color(0.68, 0.80, 0.71, 1)
+const BRIGHT := Color(0.86, 0.94, 0.80, 1)
+const MUTED := Color(0.48, 0.60, 0.53, 1)
+const AMBER := Color("#e8c383")
+const SAVE_DELAY := 0.25
+
+## Layout knobs set by the host before the panel enters the tree.
+var font_size := 22
+var caption_width := 230.0
+var row_height := 44.0
+var list_height := 380.0
+var show_title := true
+
+var page := "list"
+var _scroll: ScrollContainer
+var _list: VBoxContainer
+var _status: Label
+var _save_timer: Timer
+var _first_focus: Control
+
+
+func _init() -> void:
+	name = "SettingsPanel"
+	add_theme_constant_override("separation", 10)
+
+
+func _ready() -> void:
+	_save_timer = Timer.new()
+	_save_timer.one_shot = true
+	_save_timer.wait_time = SAVE_DELAY
+	_save_timer.process_mode = Node.PROCESS_MODE_ALWAYS
+	_save_timer.timeout.connect(GameSettings.save)
+	add_child(_save_timer, false, Node.INTERNAL_MODE_FRONT)
+	tree_exiting.connect(flush)
+	show_list()
+
+
+## Saves right away when a change is still waiting for the debounce timer.
+func flush() -> void:
+	if is_instance_valid(_save_timer) and not _save_timer.is_stopped():
+		_save_timer.stop()
+		GameSettings.save()
+
+
+func focus_first() -> void:
+	if is_instance_valid(_first_focus):
+		_first_focus.grab_focus()
+
+
+## Esc / Android back: leaves the report page first, then asks the host to close the panel.
+func back() -> void:
+	if page == "report":
+		show_list()
+		_focus_button_with_meta("report")
+	else:
+		flush()
+		back_requested.emit()
+
+
+func _unhandled_input(event: InputEvent) -> void:
+	if is_visible_in_tree() and event.is_action_pressed("ui_cancel"):
+		get_viewport().set_input_as_handled()
+		press_sound.emit(false)
+		back()
+
+
+func _clear() -> void:
+	_status = null
+	_first_focus = null
+	for child in get_children():
+		remove_child(child)
+		child.queue_free()
+
+
+# --- Main list ----------------------------------------------------------------------------------
+
+func show_list() -> void:
+	page = "list"
+	_clear()
+	if show_title:
+		_title(tr("Settings"))
+	_scroll = ScrollContainer.new()
+	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	_scroll.follow_focus = true
+	if OS.has_feature("mobile"):
+		_scroll.scroll_deadzone = 12
+	_scroll.custom_minimum_size.y = list_height
+	_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(_scroll)
+	var gutter := MarginContainer.new()
+	gutter.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	gutter.add_theme_constant_override("margin_right", 14)
+	_scroll.add_child(gutter)
+	_list = VBoxContainer.new()
+	_list.add_theme_constant_override("separation", 6)
+	gutter.add_child(_list)
+
+	_section(tr("Sound"))
+	for entry in GameSettings.VOLUMES:
+		var slider := _slider(tr(entry[2]), GameSettings.volume(entry[1]))
+		slider.value_changed.connect(_on_volume.bind(entry[1]))
+		slider.set_meta("setting", entry[1])
+		if _first_focus == null:
+			_first_focus = slider
+	_section(tr("Screen"))
+	var crt := _slider(tr("CRT effect"), GameSettings.crt_strength())
+	crt.value_changed.connect(_on_display.bind("crt"))
+	crt.set_meta("setting", "crt")
+	var shake := _slider(tr("Screen shake"), GameSettings.shake_strength())
+	shake.value_changed.connect(_on_display.bind("shake"))
+	shake.set_meta("setting", "shake")
+	var text_size := _choice(tr("Text size"), _text_scale_name(), _cycle_text_scale)
+	text_size.set_meta("setting", "text_scale")
+	_section(tr("Comfort"))
+	var soften := _choice(tr("Soften scares"), _on_off(GameSettings.soften_scares()), _toggle_soften)
+	soften.set_meta("setting", "soften_scares")
+	_paint_toggle(soften, GameSettings.soften_scares())
+	_hint(tr("Quieter scare sounds, fewer flashes and calmer jump scares. The story stays the same."))
+	var language := GameLocale.info(GameLocale.current())
+	var language_button := _choice(tr("Language"), language.name, _change_language)
+	language_button.icon = language.flag
+	language_button.expand_icon = false
+	language_button.add_theme_constant_override("h_separation", 12)
+	language_button.set_meta("setting", "language")
+	language_button.accessibility_name = "%s: %s" % [tr("Language"), language.name]
+	_section(tr("Support"))
+	var report := _choice(tr("Found a bug?"), tr("Report a Problem"), _show_report)
+	report.set_meta("setting", "report")
+
+	var footer := HBoxContainer.new()
+	footer.add_theme_constant_override("separation", 14)
+	add_child(footer)
+	var defaults := _button(footer, tr("Defaults"), _reset)
+	defaults.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	var back_button := _button(footer, tr("Back"), back)
+	back_button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	back_button.set_meta("setting", "back")
+
+
+func _title(text: String) -> Label:
+	var label := _text(self, text, font_size + 6, BRIGHT)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	return label
+
+
+func _section(text: String) -> void:
+	var label := _text(_list, text.to_upper(), maxi(12, font_size - 8), MUTED)
+	label.custom_minimum_size.y = 22
+	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+
+
+func _hint(text: String) -> void:
+	var label := _text(_list, text, maxi(12, font_size - 8), MUTED)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+
+
+func _text(parent: Node, text: String, size: int, color: Color) -> Label:
+	var label := Label.new()
+	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	label.text = text
+	label.add_theme_font_size_override("font_size", size)
+	label.add_theme_color_override("font_color", color)
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	parent.add_child(label)
+	return label
+
+
+func _line(caption: String) -> HBoxContainer:
+	var line := HBoxContainer.new()
+	line.add_theme_constant_override("separation", 14)
+	line.custom_minimum_size.y = row_height
+	_list.add_child(line)
+	var label := _text(line, caption, font_size, INK)
+	label.custom_minimum_size.x = caption_width
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.size_flags_vertical = Control.SIZE_FILL
+	label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	label.clip_text = true
+	return line
+
+
+func _slider(caption: String, current: float) -> HSlider:
+	var slider := HSlider.new()
+	slider.max_value = 1.0
+	slider.step = 0.01
+	slider.set_value_no_signal(current)
+	slider.focus_mode = Control.FOCUS_ALL
+	slider.custom_minimum_size = Vector2(180, row_height)
+	slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	slider.accessibility_name = caption
+	slider.focus_entered.connect(focus_sound.emit)
+	slider.gui_input.connect(_on_slider_input.bind(slider))
+	_line(caption).add_child(slider)
+	return slider
+
+
+func _choice(caption: String, value: String, action: Callable) -> Button:
+	var button := _button(_line(caption), value, action)
+	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	button.accessibility_name = "%s: %s" % [caption, value]
+	return button
+
+
+func _button(parent: Node, text: String, action: Callable) -> Button:
+	var button := Button.new()
+	button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	button.text = text
+	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	button.custom_minimum_size.y = row_height
+	button.add_theme_font_size_override("font_size", font_size)
+	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	button.clip_text = true
+	parent.add_child(button)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		var style := button.get_theme_stylebox(state, "Button")
+		if style != null:
+			style = style.duplicate() as StyleBox
+			style.content_margin_left = 16.0
+			button.add_theme_stylebox_override(state, style)
+	button.pressed.connect(action)
+	button.focus_entered.connect(focus_sound.emit)
+	button.gui_input.connect(_on_button_input.bind(button))
+	if not OS.has_feature("mobile"):
+		button.mouse_entered.connect(button.grab_focus)
+	return button
+
+
+func _on_button_input(event: InputEvent, button: Button) -> void:
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT and event.pressed:
+		press_sound.emit(true)
+	elif event.is_action_pressed("ui_accept"):
+		press_sound.emit(false)
+	var setting := str(button.get_meta("setting", ""))
+	if setting not in ["text_scale", "language", "soften_scares"]:
+		return
+	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
+		if event.is_action_pressed(direction[0]):
+			button.accept_event()
+			press_sound.emit(false)
+			match setting:
+				"text_scale":
+					_cycle_text_scale(direction[1])
+				"language":
+					_change_language(direction[1])
+				"soften_scares":
+					_toggle_soften()
+			return
+
+
+func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
+	if event is InputEventPanGesture:
+		slider.value -= event.delta.y * 0.02
+		slider.accept_event()
+
+
+func _focus_button_with_meta(setting: String) -> void:
+	for control: Control in find_children("*", "Control", true, false):
+		if str(control.get_meta("setting", "")) == setting:
+			control.grab_focus()
+			return
+
+
+func _queue_save() -> void:
+	if is_instance_valid(_save_timer):
+		_save_timer.start()
+
+
+# --- Actions ------------------------------------------------------------------------------------
+
+func _on_volume(value: float, key: String) -> void:
+	GameSettings.set_volume(key, value)
+	_queue_save()
+
+
+func _on_display(value: float, key: String) -> void:
+	GameSettings.set_value("display", key, value)
+	_queue_save()
+
+
+func _text_scale_name() -> String:
+	return tr(GameSettings.TEXT_SCALES[GameSettings.text_scale_index()][1])
+
+
+func _on_off(on: bool) -> String:
+	return tr("On") if on else tr("Off")
+
+
+func _paint_toggle(button: Button, on: bool) -> void:
+	for state in ["font_color", "font_focus_color", "font_hover_color"]:
+		if on:
+			button.add_theme_color_override(state, AMBER)
+		else:
+			button.remove_theme_color_override(state)
+
+
+func _cycle_text_scale(step: int = 1) -> void:
+	var steps := GameSettings.TEXT_SCALES.size()
+	var index := posmod(GameSettings.text_scale_index() + step, steps)
+	GameSettings.set_value("display", "text_scale", GameSettings.TEXT_SCALES[index][0])
+	_queue_save()
+	_refresh_choice("text_scale", _text_scale_name())
+
+
+func set_soften_scares(on: bool) -> void:
+	GameSettings.set_value("accessibility", "soften_scares", on)
+	_queue_save()
+
+
+func _toggle_soften() -> void:
+	set_soften_scares(not GameSettings.soften_scares())
+	var button := _refresh_choice("soften_scares", _on_off(GameSettings.soften_scares()))
+	if button != null:
+		_paint_toggle(button, GameSettings.soften_scares())
+
+
+func change_language(step: int = 1) -> void:
+	_change_language(step)
+
+
+func _change_language(step: int = 1) -> void:
+	var code := GameLocale.cycle(GameLocale.current(), step)
+	GameLocale.apply(code)
+	GameSettings.file.set_value(GameLocale.SECTION, GameLocale.KEY, code)
+	flush()
+	GameSettings.save()
+	var scroll := _scroll.scroll_vertical if is_instance_valid(_scroll) else 0
+	show_list()
+	_scroll.set_deferred("scroll_vertical", scroll)
+	_focus_button_with_meta("language")
+	language_changed.emit()
+
+
+func _refresh_choice(setting: String, value: String) -> Button:
+	for button: Button in find_children("*", "Button", true, false):
+		if str(button.get_meta("setting", "")) == setting:
+			button.text = value
+			return button
+	return null
+
+
+func _reset() -> void:
+	GameSettings.reset()
+	_queue_save()
+	show_list()
+	_focus_button_with_meta("back")
+
+
+# --- Report a problem ---------------------------------------------------------------------------
+
+func _show_report() -> void:
+	page = "report"
+	_clear()
+	_title(tr("Report a Problem"))
+	var body := VBoxContainer.new()
+	body.add_theme_constant_override("separation", 8)
+	add_child(body)
+	var intro := _text(body, tr("Found a bug? Send us a short report: game version, system, language and the last lines of the log. No personal data."),
+		maxi(14, font_size - 4), INK)
+	intro.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	var send := _button(body, "> " + tr("Send by e-mail"), _send_mail)
+	_first_focus = send
+	_button(body, "> " + tr("Copy report"), _copy_report)
+	if BugReport.can_open_log_folder():
+		_button(body, "> " + tr("Open log folder"), _open_logs)
+	var path := _text(body, "%s\n%s" % [tr("Log file:"), GameLog.log_path()], maxi(12, font_size - 9), MUTED)
+	path.autowrap_mode = TextServer.AUTOWRAP_ARBITRARY
+	_status = _text(body, "", maxi(13, font_size - 7), AMBER)
+	_status.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	_button(body, "< " + tr("Back"), back)
+	send.grab_focus()
+
+
+func _send_mail() -> void:
+	var error := BugReport.open_mail("bug")
+	if error == OK:
+		_say(tr("Your mail app should open with the report. Add a few words about what happened."))
+	else:
+		BugReport.copy_report()
+		_say(tr("Could not open a mail app. The report is copied: send it to %s.") % GameLinks.FEEDBACK_EMAIL)
+
+
+func _copy_report() -> void:
+	BugReport.copy_report()
+	_say(tr("Report copied. Send it to %s.") % GameLinks.FEEDBACK_EMAIL)
+
+
+func _open_logs() -> void:
+	if BugReport.open_log_folder() != OK:
+		_say(tr("Could not open the folder. The path is shown above."))
+
+
+func _say(text: String) -> void:
+	if is_instance_valid(_status):
+		_status.text = text

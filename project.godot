@@ -11,10 +11,17 @@ config_version=5
 [application]
 
 config/name="Text Me Please"
+config/version="1.0-demo"
 run/main_scene="res://scenes/studio_intro.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
 run/max_fps=60
 boot_splash/show_image=false
+
+[debug]
+
+file_logging/enable_file_logging=true
+file_logging/enable_file_logging.pc=true
+file_logging/max_log_files=5
 
 [display]
 

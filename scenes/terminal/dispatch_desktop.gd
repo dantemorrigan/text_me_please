@@ -173,6 +173,7 @@ func _ready() -> void:
 		session.restore(loaded_shift.session)
 		surveillance.restore(loaded_shift.cameras)
 	theme = TerminalUI.make_theme()
+	add_to_group(GameSettings.DISPLAY_GROUP)
 	clip_contents = true
 	_notifications = DispatchNotifications.new()
 	add_child(_notifications)
@@ -374,6 +375,12 @@ func request_pause() -> void:
 
 
 ## Re-reads translated captions after the language was switched from the pause menu.
+## Text size changed in Settings (GameSettings.DISPLAY_GROUP): new base font, open pages rebuilt.
+func apply_display_settings() -> void:
+	theme.default_font_size = GameSettings.font(15)
+	refresh_language()
+
+
 func refresh_language() -> void:
 	if not active_app.is_empty():
 		window_title.text = tr(active_app)

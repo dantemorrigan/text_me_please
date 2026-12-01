@@ -6,6 +6,7 @@ const DesktopDialogs := preload("res://scenes/terminal/desktop/desktop_dialogs.g
 const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_developer.gd")
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
+const TOUCH_TRAY_EXTRA := 12.0
 const STAND_BUTTON_WIDTH := 189.0
 const CLOCK_WIDTH := 171.0
 const NEEDS_WIDTH := 136.0
@@ -187,19 +188,22 @@ func _layout_taskbar() -> void:
 	var top := taskbar_top()
 	var button_y := top + (TASKBAR_HEIGHT - TASKBAR_BUTTON_HEIGHT) * 0.5
 	var clock_left := d.base.size.x - MARGIN - 8.0 - CLOCK_WIDTH
-	var call_left := clock_left - 34.0
+	# Touch screens get wider tray buttons: the call and ⚡ buttons are too narrow for a finger.
+	var touch_extra := TOUCH_TRAY_EXTRA if OS.has_feature("mobile") else 0.0
+	var call_left := clock_left - 34.0 - touch_extra
 	TerminalUI.place(d._taskbar, MARGIN, top, d.base.size.x - 2 * MARGIN, TASKBAR_HEIGHT)
 	TerminalUI.place(d.main_button, MARGIN + 8, button_y, 92, TASKBAR_BUTTON_HEIGHT)
-	TerminalUI.place(d.call_button, call_left, button_y, 29, TASKBAR_BUTTON_HEIGHT)
+	TerminalUI.place(d.call_button, call_left, button_y, 29 + touch_extra, TASKBAR_BUTTON_HEIGHT)
 	TerminalUI.place(d._clock_well, clock_left, button_y, CLOCK_WIDTH, 33)
 	var task_left := d.main_button.position.x + d.main_button.size.x + 7.0
 	var task_right := call_left - 4.0
 	if d.play_night_one:
 		var needs_left := call_left - NEEDS_WIDTH - 5.0
-		var power_left := needs_left - d.monitor.TRAY_WIDTH - 4.0
+		var power_width: float = d.monitor.TRAY_WIDTH + touch_extra
+		var power_left := needs_left - power_width - 4.0
 		var stand_left := power_left - STAND_BUTTON_WIDTH - 4.0
 		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, TASKBAR_BUTTON_HEIGHT)
-		TerminalUI.place(d.monitor.tray, power_left, button_y, d.monitor.TRAY_WIDTH, TASKBAR_BUTTON_HEIGHT)
+		TerminalUI.place(d.monitor.tray, power_left, button_y, power_width, TASKBAR_BUTTON_HEIGHT)
 		TerminalUI.place(d._stand_button, stand_left, button_y, STAND_BUTTON_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		task_right = stand_left - 3.0
 	_slots_width = task_right - task_left

@@ -5,8 +5,8 @@ extends Control
 ## AudioStreamPlayer of the shift stand still and the desktop gets no input. Only this overlay keeps
 ## processing (PROCESS_MODE_ALWAYS). Strings go through tr(); see docs/LOCALIZATION.md.
 ##
-## The host (main_menu.gd) owns the settings file and answers volume(key), set_volume(key, value),
-## change_language(step) and language_info(); it listens to title_requested.
+## Settings come from the shared SettingsPanel (GameSettings). The host (main_menu.gd) listens to
+## title_requested and gets note_language_changed() after a language switch.
 
 signal title_requested
 signal resumed
@@ -14,7 +14,6 @@ signal resumed
 const MOUSE_SOUND := preload("res://assets/audio/sfx/mouse_click.wav")
 const KEY_SOUND := preload("res://assets/audio/sfx/key_enter.wav")
 const FOCUS_SOUND := preload("res://assets/audio/sfx/relay_tick.wav")
-const VOLUMES := [["Music", "music"], ["Ambience", "ambience"], ["Effects", "effects"]]
 const INK := Color(0.68, 0.80, 0.71, 1)
 const BRIGHT := Color(0.86, 0.94, 0.80, 1)
 const AMBER := Color("#e8c383")
@@ -28,6 +27,8 @@ var _stream_states: Dictionary = {}
 var _feedback: AudioStreamPlayer
 var _focus_feedback: AudioStreamPlayer
 var _blink: Tween
+var _frame: PanelContainer
+var _settings: SettingsPanel
 
 
 func _init() -> void:
@@ -58,6 +59,7 @@ func _ready() -> void:
 	frame.add_theme_stylebox_override("panel", style)
 	frame.custom_minimum_size = Vector2(460, 0)
 	center.add_child(frame)
+	_frame = frame
 	_body = VBoxContainer.new()
 	_body.add_theme_constant_override("separation", 12)
 	frame.add_child(_body)
@@ -113,6 +115,8 @@ func back() -> void:
 	_play(KEY_SOUND)
 	if page == "main":
 		resume()
+	elif page == "settings" and is_instance_valid(_settings):
+		_settings.back()
 	else:
 		_show_main()
 
@@ -136,6 +140,10 @@ func _audio_players(node: Node) -> Array[Node]:
 
 func _clear() -> void:
 	_stop_blink()
+	_frame.custom_minimum_size.x = 460
+	if is_instance_valid(_settings):
+		_settings.flush()
+	_settings = null
 	for child in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
@@ -192,64 +200,26 @@ func _show_main() -> void:
 func _show_settings() -> void:
 	page = "settings"
 	_clear()
-	_heading(tr("Settings"))
-	var first: Control
-	for entry: Array in VOLUMES:
-		var line := HBoxContainer.new()
-		line.add_theme_constant_override("separation", 14)
-		_body.add_child(line)
-		var caption := Label.new()
-		caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-		caption.text = tr(entry[0])
-		caption.custom_minimum_size.x = 150
-		caption.add_theme_font_size_override("font_size", 20)
-		line.add_child(caption)
-		var slider := HSlider.new()
-		slider.max_value = 1.0
-		slider.step = 0.01
-		slider.custom_minimum_size = Vector2(220, 40)
-		slider.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-		slider.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-		slider.value = float(host.volume(entry[1]))
-		slider.value_changed.connect(func(value: float) -> void: host.set_volume(entry[1], value))
-		slider.focus_entered.connect(_focus_feedback.play)
-		line.add_child(slider)
-		if first == null:
-			first = slider
-	var language_line := HBoxContainer.new()
-	language_line.add_theme_constant_override("separation", 14)
-	_body.add_child(language_line)
-	var language_caption := Label.new()
-	language_caption.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	language_caption.text = tr("Language")
-	language_caption.custom_minimum_size.x = 150
-	language_caption.add_theme_font_size_override("font_size", 20)
-	language_line.add_child(language_caption)
-	var language: Dictionary = host.language_info()
-	var language_button := _button(language_line, language.name, _change_language.bind(1))
-	language_button.icon = language.flag
-	language_button.expand_icon = false
-	language_button.add_theme_constant_override("h_separation", 12)
-	language_button.gui_input.connect(_on_language_input.bind(language_button))
-	_button(_body, "< " + tr("Back"), _show_main)
-	first.grab_focus()
+	_frame.custom_minimum_size.x = minf(620.0, get_viewport_rect().size.x - 40.0)
+	_settings = SettingsPanel.new()
+	_settings.font_size = 20
+	_settings.caption_width = 220
+	_settings.row_height = 42
+	_settings.list_height = clampf(get_viewport_rect().size.y - 250.0, 200.0, 420.0)
+	_settings.back_requested.connect(_show_main)
+	_settings.language_changed.connect(func() -> void:
+		if host != null and host.has_method("note_language_changed"):
+			host.note_language_changed())
+	_settings.focus_sound.connect(_focus_feedback.play)
+	_settings.press_sound.connect(func(by_mouse: bool) -> void: _play(MOUSE_SOUND if by_mouse else KEY_SOUND))
+	_body.add_child(_settings)
+	_settings.focus_first()
 
 
 func _change_language(step: int) -> void:
-	host.change_language(step)
-	_show_settings()
-	for button: Button in _body.find_children("*", "Button", true, false):
-		if button.icon != null:
-			button.grab_focus()
-
-
-func _on_language_input(event: InputEvent, button: Button) -> void:
-	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
-		if event.is_action_pressed(direction[0]):
-			button.accept_event()
-			_play(KEY_SOUND)
-			_change_language(direction[1])
-			return
+	if page != "settings" or not is_instance_valid(_settings):
+		_show_settings()
+	_settings.change_language(step)
 
 
 func _show_title_confirm() -> void:

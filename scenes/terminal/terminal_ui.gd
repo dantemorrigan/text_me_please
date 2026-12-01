@@ -83,7 +83,7 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 	message.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	message.add_theme_font_override("normal_font", SANS)
 	message.add_theme_font_override("bold_font", BOLD)
-	message.add_theme_font_size_override("normal_font_size", text_size)
+	message.add_theme_font_size_override("normal_font_size", GameSettings.font(text_size))
 	message.add_theme_color_override("default_color", INK)
 	body.add_child(message)
 	message.add_text(value.substr(0, at))
@@ -97,7 +97,9 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 static func make_theme() -> Theme:
 	var theme := Theme.new()
 	theme.default_font = SANS
-	theme.default_font_size = 15
+	theme.default_font_size = GameSettings.font(15)
+	# Taskbar buttons have fixed widths, so they keep the base size whatever the text size setting.
+	theme.set_font_size("font_size", "TaskButton", 15)
 	theme.set_color("font_color", "Label", INK)
 	for properties in [
 		["Button", "button", 8, 9],
@@ -190,7 +192,7 @@ static func label(parent: Node, text: String, size: int = 15, strong: bool = fal
 	var result := Label.new()
 	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	result.text = text
-	result.add_theme_font_size_override("font_size", size)
+	result.add_theme_font_size_override("font_size", GameSettings.font(size))
 	if strong:
 		result.add_theme_font_override("font", BOLD)
 	result.mouse_filter = Control.MOUSE_FILTER_IGNORE
