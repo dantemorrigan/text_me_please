@@ -1193,3 +1193,42 @@ msgstr "Свернуть все окна (Ctrl+D)"
 
 msgid "Minimise all windows"
 msgstr "Свернуть все окна"
+
+msgid "Next  ▶"
+msgstr "Дальше  ▶"
+
+msgid "%s · step %d of %d"
+msgstr "%s · шаг %d из %d"
+
+msgid "Do it, and the briefing moves on by itself."
+msgstr "Сделай это, и инструктаж продолжится сам."
+
+msgid "Alertness"
+msgstr "Бодрость"
+
+msgid "Fullness"
+msgstr "Сытость"
+
+msgid "Water"
+msgstr "Вода"
+
+msgid "Drink coffee"
+msgstr "Выпей кофе"
+
+msgid "Have a bite"
+msgstr "Перекуси"
+
+msgid "Drink water"
+msgstr "Попей воды"
+
+msgid "fine"
+msgstr "в норме"
+
+msgid "nearly empty"
+msgstr "на исходе"
+
+msgid "low"
+msgstr "мало"
+
+msgid "Each supply refills its own bar: water, a sandwich or coffee."
+msgstr "Каждый запас пополняет свою шкалу: вода, бутерброд или кофе."

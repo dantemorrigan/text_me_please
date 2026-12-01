@@ -1223,11 +1223,11 @@ msgstr "The cold water is back. Thank you!"
 msgid "Доброй ночи. Ну что, выпросил спокойную работу? Поздравляю! Теперь у тебя самые спокойные часы – до 6 утра. Заявки приходят сюда, адрес уже в обращении. Если дом звонил раньше, его прошлые заявки будут в «Справочнике»."
 msgstr "Good evening. So, you talked your way into a quiet job? Congratulations! Now you've got the calmest hours there are, until 6 AM. Cases come in here, the address is already in the report. If the building has called before, its old cases will be in the Directory."
 
-msgid "Здесь появляются заявки из звонков и чатов. Цифра на строке — непрочитанные сообщения."
-msgstr "Cases from calls and chats show up here. The number on a row is unread messages."
+msgid "Слева очередь заявок. Пока она пуста: первая заявка придёт сама после инструктажа. Цифра на строке — непрочитанные сообщения."
+msgstr "The case queue is on the left. It's empty for now: the first case arrives on its own after the briefing. The number on a row is unread messages."
 
-msgid "Когда поступит заявка, открой её слева. Здесь можно читать чат и задавать вопросы."
-msgstr "When a case comes in, open it on the left. Here you can read the chat and ask questions."
+msgid "Когда поступит заявка, нажми на неё в очереди. Здесь откроется переписка с жильцом и вопросы к нему."
+msgstr "When a case comes in, click it in the queue. The chat with the resident and your questions open here."
 
 msgid "Справа адрес и контакты. Здесь же твоя заметка и кнопка отправки бригады."
 msgstr "The address and contacts are on the right. Your note and the button to send a crew are here too."
@@ -1262,11 +1262,14 @@ msgstr "One last thing. It's a long shift, look after yourself: water, food and 
 msgid "Потребности"
 msgstr "Needs"
 
-msgid "Три значка внизу: жажда, голод и сон. Когда шкала краснеет, пора сделать перерыв."
-msgstr "Three icons at the bottom: thirst, hunger and sleep. When a bar turns red, it's time for a break."
+msgid "Это твоё состояние. Кружка — бодрость, бутерброд — сытость, стакан — вода. Батарейки садятся всю смену."
+msgstr "This is how you're holding up. The mug is alertness, the sandwich is fullness, the glass is water. The batteries drain all shift."
 
-msgid "Нажми «Встать из-за стола» и в каморке подойди к запасам. Там можно выпить кофе, воды или перекусить."
-msgstr "Click “Leave the desk” and walk to the supplies in the back room. You can have coffee, water or a snack there."
+msgid "Жёлтая батарейка — пора сделать перерыв. Красная мигает — начнёшь засыпать и видеть то, чего нет. Наведи курсор на значки, чтобы увидеть точные шкалы."
+msgstr "A yellow battery means it's time for a break. A blinking red one means you'll start dozing off and seeing things that aren't there. Hover over the icons for the exact readings."
+
+msgid "Нажми «Встать из-за стола» и подойди к столику с запасами. Вода — от жажды, бутерброд — от голода, кофе — от сна."
+msgstr "Click “Leave the desk” and walk over to the supplies table. Water for thirst, a sandwich for hunger, coffee for sleepiness."
 
 msgid "Как выглядит кошка?"
 msgstr "What does the cat look like?"

@@ -257,7 +257,17 @@ func refresh_guide() -> void:
 			else:
 				var tip: Dictionary = chapter.steps[d.night.demo_step]
 				var root := d.base if str(tip.target).begins_with("desktop/") else d.page
-				d._guide.point_to(guide_target(root, tip.target), tip.tip)
+				var counter := d.tr("%s · step %d of %d") % [chapter.label, d.night.demo_step + 1, chapter.steps.size()]
+				var target := guide_target(root, tip.target)
+				if target == null:
+					# The thing the tip talks about is not on screen (e.g. no product with a choice):
+					# keep the bubble, anchored to the briefing bar, so the step never goes silent.
+					target = _continue_brief
+				if tip.has("action"):
+					d._guide.point_to(target, tip.tip, Callable(), counter,
+						d.tr("Do it, and the briefing moves on by itself."))
+				else:
+					d._guide.point_to(target, tip.tip, continue_demo, counter)
 		return
 	d._guide.point_to(null)
 	if d.night is NightTwo and (d.night as NightTwo).outage and (d.night as NightTwo).recovery_at == -1:

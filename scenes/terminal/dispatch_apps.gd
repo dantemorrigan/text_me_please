@@ -671,7 +671,7 @@ func _section(parent: Node, name: String, width: int = 0, guide_target: String =
 	var body := TerminalUI.column(panel, 6)
 	var heading := TerminalUI.panel(body, "section_header", 6, 3)
 	if not guide_target.is_empty():
-		heading.set_meta("guide_target", guide_target)
+		panel.set_meta("guide_target", guide_target)
 	TerminalUI.label(heading, name, 15, true)
 	return body
 

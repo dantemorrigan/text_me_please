@@ -1,5 +1,6 @@
 extends SceneTree
-## Walks every night's briefing step by step and fails if a step cannot be passed (e.g. «Дальше» is hidden).
+## Walks every night's briefing step by step and fails if a step cannot be passed (e.g. «Дальше» is hidden)
+## or an explanatory step has no «Дальше» inside its pointer bubble.
 const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
 
 func _initialize() -> void:
@@ -55,8 +56,16 @@ func _run() -> void:
 				ok = false
 				night.next_demo_step()
 				continue
+			ui.briefing.refresh_guide()
+			var guide := ui._guide
+			if not tip.has("action") and not guide.has_next():
+				print("STUCK ", label, L10n.t(" — в подсказке нет кнопки «Дальше»"))
+				ok = false
 			var before := [night.brief_step, night.demo_step]
-			ui.briefing.continue_demo()
+			if guide.has_next():
+				guide.press_next()
+			else:
+				ui.briefing.continue_demo()
 			await process_frame
 			if [night.brief_step, night.demo_step] == before and not night._finished_briefing:
 				print("STUCK ", label, L10n.t(" — не продвинулся"))

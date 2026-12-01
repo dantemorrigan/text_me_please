@@ -379,8 +379,11 @@ func refresh_needs() -> void:
 	var stamina: Dictionary = d.night.stamina
 	needs_gauge.set_values(stamina)
 	needs_tray.disabled = d.session.is_ended()
-	var summary := d.tr("Alertness %d%% · Fullness %d%% · Thirst %d%%") % [
-		roundi(stamina.awake), roundi(stamina.full), roundi(100.0 - stamina.thirst)]
+	var lines := PackedStringArray()
+	for need: String in NeedsGauge.NEEDS:
+		var value := float(stamina.get(need, 100.0))
+		lines.append(d.tr("%s: %s") % [NeedsMeter.need_name(need), NeedsMeter.need_state(need, value)])
+	var summary := "\n".join(lines)
 	needs_tray.tooltip_text = summary + "\n" + d.tr("Walk over to the supplies table.")
 	needs_tray.accessibility_name = summary
 

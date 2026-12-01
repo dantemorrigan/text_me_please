@@ -39,6 +39,7 @@ var _hotspots: Control
 var _visual: Control
 var _choices: Array[Button] = []
 var _pantry: PantryView
+var _needs: NeedsMeter
 var _cupboard_button: Button
 var _ready_coffee: Button
 var _reload_coffee: Button
@@ -110,6 +111,8 @@ func _ready() -> void:
 	if not generator:
 		_pantry = PantryView.new()
 		add_child(_pantry)
+		_needs = NeedsMeter.new()
+		_hotspots.add_child(_needs)
 		_cupboard_button = OfficeDoorView.room_action(_hotspots, L10n.t("Открыть шкафчик"), _open_cupboard)
 		_ready_coffee = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить готовый кофе"), _use_supply.bind(1, false))
 		_reload_water = OfficeDoorView.room_action(_hotspots, L10n.t("Заменить бутыль"), _refill.bind("water"))
@@ -299,8 +302,10 @@ func _refresh() -> void:
 	elif _in_cupboard:
 		_status.text = L10n.t("Бутыли · %d     Зёрна · %d") % [night.shop.spare_refills("water"), night.shop.spare_refills("coffee")]
 	elif _feedback.is_empty():
-		_status.text = L10n.t("Бодрость %d%% · Сытость %d%% · Жажда %d%%") % [
-			roundi(night.stamina.awake), roundi(night.stamina.full), roundi(100.0 - night.stamina.thirst)]
+		_status.text = tr("Each supply refills its own bar: water, a sandwich or coffee.")
+	if is_instance_valid(_needs):
+		_needs.set_values(night.stamina)
+		_needs.visible = not _in_cupboard
 	_surface.set_shader_parameter("cup_level", _level)
 	_surface.set_shader_parameter("cup_overflow", _in_coffee and _overflowed)
 	_surface.set_shader_parameter("pour_progress", clampf(_pour_age / 0.32, 0.0, 1.0) if _in_coffee and _moving else 0.0)
@@ -569,6 +574,9 @@ func _layout() -> void:
 	_anchor(_back, bounds.end - Vector2(0, 20), bounds, 1.0)
 	var caption_width := maxf(200.0, _back.position.x - bounds.position.x - 14)
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - 52.0, caption_width, 52.0)
+	if is_instance_valid(_needs):
+		_needs.position = bounds.position
+		_needs.size = _needs.custom_minimum_size
 	if generator:
 		_anchor(_action, _point(Vector2(0.68, 0.81)) - Vector2(12, 0), bounds, 1.0)
 		var panel_width := minf(246.0, bounds.size.x)
