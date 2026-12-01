@@ -330,7 +330,7 @@ func update_door_alarm() -> void:
 	_door_alarm_fill.bg_color = accent
 	_door_alarm_title.text = L10n.t("ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ") if third.siege_active else L10n.t("ПОСТОРОННИЙ В КОРИДОРЕ")
 	if third.siege_active:
-		door_alarm_hint.text = (L10n.t("Держи дверь: жми %s или тапай.") % DesktopKeys.key_name(KEY_SPACE)) if at_door \
+		door_alarm_hint.text = (L10n.t("Держи дверь: жми %s или тапай.") % DesktopKeys.key_name(KeyBindings.key("door_hold"))) if at_door \
 			else L10n.t("Беги к двери и держи её! Дверь поддаётся.")
 		door_alarm_progress.value = third.siege_pressure * 100.0
 	else:

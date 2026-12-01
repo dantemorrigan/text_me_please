@@ -101,7 +101,8 @@ func _build_launcher() -> void:
 		d._notifications.add_badge(shortcut, app)
 		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
-	keys_hint = TerminalUI.label(d.base, d.tr("1…8: apps · Tab: next window · Esc: minimise all, again to get up · Space: pause"), 13)
+	keys_hint = TerminalUI.label(d.base, "", 13)
+	keys_hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	keys_hint.modulate = TerminalUI.SOFT
 	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -196,7 +197,7 @@ func _build_taskbar() -> void:
 		d.fatigue.build()
 	show_desktop_button = d._button(d.base, "", toggle_all_windows, "TaskButton", "desktop", TASKBAR_BUTTON_HEIGHT)
 	show_desktop_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	show_desktop_button.tooltip_text = d.tr("Minimise all windows (Esc / 0)")
+
 	show_desktop_button.accessibility_name = d.tr("Minimise all windows")
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
@@ -275,8 +276,19 @@ func build_system_menu() -> void:
 	d.main_popup.hide()
 
 
+## The hint above the taskbar and the "minimise all" tooltip name the keys as they are set now.
+func update_key_hints() -> void:
+	var d := _desktop
+	if is_instance_valid(keys_hint):
+		keys_hint.text = d.tr("1…8: apps · %s: Dispatch · Esc: minimise all, again to get up · %s: pause") \
+			% [KeyBindings.key_name(KeyBindings.key("dispatch")), KeyBindings.key_name(KeyBindings.key("pause"))]
+	if is_instance_valid(show_desktop_button):
+		show_desktop_button.tooltip_text = d.tr("Minimise all windows (Esc / %s)") % KeyBindings.key_name(KeyBindings.key("minimise_all"))
+
+
 func refresh_taskbar(focus_active: bool = false) -> void:
 	var d := _desktop
+	update_key_hints()
 	TerminalUI.clear(d.task_buttons)
 	_apps = _notification_tasks()
 	var focus: Control = d.main_button

@@ -66,12 +66,12 @@ func _run() -> void:
 	ui.taskbar.toggle_all_windows()
 	_require(ui.active_app == "Crews" and ui.visible_apps.size() == 2, "Second press must restore the windows")
 
-	# Hotkeys: 2 opens Crews, Tab cycles, Ctrl+D minimises all.
+	# Hotkeys: 2 opens Crews, Tab opens Dispatch, Ctrl+D minimises all.
 	ui.open_app("Dispatch")
 	await _key(ui, KEY_2)
 	_require(ui.active_app == "Crews", "2 must open Crews")
 	await _key(ui, KEY_TAB)
-	_require(ui.active_app != "Crews", "Tab must switch to another window")
+	_require(ui.active_app == "Dispatch", "Tab must open Dispatch")
 	await _key(ui, KEY_D, true)
 	_require(ui.active_app.is_empty(), "Ctrl+D must minimise all")
 

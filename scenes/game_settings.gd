@@ -161,5 +161,7 @@ static func reset() -> void:
 	for section: String in DEFAULTS:
 		for key: String in DEFAULTS[section]:
 			file.set_value(section, key, DEFAULTS[section][key])
+	for action: Array in KeyBindings.ACTIONS:
+		file.set_value(KeyBindings.SECTION, action[0], int(action[2]))
 	apply_audio()
 	apply_display()

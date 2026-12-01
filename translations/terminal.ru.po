@@ -1173,8 +1173,8 @@ msgstr "Спасибо! Сейчас откроется почта."
 msgid "Could not open a mail app. Write to us: %s"
 msgstr "Не удалось открыть почту. Напишите нам: %s"
 
-msgid "Enter: continue · Space: switch"
-msgstr "Enter — продолжить · Пробел — переключить"
+msgid "Enter: continue · F: switch"
+msgstr "Enter — продолжить · F — переключить"
 
 msgid "New Game"
 msgstr "Новая игра"
@@ -1185,11 +1185,11 @@ msgstr "Новая игра заменит автосохранение."
 msgid "Space"
 msgstr "Пробел"
 
-msgid "1…8: apps · Tab: next window · Esc: minimise all, again to get up · Space: pause"
-msgstr "1…8 — программы · Tab — следующее окно · Esc — свернуть всё, ещё раз — встать · Пробел — пауза"
+msgid "1…8: apps · %s: Dispatch · Esc: minimise all, again to get up · %s: pause"
+msgstr "1…8 — программы · %s — «Диспетчерская» · Esc — свернуть всё, ещё раз — встать · %s — пауза"
 
-msgid "Minimise all windows (Esc / 0)"
-msgstr "Свернуть все окна (Esc / 0)"
+msgid "Minimise all windows (Esc / %s)"
+msgstr "Свернуть все окна (Esc / %s)"
 
 msgid "Minimise all windows"
 msgstr "Свернуть все окна"
@@ -1248,8 +1248,8 @@ msgstr "Следите за камерами и решайте, кому отк�
 msgid "Your boss will call in a moment and walk you through the shift."
 msgstr "Сейчас позвонит начальник и введёт вас в курс дела."
 
-msgid "Enter or Space: continue"
-msgstr "Enter или Пробел — продолжить"
+msgid "Enter: continue"
+msgstr "Enter — продолжить"
 
 # Settings tabs and the Controls tab
 msgid "General"
@@ -1278,9 +1278,6 @@ msgstr "Свернуть все окна / вернуть"
 
 msgid "Step away to the middle of the room; there, pause"
 msgstr "Отойти в центр комнаты; там — пауза"
-
-msgid "Pause (where Space has no other action)"
-msgstr "Пауза (где у Пробела нет своего действия)"
 
 msgid "Next tip in the tutorial"
 msgstr "«Дальше» в обучении"
@@ -1330,3 +1327,42 @@ msgstr "Дождитесь ответа бригады на прошлое со�
 
 msgid "Wait for the desk officer to answer your last message."
 msgstr "Дождитесь ответа дежурного на прошлое сообщение."
+
+msgid "Keys"
+msgstr "Клавиши"
+
+msgid "Open Dispatch (from anywhere)"
+msgstr "Открыть «Диспетчерскую» (откуда угодно)"
+
+msgid "Open Dispatch from anywhere"
+msgstr "Открыть «Диспетчерскую» откуда угодно"
+
+msgid "Close the door"
+msgstr "Закрыть дверь"
+
+msgid "Peephole"
+msgstr "Глазок"
+
+msgid "Call the patrol"
+msgstr "Вызвать патруль"
+
+msgid "Hold the door (press fast)"
+msgstr "Держать дверь (жми быстро)"
+
+msgid "Press a key… (Esc: cancel)"
+msgstr "Нажми клавишу… (Esc — отмена)"
+
+msgid "%s: also %s"
+msgstr "%s: ещё и «%s»"
+
+msgid "Key conflict, both actions fire on one key. %s"
+msgstr "Конфликт клавиш: одна клавиша на два действия. %s"
+
+msgid "Esc, Enter, 1…8 and the arrows are fixed."
+msgstr "Esc, Enter, 1…8 и стрелки менять нельзя."
+
+msgid "Reset keys"
+msgstr "Сбросить клавиши"
+
+msgid "%s is fixed in the game. Pick another key."
+msgstr "%s занята игрой. Выбери другую клавишу."

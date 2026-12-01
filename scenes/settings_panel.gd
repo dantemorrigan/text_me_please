@@ -2,7 +2,7 @@ class_name SettingsPanel
 extends VBoxContainer
 ## The settings list shared by the title screen and the pause menu: volumes (music, ambience,
 ## effects, voices), CRT strength, screen shake, text size, softened scares, language and the
-## "Report a Problem" page, split into tabs (Sound, Screen, General, Controls) so nothing scrolls.
+## "Report a Problem" page, split into tabs (General, Screen, Sound, Controls, Keys) so nothing scrolls.
 ## Values live in GameSettings and apply at once; saving is debounced.
 ## Built in code; every string goes through tr() (see docs/LOCALIZATION.md).
 
@@ -19,32 +19,34 @@ const AMBER := Color("#e8c383")
 const SAVE_DELAY := 0.25
 ## Tabs of the list page: key, caption, builder. Each page fits its slot without scrolling.
 const TABS := [
-	["sound", "Sound", "_build_sound"],
-	["screen", "Screen", "_build_screen"],
 	["general", "General", "_build_general"],
+	["screen", "Screen", "_build_screen"],
+	["sound", "Sound", "_build_sound"],
 	["controls", "Controls", "_build_controls"],
+	["keys", "Keys", "_build_keys"],
 ]
 ## The Controls tab: [group, [[keys, action], ...]], one line per row so it fits without scrolling.
-## Keep in step with DesktopKeys, the OfficeDoorView/ShiftActivity key tags, DispatchGuide,
-## the Cameras digits in DispatchDesktop._input, SnakeGame and the menus.
+## "@id" in the keys is a KeyBindings action and shows the key set now (the Keys tab changes them).
+## Keep in step with DesktopKeys, KeyBindings, DispatchDesktop.escape_step, the Cameras arrows in
+## DispatchDesktop._input, SnakeGame and the menus.
 const CONTROLS := [
 	["At the desk", [
 		["Esc", "Minimise all windows; on an empty desktop, get up"],
 		["1…8", "Open a program, again to minimise it"],
-		["Tab / Shift+Tab", "Next / previous window"],
-		["0 / Ctrl+D", "Minimise all windows / bring them back"],
+		["@dispatch", "Open Dispatch from anywhere"],
+		["@minimise_all", "Minimise all windows / bring them back"],
 		["← / →", "Switch camera (in Cameras)"],
 		["Enter", "Next tip in the tutorial"],
 	]],
 	["In the rooms", [
 		["Esc", "Step away to the middle of the room; there, pause"],
-		["Q / E / R", "Close the door / peephole / patrol (at the door)"],
-		["Space", "Generator starter, coffee machine"],
-		["Space / LMB", "Hold the door during a break-in: press fast"],
+		["@door_close / @door_look / @door_patrol", "Close the door / peephole / patrol (at the door)"],
+		["@door_hold / LMB", "Hold the door during a break-in: press fast"],
+		["@room_action", "Generator starter, coffee machine"],
 		["Arrows / Enter", "Pick an object without the mouse"],
 	]],
 	["Other", [
-		["Space / P", "Pause (where Space has no other action)"],
+		["@pause", "Pause"],
 		["Arrows / WASD", "Snake: turn; P starts / pauses"],
 		["Arrows / Enter", "Menus: choose; ← / → changes a value"],
 	]],
@@ -64,13 +66,16 @@ var fixed_rect := Rect2()
 
 var page := "list"
 ## The open tab of the list page; kept when the page is rebuilt (language, defaults).
-var tab := "sound"
+var tab := "general"
 var _list: VBoxContainer
 var _pages := {}
 var _tab_buttons := {}
 var _status: Label
 var _save_timer: Timer
 var _first_focus: Control
+## Keys tab: the action waiting for its new key ("" when none) and the last message under the list.
+var _capture := ""
+var _keys_note := ""
 
 
 func _init() -> void:
@@ -175,7 +180,7 @@ func show_list() -> void:
 	_first_focus = _tab_buttons[tab]
 
 
-## Switches the visible tab: "sound", "screen", "general" or "controls".
+## Switches the visible tab: "general", "screen", "sound", "controls" or "keys".
 func show_tab(key: String) -> void:
 	if not _pages.has(key):
 		key = TABS[0][0]
@@ -250,12 +255,119 @@ func _build_controls() -> void:
 			what.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 
 
-## Key captions: plain names stay as they are, words such as "Space" or "Arrows" are translated.
+## Key captions: plain names stay as they are, words such as "Space" or "Arrows" are translated,
+## "@id" shows the key KeyBindings has for that action now.
 func _key_text(keys: String) -> String:
 	var parts := PackedStringArray()
 	for part in keys.split(" / "):
-		parts.append(tr(part) if part in KEY_WORDS else part)
+		if part.begins_with("@"):
+			parts.append(KeyBindings.key_name(KeyBindings.key(part.substr(1))))
+		else:
+			parts.append(tr(part) if part in KEY_WORDS else part)
 	return " / ".join(parts)
+
+
+## The Keys tab: one compact row per KeyBindings action. Click a key, press the new one (Esc
+## cancels). A key used twice where both are live at once turns both rows red with a warning.
+func _build_keys() -> void:
+	_list.set_meta("setting", "keys")
+	_list.add_theme_constant_override("separation", 3)
+	var size := maxi(13, font_size - 6)
+	var height := roundf(row_height * 0.72)
+	var clashes := PackedStringArray()
+	for action: Array in KeyBindings.ACTIONS:
+		var id: String = action[0]
+		var line := HBoxContainer.new()
+		line.add_theme_constant_override("separation", 10)
+		_list.add_child(line)
+		var conflict := KeyBindings.conflicts(id)
+		var what := _text(line, tr(action[3]), size, Color("#ff8071") if not conflict.is_empty() else INK)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		what.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		what.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		what.clip_text = true
+		var caption := tr("Press a key… (Esc: cancel)") if _capture == id else KeyBindings.key_name(KeyBindings.key(id))
+		var key := _button(line, caption, _start_capture.bind(id))
+		key.custom_minimum_size = Vector2(size * 9.0, height)
+		key.add_theme_font_size_override("font_size", size)
+		key.alignment = HORIZONTAL_ALIGNMENT_CENTER
+		key.set_meta("setting", "key_" + id)
+		key.accessibility_name = "%s: %s" % [tr(action[3]), caption]
+		for state in ["font_color", "font_focus_color", "font_hover_color"]:
+			key.add_theme_color_override(state, Color("#ff8071") if not conflict.is_empty() else AMBER)
+		if not conflict.is_empty():
+			var names := PackedStringArray()
+			for other in conflict:
+				names.append(tr(KeyBindings.info(other)[3]))
+			clashes.append(tr("%s: also %s") % [KeyBindings.key_name(KeyBindings.key(id)), ", ".join(names)])
+	var note := _text(_list, "", maxi(12, font_size - 8), Color("#ff8071"))
+	note.set_meta("setting", "keys_note")
+	note.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	if not _keys_note.is_empty():
+		note.text = _keys_note
+	elif not clashes.is_empty():
+		note.text = "⚠ " + tr("Key conflict, both actions fire on one key. %s") % clashes[0]
+	else:
+		note.text = tr("Esc, Enter, 1…8 and the arrows are fixed.")
+		note.add_theme_color_override("font_color", MUTED)
+	var reset := _button(_list, tr("Reset keys"), _reset_keys)
+	reset.custom_minimum_size.y = height
+	reset.add_theme_font_size_override("font_size", size)
+	reset.set_meta("setting", "keys_reset")
+
+
+func _start_capture(action: String) -> void:
+	_capture = action
+	_keys_note = ""
+	_rebuild_keys("key_" + action)
+
+
+func _reset_keys() -> void:
+	_capture = ""
+	_keys_note = ""
+	KeyBindings.reset()
+	_queue_save()
+	_rebuild_keys("keys_reset")
+
+
+## Rebuilds the Keys and Controls pages in place and puts the focus back on `focus_setting`.
+func _rebuild_keys(focus_setting: String) -> void:
+	for key: String in ["keys", "controls"]:
+		var page_node: VBoxContainer = _pages.get(key)
+		if page_node == null:
+			continue
+		for child in page_node.get_children():
+			page_node.remove_child(child)
+			child.queue_free()
+		_list = page_node
+		call(TABS.filter(func(entry: Array) -> bool: return entry[0] == key)[0][2])
+	show_tab(tab)
+	_focus_button_with_meta(focus_setting)
+
+
+## While a key waits for its new value every key press goes here, not to the menus or the game.
+func _input(event: InputEvent) -> void:
+	if _capture.is_empty() or not is_visible_in_tree():
+		return
+	var key := event as InputEventKey
+	if key == null:
+		return
+	get_viewport().set_input_as_handled()
+	if not key.pressed or key.echo:
+		return
+	var action := _capture
+	var code := key.physical_keycode if key.keycode == KEY_NONE else key.keycode
+	_capture = ""
+	if code == KEY_ESCAPE:
+		_keys_note = ""
+	elif KeyBindings.reserved(code):
+		_keys_note = "⚠ " + tr("%s is fixed in the game. Pick another key.") % KeyBindings.key_name(code)
+	else:
+		_keys_note = ""
+		KeyBindings.set_key(action, code)
+		_queue_save()
+	press_sound.emit(false)
+	_rebuild_keys("key_" + action)
 
 
 func _tab_button(parent: Node, text: String, key: String) -> Button:
@@ -512,7 +624,10 @@ func _refresh_choice(setting: String, value: String) -> Button:
 
 
 func _reset() -> void:
+	_capture = ""
+	_keys_note = ""
 	GameSettings.reset()
+	GameSettings.apply_display()
 	_queue_save()
 	show_list()
 	_focus_button_with_meta("back")

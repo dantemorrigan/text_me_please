@@ -73,7 +73,7 @@ func _build() -> void:
 	soften_button.focus_neighbor_right = continue_button.get_path()
 	continue_button.focus_neighbor_left = soften_button.get_path()
 	_refresh_soften()
-	var hint := _label(tr("Tap the screen to continue") if OS.has_feature("mobile") else tr("Enter: continue · Space: switch"), 13, MUTED)
+	var hint := _label(tr("Tap the screen to continue") if OS.has_feature("mobile") else tr("Enter: continue · F: switch"), 13, MUTED)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var track := Control.new()
 	track.custom_minimum_size.y = 2
@@ -163,9 +163,13 @@ func _hold_countdown() -> void:
 		_countdown.hide()
 
 
-## Space always flips the switch, whichever button has focus; Enter keeps confirming the focused one.
+## F always flips the switch, whichever button has focus (Space is only ever pause in this game,
+## so here it is swallowed); Enter keeps confirming the focused one.
 func _input(event: InputEvent) -> void:
-	if _leaving or not (event is InputEventKey and event.keycode == KEY_SPACE):
+	if not _leaving and event is InputEventKey and event.keycode == KEY_SPACE:
+		get_viewport().set_input_as_handled()
+		return
+	if _leaving or not (event is InputEventKey and event.keycode == KEY_F):
 		return
 	get_viewport().set_input_as_handled()
 	if event.pressed and not event.echo and Time.get_ticks_msec() / 1000.0 - _shown_at >= MIN_SHOW:

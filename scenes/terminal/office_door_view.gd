@@ -78,12 +78,12 @@ func _ready() -> void:
 	confront = _action(L10n.t("Выйти в коридор"), _confront)
 	confront.tooltip_text = L10n.t("Уйдёт 38 пунктов бодрости.")
 	_back = _action(L10n.t("Отойти"), return_requested.emit)
-	# Keys follow the screen: the door handle button sits left of the peephole one, so it gets
-	# the left key (Q), the peephole E, the patrol on the far right R.
-	DesktopKeys.tag(look, KEY_E)
-	DesktopKeys.tag(close_door, KEY_Q)
+	# Default keys follow the screen: the door handle button sits left of the peephole one, so it
+	# gets the left key (Q), the peephole E, the patrol on the far right R (KeyBindings).
+	DesktopKeys.tag(look, "door_look")
+	DesktopKeys.tag(close_door, "door_close")
 	_build_hold_panel()
-	DesktopKeys.tag(patrol, KEY_R)
+	DesktopKeys.tag(patrol, "door_patrol")
 	DesktopKeys.tag(_back, KEY_ESCAPE)
 	resized.connect(_layout_actions)
 	system.changed.connect(_refresh)
@@ -329,7 +329,7 @@ func _build_hold_panel() -> void:
 	hold.action_mode = BaseButton.ACTION_MODE_BUTTON_PRESS
 	hold.set_meta("guide_target", "door/hold")
 	TerminalUI.emphasis(hold, TerminalUI.AMBER)
-	DesktopKeys.tag(hold, KEY_SPACE)
+	DesktopKeys.tag(hold, "door_hold")
 	_hold_note = TerminalUI.wrapped(rows, "", 14)
 	_hold_note.add_theme_color_override("font_color", Color("#e3dbca"))
 	_hold_note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -361,7 +361,7 @@ func _refresh_hold() -> void:
 		_hold_bar.value = percent
 		_hold_fill.bg_color = color
 		_hold_note.text = L10n.t("Жми %s как можно чаще или тапай по двери. Продержись ещё %d с.") \
-			% [DesktopKeys.key_name(KEY_SPACE), ceili(third.siege_left)]
+			% [DesktopKeys.key_name(KeyBindings.key("door_hold")), ceili(third.siege_left)]
 	_layout_actions()
 
 

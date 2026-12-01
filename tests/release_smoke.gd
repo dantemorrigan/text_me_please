@@ -82,7 +82,7 @@ func _run() -> void:
 	menu._open_settings()
 	var panel: SettingsPanel = menu.settings_list
 	for setting in ["music", "ambience", "effects", "voices", "crt", "shake", "text_scale", "soften_scares", "language", "report",
-			"tab_sound", "tab_screen", "tab_general", "tab_controls", "controls"]:
+			"tab_sound", "tab_screen", "tab_general", "tab_controls", "controls", "tab_keys", "keys", "keys_reset"]:
 		var found := false
 		for control: Control in panel.find_children("*", "Control", true, false):
 			found = found or str(control.get_meta("setting", "")) == setting
@@ -93,6 +93,45 @@ func _run() -> void:
 	var controls: Control = panel._pages["controls"]
 	_require(controls.visible and not panel._pages["sound"].visible, "Controls tab must open alone")
 	_require(controls.get_combined_minimum_size().y <= panel.list_height + 1.0, "Controls must fit without scrolling")
+	_require(SettingsPanel.TABS.map(func(entry: Array) -> String: return entry[0]) == ["general", "screen", "sound", "controls", "keys"],
+		"Tabs go General, Screen, Sound, Controls, Keys")
+	# Keys tab: fits, a click waits for a key, Esc cancels, fixed keys are refused, clashes are flagged.
+	panel.show_tab("keys")
+	await process_frame
+	var keys_page: Control = panel._pages["keys"]
+	_require(keys_page.get_combined_minimum_size().y <= panel.list_height + 1.0, "Keys must fit without scrolling")
+	var press := func(code: Key) -> void:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.pressed = true
+		root.push_input(event)
+	panel._start_capture("door_look")
+	press.call(KEY_ESCAPE)
+	await process_frame
+	_require(KeyBindings.key("door_look") == KEY_E and panel.page == "list", "Esc cancels a key change and keeps the panel open")
+	panel._start_capture("door_look")
+	press.call(KEY_1)
+	await process_frame
+	_require(KeyBindings.key("door_look") == KEY_E and not panel._keys_note.is_empty(), "A fixed key is refused with a note")
+	panel._start_capture("door_look")
+	press.call(KEY_Q)
+	await process_frame
+	_require(KeyBindings.key("door_look") == KEY_Q and KeyBindings.conflicts("door_look") == ["door_close"],
+		"Two door actions on Q are a conflict")
+	var note: Label = panel._pages["keys"].find_children("*", "Label", true, false).filter(
+		func(label: Label) -> bool: return label.get_meta("setting", "") == "keys_note")[0]
+	_require(note.text.begins_with("⚠"), "The conflict is announced on the Keys tab")
+	_require(KeyBindings.conflicts("room_action").is_empty(), "The same key in another room is not a conflict")
+	KeyBindings.set_key("minimise_all", KEY_SPACE)
+	_require(KeyBindings.conflicts("pause") == ["minimise_all"], "Pause clashes with any key at the desk")
+	panel._reset_keys()
+	_require(KeyBindings.key("door_look") == KEY_E and KeyBindings.key("dispatch") == KEY_TAB, "Reset keys restores the defaults")
+	KeyBindings.set_key("door_patrol", KEY_T)
+	GameSettings.save()
+	GameSettings.load_settings(true)
+	_require(KeyBindings.key("door_patrol") == KEY_T, "Reassigned keys are saved with the settings")
+	GameSettings.reset()
+	_require(KeyBindings.key("door_patrol") == KEY_R, "Defaults resets the keys too")
 	panel.show_tab("general")
 	panel.change_language(1)
 	_require(GameLocale.current() == "en", "Language must switch from settings")

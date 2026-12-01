@@ -124,7 +124,10 @@ func _onboarding() -> void:
 	await create_timer(3.0).timeout
 	_require(_menu.onboarding == card and not is_instance_valid(_menu.desktop), "Onboarding must wait for the player")
 	_press(KEY_SPACE)
-	await _wait_until(func() -> bool: return _menu.onboarding == null, 5.0, "Space must close the onboarding")
+	await process_frame
+	_require(_menu.onboarding == card, "Space is only pause: it must not close the onboarding")
+	_press(KEY_ENTER)
+	await _wait_until(func() -> bool: return _menu.onboarding == null, 5.0, "Enter must close the onboarding")
 
 
 func _press(keycode: Key) -> void:

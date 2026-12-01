@@ -1,23 +1,22 @@
 extends RefCounted
-## Keyboard layer of the dispatch computer. One key, one action:
+## Keyboard layer of the dispatch computer. One key, one action. Keys marked * can be reassigned
+## in Settings → Keys (KeyBindings); everything here asks KeyBindings at the moment of the press.
 ##   Esc            one step back (DispatchDesktop.escape_step): dialog or menu → minimise every window →
 ##                  get up into the room; door / generator / supplies → middle of the room; in the room → pause
 ##   1…8            open an app (launcher order, numbers never shift between nights); the app already in
 ##                  front is minimised. No chord needed: the game has no text fields at the desk (chats are
-##                  buttons). Ctrl+1…8 is kept as a quiet alias for old habits.
-##   0, Ctrl+D      minimise every window / bring them back
-##   Space, P       pause from anywhere at the desk or in the room (not while typing; Space only where
-##                  no button is tagged with it, see `handle`)
-##   Tab, Shift+Tab next / previous open window (not while typing)
-##   Space and letters press the button tagged with that key (see `tag`), never "the last button clicked",
-##   so a focused peephole button no longer fires again; untagged Space pauses.
+##                  buttons). Ctrl+1…8 is kept as a quiet alias.
+##   Space*         pause, and only pause (Ник's rule). Pause/Break pauses too.
+##   Tab*           open Dispatch from anywhere (from the room: sit down first). No Shift/Alt+Tab
+##                  combos: the OS uses those and the game would lose focus.
+##   0*, Ctrl+D     minimise every window / bring them back
+##   Room buttons are tagged with their action (see `tag`): Q* / E* / R* at the door, F* holds the door,
+##   F* works the generator starter and the coffee machine. A focused button never fires on Space.
 
 const APP_ORDER: Array[String] = ["Dispatch", "Crews", "Directory", "Shift Log", "Police Line", "Cameras", "Monitoring", "Shop"]
 const HOTKEY_META := &"hotkey"
-const SPACE_PAUSE_GRACE_MS := 1200
 
 var _desktop: DispatchDesktop
-var _space_action_at := -100000
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -25,10 +24,16 @@ func _init(desktop: DispatchDesktop) -> void:
 
 
 ## Tags a button with its key and shows the key in the caption, e.g. "Посмотреть в глазок  [E]".
-static func tag(button: Button, keycode: Key) -> void:
-	button.set_meta(HOTKEY_META, keycode)
-	button.set_meta(&"hotkey_caption", button.text)
+## `binding` is a KeyBindings action id (the player may reassign it) or a fixed Key such as Esc.
+static func tag(button: Button, binding: Variant) -> void:
+	button.set_meta(HOTKEY_META, binding)
 	caption(button, button.text)
+
+
+## The key a tagged button answers to right now.
+static func button_key(button: BaseButton) -> Key:
+	var binding: Variant = button.get_meta(HOTKEY_META, KEY_NONE)
+	return KeyBindings.key(binding) if binding is String else binding as Key
 
 
 ## Sets a tagged button's caption and keeps its key hint after it.
@@ -36,15 +41,21 @@ static func caption(button: Button, text: String) -> void:
 	if not button.has_meta(HOTKEY_META):
 		button.text = text
 		return
-	button.text = "%s  [%s]" % [text, key_name(button.get_meta(HOTKEY_META))]
+	button.set_meta(&"hotkey_caption", text)
+	button.text = "%s  [%s]" % [text, key_name(button_key(button))]
+
+
+## Re-captions every tagged button under `root` after keys were reassigned.
+static func refresh_captions(root: Node) -> void:
+	if root == null:
+		return
+	for node: Node in root.find_children("*", "Button", true, false):
+		if node.has_meta(HOTKEY_META) and node.has_meta(&"hotkey_caption"):
+			caption(node, node.get_meta(&"hotkey_caption"))
 
 
 static func key_name(keycode: Key) -> String:
-	if keycode == KEY_SPACE:
-		return TranslationServer.translate("Space")
-	if keycode == KEY_ESCAPE:
-		return "Esc"
-	return OS.get_keycode_string(keycode)
+	return KeyBindings.key_name(keycode)
 
 
 static func app_shortcut(app: String) -> String:
@@ -75,49 +86,57 @@ func handle(event: InputEvent) -> bool:
 			_digit(digit(key.keycode))
 			return true
 		return false
-	if not key.pressed:
+	if not key.pressed or key.echo:
 		# Releasing Space must not reach a focused button either.
-		return key.keycode == KEY_SPACE
-	if key.echo:
 		return key.keycode == KEY_SPACE
 	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
 	if plain and _press_tagged(key.keycode):
-		if key.keycode == KEY_SPACE:
-			_space_action_at = Time.get_ticks_msec()
 		return true
-	if plain and not key.shift_pressed and key.keycode in [KEY_SPACE, KEY_P, KEY_PAUSE] \
+	if plain and not key.shift_pressed and key.keycode == KeyBindings.key("dispatch") \
 			and d.modal_kind not in ["snake", "developer"]:
-		# Space pauses only where it has no button of its own (generator starter, coffee, holding the
-		# door), and not right after one: mashing Space at the door must not pause when the siege ends.
-		if key.keycode != KEY_SPACE or Time.get_ticks_msec() - _space_action_at > SPACE_PAUSE_GRACE_MS:
-			d.request_pause()
+		open_dispatch()
+		return true
+	if plain and not key.shift_pressed and (key.keycode == KeyBindings.key("pause") or key.keycode == KEY_PAUSE) \
+			and d.modal_kind not in ["snake", "developer"]:
+		d.request_pause()
 		return true
 	if key.keycode == KEY_SPACE:
 		return true
 	if is_instance_valid(d.modal):
 		return false
-	if (plain or ctrl_only) and not (plain and key.shift_pressed) and digit(key.keycode) >= 0:
+	if (plain or ctrl_only) and not (plain and key.shift_pressed) and digit(key.keycode) >= 1:
 		_digit(digit(key.keycode))
+		return true
+	if plain and not key.shift_pressed and key.keycode == KeyBindings.key("minimise_all"):
+		d.taskbar.toggle_all_windows()
 		return true
 	if d.main_popup.visible:
 		return false
 	if key.ctrl_pressed and key.keycode == KEY_D:
 		d.taskbar.toggle_all_windows()
 		return true
-	if key.keycode == KEY_TAB and not key.ctrl_pressed and not key.alt_pressed:
-		cycle(-1 if key.shift_pressed else 1)
-		return true
 	return false
 
 
+## Tab (by default): Dispatch comes to the front; from the room the operator sits down first.
+## Dialogs and the call window stay as they are (their own Esc closes them).
+func open_dispatch() -> void:
+	var d := _desktop
+	if d.shutting_down or d.session.is_ended():
+		return
+	if d.modal_kind in DispatchDesktop.ROOM_VIEWS:
+		d.room.return_to_desk()
+	elif is_instance_valid(d.modal):
+		return
+	if _unlocked("Dispatch"):
+		d.open_app("Dispatch")
+
+
 ## 1…8 opens that app or, when it is already in front, minimises it (like its taskbar button);
-## 0 minimises every window and brings them back. Locked apps and 9 do nothing.
+## locked apps and 9 do nothing.
 func _digit(number: int) -> void:
 	var d := _desktop
 	if d.shutting_down:
-		return
-	if number == 0:
-		d.taskbar.toggle_all_windows()
 		return
 	var index := number - 1
 	if index >= APP_ORDER.size() or not _unlocked(APP_ORDER[index]):
@@ -127,17 +146,6 @@ func _digit(number: int) -> void:
 		d.minimize_app()
 	else:
 		d.open_app(app)
-
-
-## Brings the next (or previous) open window to the front.
-func cycle(step: int) -> void:
-	var d := _desktop
-	var windows := d.opened.duplicate()
-	if windows.is_empty():
-		return
-	var index := windows.find(d.active_app)
-	index = 0 if index < 0 and step > 0 else posmod(index + step, windows.size())
-	d.open_app(windows[index])
 
 
 func _unlocked(app: String) -> bool:
@@ -158,7 +166,7 @@ func _press_tagged(keycode: Key) -> bool:
 		return false
 	for node: Node in scope.find_children("*", "BaseButton", true, false):
 		var button := node as BaseButton
-		if button.get_meta(HOTKEY_META, KEY_NONE) == keycode and button.is_visible_in_tree():
+		if button.has_meta(HOTKEY_META) and button_key(button) == keycode and button.is_visible_in_tree():
 			# A key whose button is on screen but greyed out does nothing (Space at a busy starter
 			# must not fall through to pause).
 			if not button.disabled:

@@ -386,6 +386,9 @@ func request_pause() -> void:
 func apply_display_settings() -> void:
 	theme.default_font_size = GameSettings.font(15)
 	refresh_language()
+	# Keys may have been reassigned (KeyBindings): buttons in the room and the hints follow.
+	DesktopKeys.refresh_captions(modal)
+	room.update_door_alarm()
 
 
 ## A crew or police chat started or finished waiting for its answer: redraw the page or the

@@ -2,7 +2,7 @@ class_name OnboardingCard
 extends Control
 ## The first screen of a new game: who the player is and what the night is about, in a few lines.
 ## Shown by the title menu between «Новая игра» and the night 1 title card; never on Continue/load.
-## Continue, Enter, Space or a click on the empty screen emit `finished` (after MIN_SHOW, so the
+## Continue, Enter or a click on the empty screen emit `finished` (after MIN_SHOW, so the
 ## key press that started the game cannot skip it).
 
 signal finished
@@ -92,7 +92,7 @@ func _build() -> void:
 			continue_button.grab_focus()
 			_play(TICK))
 	_layout.add_child(continue_button)
-	_label(tr("Enter or Space: continue"), 13, MUTED).name = "Hint"
+	_label(tr("Enter: continue"), 13, MUTED).name = "Hint"
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:
@@ -121,14 +121,15 @@ func ready_for_input() -> bool:
 	return not _done and _now() - _shown_at >= MIN_SHOW
 
 
-## Enter and Space continue whichever control has focus; a click on the empty screen does too.
+## Enter continues whichever control has focus; a click on the empty screen does too.
 func _input(event: InputEvent) -> void:
 	if _done or not is_visible_in_tree():
 		return
 	var key := event as InputEventKey
 	if key != null and key.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		# Space is the pause key in the game, so here it is only swallowed, never a "continue".
 		get_viewport().set_input_as_handled()
-		if key.pressed and not key.echo and ready_for_input():
+		if key.keycode != KEY_SPACE and key.pressed and not key.echo and ready_for_input():
 			confirm()
 	elif event.is_action_pressed("ui_cancel"):
 		# Esc must not slip through to the title menu underneath.

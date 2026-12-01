@@ -187,8 +187,8 @@ func _door_hold_minigame() -> void:
 	night.advance_siege(1.0)
 	var before := night.siege_pressure
 	_require(before > 0.0, "Blows must push the door in")
-	await _key(ui, KEY_SPACE)
-	_require(night.siege_pressure < before, "Space pushes the door back")
+	await _key(ui, KeyBindings.key("door_hold"))
+	_require(night.siege_pressure < before, "F pushes the door back")
 	before = night.siege_pressure
 	var tap := InputEventMouseButton.new()
 	tap.button_index = MOUSE_BUTTON_LEFT
@@ -284,12 +284,14 @@ func _controls() -> void:
 	_require(ui.active_app == "Crews", "Keypad digits open apps too")
 	await _key(ui, KEY_3, true)
 	_require(ui.active_app == "Directory", "Ctrl+digit still opens an app")
-	# Tab walks through every open window and comes back.
-	var seen := {}
-	for unused in ui.opened.size():
-		await _key(ui, KEY_TAB)
-		seen[ui.active_app] = true
-	_require(seen.size() == ui.opened.size(), "Tab must reach every open window")
+	# Tab always brings Dispatch to the front, also from an empty desktop.
+	await _key(ui, KEY_TAB)
+	_require(ui.active_app == "Dispatch", "Tab opens Dispatch")
+	await _key(ui, KEY_TAB)
+	_require(ui.active_app == "Dispatch", "Tab again keeps Dispatch in front")
+	ui.taskbar.minimise_all()
+	await _key(ui, KEY_TAB)
+	_require(ui.active_app == "Dispatch", "Tab on the empty desktop opens Dispatch")
 	# Digits typed into a text field stay text; Ctrl+digit still switches.
 	ui.open_app("Dispatch")
 	var field := LineEdit.new()
@@ -336,10 +338,15 @@ func _controls() -> void:
 	_require(ui.modal_kind == "room" and pauses[0] == 0, "Esc on the empty desktop gets up into the room")
 	await _key(ui, KEY_ESCAPE)
 	_require(ui.modal_kind == "room" and pauses[0] == 1, "Esc in the middle of the room pauses")
-	await _key(ui, KEY_P)
-	_require(pauses[0] == 2, "P pauses")
 	await _key(ui, KEY_SPACE)
-	_require(pauses[0] == 3, "Space pauses where it has no action of its own")
+	_require(pauses[0] == 2, "Space pauses")
+	await _key(ui, KEY_PAUSE)
+	_require(pauses[0] == 3, "Pause/Break pauses")
+	# Tab from the room: sit down at the computer with Dispatch open, then get up again.
+	await _key(ui, KEY_TAB)
+	_require(ui.modal_kind.is_empty() and ui.active_app == "Dispatch", "Tab from the room sits down and opens Dispatch")
+	ui._open_dialog("room", {})
+	await process_frame
 	# The office door: Q / E / R left to right, E toggles the peephole, Esc steps away from it,
 	# the next Esc goes back to the middle of the room.
 	ui._move_in_room("office_door")
@@ -348,6 +355,14 @@ func _controls() -> void:
 	if is_instance_valid(ui._office_view):
 		var door: OfficeDoorView = ui._office_view
 		_require(door.close_door.text.ends_with("[Q]") and door.look.text.ends_with("[E]"), "Door keys follow the screen: Q left, E right")
+		# Reassigning a key re-captions the button and the button answers the new key.
+		KeyBindings.set_key("door_look", KEY_G)
+		_require(door.look.text.ends_with("[G]"), "A reassigned key shows on its button at once")
+		await _key(ui, KEY_G)
+		_require(door.looking, "The reassigned key works")
+		await _key(ui, KEY_G)
+		KeyBindings.reset()
+		_require(door.look.text.ends_with("[E]"), "Reset brings the default key back")
 		_require(door._back.text.begins_with(L10n.t("Отойти")), "The way back from the door reads «Отойти»")
 		var looking: bool = door.looking
 		await _key(ui, KEY_E)
@@ -362,10 +377,10 @@ func _controls() -> void:
 		ui._move_in_room(spot)
 		await process_frame
 		var before: int = pauses[0]
-		if spot == "generator" and ui._room_activity._action.is_visible_in_tree():
+		if spot == "generator":
 			await _key(ui, KEY_SPACE)
-			_require(pauses[0] == before, "Space at the generator works the starter, it does not pause")
-			await create_timer(2.0).timeout
+			_require(pauses[0] == before + 1, "Space at the generator only pauses")
+			before += 1
 		await _key(ui, KEY_ESCAPE)
 		_require(ui.modal_kind == "room" and pauses[0] == before, "Esc at %s goes back to the middle of the room" % spot)
 	ui.room.return_to_desk()

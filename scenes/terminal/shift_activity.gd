@@ -118,7 +118,7 @@ func _ready() -> void:
 		_reload_water = OfficeDoorView.room_action(_hotspots, L10n.t("Заменить бутыль"), _refill.bind("water"))
 		_reload_coffee = OfficeDoorView.room_action(_hotspots, L10n.t("Засыпать зёрна"), _refill.bind("coffee"))
 	_action = OfficeDoorView.room_action(_hotspots, "", _operate)
-	DesktopKeys.tag(_action, KEY_SPACE)
+	DesktopKeys.tag(_action, "room_action")
 	_drink = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить кофе"), _drink_coffee)
 	_back = OfficeDoorView.room_action(_hotspots, L10n.t("Отойти"), go_back)
 	DesktopKeys.tag(_back, KEY_ESCAPE)
