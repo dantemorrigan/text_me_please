@@ -10,6 +10,21 @@ const RELAY_TICK := preload("res://assets/audio/sfx/relay_tick.wav")
 const COFFEE_SPILL := preload("res://assets/audio/activity/coffee_spill.wav")
 const OFFICE_STEPS := preload("res://assets/audio/activity/office_steps.wav")
 const OFFICE_KNOCK := preload("res://assets/audio/dispatch/office_door_knock.mp3")
+const VOICE_PATH := "res://assets/audio/voices/"
+## Babble banks from tools/voice_babble.py: three takes of short, medium and long phrases.
+const VOICE_PROFILES: Array[String] = ["boss", "police", "watchman", "male_calm", "male_nervous", "male_gruff",
+	"female_warm", "female_anxious", "female_bright"]
+const VOICE_SIZES: Array[String] = ["s", "m", "l"]
+## Every phone character keeps one voice for the whole demo.
+const CHARACTER_VOICES := {
+	"Начальник": "boss", "Police Desk": "police", "Ночной сторож": "watchman",
+	"Гарольд Прайс": "male_calm", "Роберт Грин": "male_calm", "Нил Беннет": "male_calm",
+	"Фрэнк Миллер": "male_nervous", "Мартин Хейл": "male_nervous", "Оуэн Кларк": "male_nervous",
+	"Тед Уокер": "male_nervous", "Рэй Купер": "male_gruff", "Луис Морган": "male_gruff",
+	"Марта Кинг": "female_warm", "Дана Брукс": "female_warm", "Айрин Уэллс": "female_warm",
+	"Эмили Рид": "female_anxious", "Мэй Фишер": "female_anxious", "Нора Белл": "female_anxious",
+	"Лена Уолш": "female_anxious", "Лорен Прайс": "female_bright", "Джулия Кент": "female_bright",
+}
 const COMPUTER_HUM_DB := -9.0
 const CEILING_LIGHT_DB := -12.0
 const OUTSIDE_WIND_DB := -25.0
@@ -42,15 +57,9 @@ func _init(desktop: DispatchDesktop) -> void:
 
 func build() -> void:
 	voice = _player(&"Effects")
-	_phone_voices["boss"] = _voice_variants([
-		preload("res://assets/audio/dispatch/phone_murmur_boss_a.wav"),
-		preload("res://assets/audio/dispatch/phone_murmur_boss_b.wav"),
-	])
-	_phone_voices["male"] = preload("res://assets/audio/dispatch/phone_murmur_male.wav")
-	_phone_voices["female"] = _voice_variants([
-		preload("res://assets/audio/dispatch/phone_murmur_female_a.wav"),
-		preload("res://assets/audio/dispatch/phone_murmur_female_b.wav"),
-	])
+	for profile in VOICE_PROFILES:
+		for size in VOICE_SIZES:
+			_phone_voices[profile + "_" + size] = _voice_bank(profile, size)
 	notice = _player(&"Effects", -2.0)
 	notice.stream = cue("chat_incoming")
 	effects = _player(&"Effects")
@@ -101,10 +110,31 @@ func click() -> void:
 
 
 func play_phone_voice() -> void:
-	var clip: AudioStream = _phone_voices.get(_desktop.session.call.get("voice", "male"), _phone_voices["male"])
-	if voice.stream != clip or not voice.playing:
-		voice.stream = clip
+	var call := _desktop.session.call
+	var text := ""
+	if not call.get("messages", []).is_empty():
+		text = str(call.messages.back().get("text", ""))
+	voice.stream = _phone_voices[voice_profile(call) + "_" + voice_size(text)]
 	voice.play()
+
+
+static func voice_profile(call: Dictionary) -> String:
+	var party := str(call.get("party", ""))
+	if CHARACTER_VOICES.has(party):
+		return CHARACTER_VOICES[party]
+	match str(call.get("voice", "male")):
+		"boss":
+			return "boss"
+		"female":
+			return ["female_warm", "female_anxious", "female_bright"][absi(party.hash()) % 3]
+	return ["male_calm", "male_nervous", "male_gruff"][absi(party.hash()) % 3]
+
+
+## Short babble for short lines, so a reply never outlasts its text by much.
+static func voice_size(text: String) -> String:
+	if text.length() < 45:
+		return "s"
+	return "m" if text.length() < 110 else "l"
 
 
 func play_personal_ambience() -> void:
@@ -166,12 +196,13 @@ func _play_effect(stream: AudioStream) -> void:
 	effects.play()
 
 
-func _voice_variants(clips: Array[AudioStream]) -> AudioStreamRandomizer:
-	var murmurs := AudioStreamRandomizer.new()
-	murmurs.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
-	for index in range(clips.size()):
-		murmurs.add_stream(index, clips[index])
-	return murmurs
+func _voice_bank(profile: String, size: String) -> AudioStreamRandomizer:
+	var bank := AudioStreamRandomizer.new()
+	bank.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	bank.random_pitch = 1.04
+	for take in range(1, 4):
+		bank.add_stream(-1, load("%s%s_%s%d.wav" % [VOICE_PATH, profile, size, take]) as AudioStream)
+	return bank
 
 
 func _player(bus: StringName, volume: float = 0.0) -> AudioStreamPlayer:

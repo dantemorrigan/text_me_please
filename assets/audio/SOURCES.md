@@ -31,3 +31,7 @@
 | `horror/phantom_zombie_scratches.wav` | `Sound_01569.mp3` |
 | `horror/phantom_zombie_growl.wav` | `rev-zombi.mp3` |
 | `horror/phantom_zombie_breath_in.wav`, `horror/phantom_zombie_breath_out.wav` | `zvuki-mertvyh-hrip.mp3` |
+
+## Голоса персонажей
+
+`voices/*.wav` синтезированы для проекта скриптом `tools/voice_babble.py` (формантный синтез, без сторонних записей). Перегенерировать: `python3 tools/voice_babble.py` из корня репозитория.
