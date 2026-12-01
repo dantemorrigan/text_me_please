@@ -54,6 +54,10 @@ func open(app: String, target: String) -> void:
 		d._close_dialog(false)
 	match app:
 		"Dispatch":
+			if target == "generator":
+				d._notifications.mark_read(app, target)
+				d.open_app("Monitoring")
+				return
 			if target == PersonalInbox.TARGET:
 				d.apps.show_personal()
 			else:

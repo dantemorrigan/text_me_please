@@ -43,7 +43,7 @@ func _layout(ui: DispatchDesktop) -> void:
 		var strip := ui._task_scroll.get_global_rect()
 		_require(not strip.intersects(ui._stand_button.get_global_rect()), "Task strip overlaps the room button at " + str(dimensions))
 		_require(not strip.intersects(ui._clock_well.get_global_rect()), "Task strip overlaps the clock at " + str(dimensions))
-		_require(ui._task_scroll.clip_contents and ui.task_buttons.get_child_count() == 8, "All eight tasks must be available in a clipped strip")
+		_require(ui._task_scroll.clip_contents and ui.task_buttons.get_child_count() == DispatchDesktop.APP_ICONS.size(), "Every app task must be available in a clipped strip")
 		for task: Button in ui.task_buttons.get_children():
 			var badge_row := task.get_child(0) as HBoxContainer
 			for badge: Label in badge_row.get_children():

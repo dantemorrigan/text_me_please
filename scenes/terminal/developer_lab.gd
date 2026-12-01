@@ -15,7 +15,7 @@ const VIEWS := {
 }
 const APPS := {
 	"Dispatch": "Диспетчерская", "Crews": "Бригады", "Police Line": "Полиция",
-	"Directory": "Справочник", "Shift Log": "Журнал", "Shop": "Магазин",
+	"Directory": "Справочник", "Shift Log": "Журнал", "Shop": "Магазин", "Monitoring": "Мониторинг",
 }
 const FATIGUE := {
 	"Стук": NightOne.FatigueCue.KNOCK, "Царапанье": NightOne.FatigueCue.SCRATCH,

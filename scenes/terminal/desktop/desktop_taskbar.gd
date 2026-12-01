@@ -73,12 +73,12 @@ func _build_launcher() -> void:
 	var caption := TerminalUI.label(d.base, d.tr("Municipal Emergency Services"), 15)
 	caption.modulate = TerminalUI.SOFT
 	TerminalUI.place(caption, 115, 57, 400, 25)
-	d.launcher = TerminalUI.column(d.base, 15)
-	TerminalUI.place(d.launcher, 34, 108, 218, 325)
+	d.launcher = TerminalUI.column(d.base, 8)
+	TerminalUI.place(d.launcher, 34, 104, 218, 325)
 	for app: String in DispatchDesktop.APP_ICONS:
 		if app == "End of Shift":
 			continue
-		var shortcut := d._button(d.launcher, d.tr(app), d.open_app.bind(app), "", DispatchDesktop.APP_ICONS[app], 49, 24)
+		var shortcut := d._button(d.launcher, d.tr(app), d.open_app.bind(app), "", DispatchDesktop.APP_ICONS[app], 46, 24)
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
 		d._notifications.add_badge(shortcut, app)
@@ -154,6 +154,7 @@ func _build_taskbar() -> void:
 		needs_gauge = NeedsGauge.new()
 		needs_tray.add_child(needs_gauge)
 		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		d.monitor.build_tray(d.base)
 		d.fatigue.build()
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
@@ -175,8 +176,10 @@ func _layout_taskbar() -> void:
 	var task_right := call_left - 4.0
 	if d.play_night_one:
 		var needs_left := call_left - NEEDS_WIDTH - 5.0
-		var stand_left := needs_left - STAND_BUTTON_WIDTH - 4.0
+		var power_left := needs_left - d.monitor.TRAY_WIDTH - 4.0
+		var stand_left := power_left - STAND_BUTTON_WIDTH - 4.0
 		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, TASKBAR_BUTTON_HEIGHT)
+		TerminalUI.place(d.monitor.tray, power_left, button_y, d.monitor.TRAY_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		TerminalUI.place(d._stand_button, stand_left, button_y, STAND_BUTTON_WIDTH, TASKBAR_BUTTON_HEIGHT)
 		task_right = stand_left - 3.0
 	_slots_width = task_right - task_left

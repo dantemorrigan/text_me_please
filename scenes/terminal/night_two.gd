@@ -399,6 +399,34 @@ func is_lock_hot(index: int) -> bool:
 	return index < _lock_heat.size() and _lock_heat[index] >= _lock_limit(index) - LOCK_HEAT_WARNING_MARGIN
 
 
+## Share of the lock's heat limit, 0..1, for the monitoring panel.
+func lock_heat_ratio(index: int) -> float:
+	if index >= _lock_heat.size():
+		return 0.0
+	return clampf(float(_lock_heat[index]) / _lock_limit(index), 0.0, 1.0)
+
+
+func lock_warning_ratio(index: int) -> float:
+	return float(_lock_limit(index) - LOCK_HEAT_WARNING_MARGIN) / _lock_limit(index)
+
+
+func lock_cooldown_remaining(index: int) -> int:
+	return maxi(0, _lock_cool_until[index] - session.minute) if is_lock_cooling(index) else 0
+
+
+func reinforced_lock(index: int) -> bool:
+	return _reinforced_lock(surveillance.channel(index).door)
+
+
+## Minutes until the queue overload cuts the power, or -1 while the line is not overloaded.
+func overload_remaining() -> int:
+	return maxi(0, overload_since + OVERLOAD_GRACE_MINUTES - session.minute) if overload_since != -1 and not outage else -1
+
+
+func installed_reserve() -> String:
+	return _reserve_target()
+
+
 func lock_load_hint(index: int) -> String:
 	if is_lock_cooling(index):
 		return "Сработала защита. Замок остывает."

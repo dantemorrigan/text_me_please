@@ -10,7 +10,7 @@ signal developer_night_requested(number: int, automatic: bool, queues: Dictionar
 
 const APP_ICONS := {
 	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
-	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "Shop": "shop", "End of Shift": "check",
+	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "Monitoring": "gauge", "Shop": "shop", "End of Shift": "check",
 }
 const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
 const FALLSBORO_SERVICE_LOGO := preload("res://assets/terminal/branding/fallsboro_emergency_service.png")
@@ -28,6 +28,7 @@ const DesktopNight := preload("res://scenes/terminal/desktop/desktop_night.gd")
 const DesktopSystem := preload("res://scenes/terminal/desktop/desktop_system.gd")
 const DesktopTaskbar := preload("res://scenes/terminal/desktop/desktop_taskbar.gd")
 const DesktopPages := preload("res://scenes/terminal/desktop/desktop_pages.gd")
+const DesktopMonitor := preload("res://scenes/terminal/desktop/desktop_monitor.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -65,6 +66,7 @@ var briefing: DesktopNight
 var system: DesktopSystem
 var taskbar: DesktopTaskbar
 var pages: DesktopPages
+var monitor: DesktopMonitor
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -160,6 +162,7 @@ func _init() -> void:
 	system = DesktopSystem.new(self)
 	taskbar = DesktopTaskbar.new(self)
 	pages = DesktopPages.new(self)
+	monitor = DesktopMonitor.new(self)
 
 
 func _ready() -> void:
@@ -222,6 +225,7 @@ func _ready() -> void:
 		saves.capture_night_start(loaded_shift)
 	session.clock_changed.connect(taskbar.update_clock)
 	session.clock_changed.connect(pages.update_shop)
+	session.clock_changed.connect(monitor.record)
 	session.changed.connect(pages.refresh)
 	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)

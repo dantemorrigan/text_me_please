@@ -21,7 +21,10 @@ func refresh() -> void:
 		d.page.remove_child(d.shop_view)
 		d.shop_view.queue_free()
 		d.shop_view = null
+	d.monitor.refresh_page()
 	match d.active_app:
+		"Monitoring":
+			pass
 		"Cameras":
 			if not is_instance_valid(d.camera_view):
 				_open_cameras()
