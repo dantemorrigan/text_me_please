@@ -25,6 +25,7 @@ const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 const DesktopCallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
 const DesktopRoom := preload("res://scenes/terminal/desktop/desktop_room.gd")
+const DesktopNotices := preload("res://scenes/terminal/desktop/desktop_notices.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -55,6 +56,7 @@ var session := DispatchSession.new()
 var audio: DesktopAudio
 var calls: DesktopCallPanel
 var room: DesktopRoom
+var notices: DesktopNotices
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -127,9 +129,6 @@ var _sleep_motion: Tween
 var _microsleep := false
 var _notifications: DispatchNotifications
 var _taskbar_apps: Array[String] = []
-var _offline_notified: Dictionary[int, bool] = {}
-var _delivery_notified: Dictionary[int, bool] = {}
-var _last_notice_channel := 0
 var _guide: DispatchGuide
 var _intercom_status: Label
 var _intercom_number: Label
@@ -161,6 +160,7 @@ func _init() -> void:
 	audio = DesktopAudio.new(self)
 	calls = DesktopCallPanel.new(self)
 	room = DesktopRoom.new(self)
+	notices = DesktopNotices.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -224,7 +224,7 @@ func _ready() -> void:
 		if active_app == "Dispatch":
 			_refresh_page()
 	)
-	personal_inbox.message_received.connect(_receive_personal_message)
+	personal_inbox.message_received.connect(notices.receive_personal_message)
 	personal_inbox.thread_deleted.connect(audio.play_cue.bind("computer_power_off"))
 	personal_inbox.reboot_requested.connect(_reboot_terminal)
 	if play_night_one:
@@ -263,7 +263,7 @@ func _ready() -> void:
 		night.presentation_changed.connect(_refresh_night)
 		night.doze.connect(_doze)
 		night.misperception.connect(_play_misperception)
-		night.supply_warning.connect(_post_supply_warning)
+		night.supply_warning.connect(notices.post_supply_warning)
 		night.supply_used.connect(audio.play_supply_sound)
 		if night is NightTwo:
 			night.personal_message_due.connect(personal_inbox.offer_crash_photo)
@@ -288,12 +288,12 @@ func _ready() -> void:
 	session.shift_ended.connect(_show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(_update_notification_tasks)
-	_notifications.opened.connect(_open_notification)
+	_notifications.opened.connect(notices.open)
 	_notifications.chime.connect(audio.notice.play)
 	if _guide != null:
 		_notifications.center_visibility_changed.connect(_refresh_guide)
-	session.notice.connect(_post_notification)
-	session.case_closed.connect(_clear_case_notification)
+	session.notice.connect(notices.post)
+	session.case_closed.connect(notices.clear_case)
 	session.call_changed.connect(calls.call_changed)
 	session.phone_line_received.connect(audio.play_phone_voice)
 	apps.open_application.connect(open_app)
@@ -313,8 +313,8 @@ func _ready() -> void:
 			_refresh_page()
 	)
 	surveillance.door_actuated.connect(room.on_door_actuated)
-	surveillance.changed.connect(_notify_camera_faults)
-	shop_account.changed.connect(_notify_deliveries)
+	surveillance.changed.connect(notices.notify_camera_faults)
+	shop_account.changed.connect(notices.notify_deliveries)
 	resized.connect(refresh_screen_layout)
 	refresh_screen_layout()
 	_update_clock()
@@ -387,9 +387,8 @@ func _restore_desktop(data: Dictionary) -> void:
 	_notifications.restore(data.unread, data.get("notification_previews", []))
 	for record: Dictionary in session.cases:
 		if record.status == "Closed":
-			_clear_case_notification(record.id)
-	_offline_notified.assign(data.offline_notified)
-	_delivery_notified.assign(data.delivery_notified)
+			notices.clear_case(record.id)
+	notices.restore(data)
 	if session.is_ended():
 		_show_handoff(false)
 	else:
@@ -407,9 +406,9 @@ func _save_data() -> Dictionary:
 		"personal": personal_inbox.snapshot(), "replies": apps.replies.snapshot(), "cameras": surveillance.snapshot(),
 		"desktop": {
 			"active_app": active_app, "opened": opened, "visible_apps": visible_apps,
-			"unread": _notifications.unread, "offline_notified": _offline_notified,
+			"unread": _notifications.unread, "offline_notified": notices.offline_notified,
 			"notification_previews": _notifications.snapshot_previews(),
-			"delivery_notified": _delivery_notified, "selected_case": apps.selected_case,
+			"delivery_notified": notices.delivery_notified, "selected_case": apps.selected_case,
 			"transcript_case": apps.transcript_case, "showing_personal": apps.showing_personal,
 			"selected_crew": apps.selected_crew,
 		},
@@ -570,6 +569,10 @@ func _restart_camera(index: int) -> void:
 	room.restart_camera(index)
 
 
+func _open_notification(app: String, target: String) -> void:
+	notices.open(app, target)
+
+
 func _refresh_page() -> void:
 	if active_app != "Cameras" and is_instance_valid(camera_view):
 		page.remove_child(camera_view)
@@ -593,7 +596,7 @@ func _refresh_page() -> void:
 				if night is NightTwo:
 					camera_view.night_two = night as NightTwo
 				camera_view.restart_requested.connect(room.restart_camera)
-				camera_view.order_received.connect(_on_order_received)
+				camera_view.order_received.connect(notices.on_order_received)
 				camera_view.intercom_requested.connect(_open_dialog.bind("delivery_intercom", {}))
 				page.add_child(camera_view)
 				for index in range(camera_view.tabs.size()):
@@ -611,7 +614,7 @@ func _refresh_page() -> void:
 				if shop_tab == "equipment":
 					shop_view.target = "camera_01"
 				shop_view.checkout_requested.connect(_open_dialog.bind("shop_checkout", {}))
-				shop_view.cameras_requested.connect(_open_delivery_camera)
+				shop_view.cameras_requested.connect(notices.open_delivery_camera)
 				shop_view.rendered.connect(_connect_page_audio.bind(shop_view))
 				if night != null:
 					shop_view.rendered.connect(_refresh_night, CONNECT_DEFERRED)
@@ -633,16 +636,6 @@ func _update_shop() -> void:
 		shop_confirmation_error.text = problem
 
 
-func _open_delivery_camera() -> void:
-	surveillance.select(0)
-	open_app("Cameras")
-
-
-func _on_order_received() -> void:
-	_notifications.mark_read("Cameras", "channel/0")
-	audio.play_cue("report_confirmed")
-
-
 func _notification_tasks() -> Array[String]:
 	var tasks := opened.duplicate()
 	for app in _notifications.unread:
@@ -655,106 +648,6 @@ func _update_notification_tasks() -> void:
 	if _notification_tasks() != _taskbar_apps:
 		_refresh_taskbar()
 		queue_guide_refresh()
-
-
-func _post_notification(app: String, target: String, title: String, detail: String) -> void:
-	if app == "Dispatch" and target.begins_with("case/") \
-			and session.case_by_id(target.trim_prefix("case/")).get("status") == "Closed":
-		return
-	var reading := false
-	if active_app == app and not is_instance_valid(modal) and not main_popup.visible:
-		match app:
-			"Dispatch":
-				reading = not apps.showing_personal and target == "case/" + apps.selected_case \
-					and apps.transcript_case != apps.selected_case and _at_end(target)
-			"Crews":
-				reading = target == apps.selected_crew and _at_end("crew/" + target)
-			"Police Line":
-				reading = _at_end("police")
-			"Cameras":
-				reading = target == "channel/" + str(surveillance.selected) and title != "Шаги в коридоре"
-	var preview := detail if detail not in [":cry:", ":sad:", ":smile:"] else "Отправлен смайлик"
-	_notifications.post(app, target, title, preview, reading)
-
-
-func _clear_case_notification(case_id: String) -> void:
-	_notifications.mark_read("Dispatch", "case/" + case_id)
-
-
-func _at_end(channel: String) -> bool:
-	return apps.message_positions.get(channel, {}).get("at_end", true)
-
-
-func _open_notification(app: String, target: String) -> void:
-	if is_instance_valid(_scare) or shutting_down or rebooting:
-		return
-	if is_instance_valid(modal):
-		if modal_kind != "call" and modal_kind not in SIDE_ACTIVITIES:
-			return
-		_close_dialog(false)
-	match app:
-		"Dispatch":
-			if target == PersonalInbox.TARGET:
-				apps.show_personal()
-			else:
-				apps.show_case(target.trim_prefix("case/"), false)
-		"Запасы":
-			_notifications.mark_read(app, target)
-			_open_dialog("room", {})
-			return
-		"Crews":
-			apps.selected_crew = target
-		"Cameras":
-			surveillance.select(int(target.trim_prefix("channel/")))
-	open_app(app)
-	_notifications.mark_read(app, target)
-
-
-func _receive_personal_message() -> void:
-	var reading := active_app == "Dispatch" and apps.showing_personal and not is_instance_valid(modal) \
-		and not main_popup.visible
-	_notifications.post("Dispatch", PersonalInbox.TARGET, "Личное сообщение", personal_inbox.contact_name(), reading)
-	if personal_inbox.is_blue_cat() and personal_inbox.messages.size() > 1:
-		return
-	audio.play_personal_ambience()
-
-
-func _post_supply_warning(need: String, title: String, detail: String) -> void:
-	_notifications.post("Запасы", need, title, detail, modal_kind == "break_room")
-
-
-func _notify_camera_faults() -> void:
-	if night is NightTwo and (night as NightTwo).outage:
-		return
-	if _last_notice_channel != surveillance.selected:
-		_last_notice_channel = surveillance.selected
-		if active_app == "Cameras":
-			_notifications.mark_read("Cameras", "channel/" + str(_last_notice_channel))
-	for index in range(SurveillanceSystem.CHANNELS.size()):
-		var state := surveillance.signal_state(index)
-		if state == SurveillanceSystem.SignalState.OFFLINE and not _offline_notified.has(index):
-			_offline_notified[index] = true
-			_post_notification("Cameras", "channel/" + str(index), "Камера %02d без сигнала" % (index + 1),
-				"Открой канал и перезагрузи камеру.")
-		elif state == SurveillanceSystem.SignalState.ONLINE:
-			_offline_notified.erase(index)
-
-
-func _notify_deliveries() -> void:
-	if night is NightFour:
-		return
-	var courier_arrived := false
-	for order in shop_account.orders:
-		var number: int = order.number
-		if order.status == "arrived" and not _delivery_notified.has(number):
-			_delivery_notified[number] = true
-			courier_arrived = true
-			if night is NightThree:
-				_post_notification("Cameras", "channel/0", NightThree.ENTRANCE_KNOCK, NightThree.ENTRANCE_VISITOR)
-			else:
-				_post_notification("Cameras", "channel/0", shop_account.order_caption(number) + " у входа", "Курьер ждёт у наружной двери.")
-	if courier_arrived:
-		audio.courier_knock.play()
 
 
 func _build_wallpaper() -> void:
