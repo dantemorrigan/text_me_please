@@ -64,12 +64,8 @@ func show_demo_end() -> void:
 	var title := TerminalUI.label(card, "Конец демо", 34, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", TerminalUI.GREEN)
-	for line: String in [
-			"Четыре ночи позади. Журнал смены ушёл начальству, а утренняя смена уже на пороге.",
-			"Линия Фоллсборо не замолкает и днём. Кто-то всё ещё ждёт твоего ответа.",
-			"Спасибо, что сыграли в демо «Text Me Please»."]:
-		var text := TerminalUI.wrapped(card, line, 15, line.begins_with("Спасибо"))
-		text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var text := TerminalUI.wrapped(card, "Вы дошли до конца, но впереди еще много тяжелых смен. Ждите указаний. И спасибо!", 16)
+	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var actions := TerminalUI.row(card, 10)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
 	TerminalUI.button(actions, "Итоги смены", func() -> void:
