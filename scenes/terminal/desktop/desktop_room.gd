@@ -252,7 +252,7 @@ func _on_power_changed() -> void:
 			d.audio.play_cue("light_switch_on")
 	refresh_status()
 	if d.saving_enabled:
-		d._queue_autosave()
+		d.saves.queue_autosave()
 
 
 func _on_visitor_changed(channel: int, present: bool) -> void:
@@ -273,7 +273,7 @@ func _on_visitor_changed(channel: int, present: bool) -> void:
 func _on_office_knocked() -> void:
 	_desktop._fatigue_vision.stop()
 	_desktop.audio.play_office_knock(-10.0)
-	_desktop._queue_autosave()
+	_desktop.saves.queue_autosave()
 
 
 # --- Office door alarm --------------------------------------------------------------------

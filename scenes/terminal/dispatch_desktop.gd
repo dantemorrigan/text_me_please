@@ -14,18 +14,15 @@ const APP_ICONS := {
 }
 const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
 const FALLSBORO_SERVICE_LOGO := preload("res://assets/terminal/branding/fallsboro_emergency_service.png")
-const FATIGUE_SOUNDS := {
-	NightOne.FatigueCue.KNOCK: [preload("res://assets/audio/dispatch/office_door_knock.mp3"), -16.0],
-	NightOne.FatigueCue.SCRATCH: [preload("res://assets/audio/horror/phantom_scratch.wav"), -12.0],
-	NightOne.FatigueCue.BANG: [preload("res://assets/audio/horror/phantom_bang.wav"), -13.0],
-	NightOne.FatigueCue.WHISPER: [DesktopAudio.PERSONAL_AMBIENCE, -19.0],
-}
 const EMERGENCY_DISPLAY_SECONDS := 3.0
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 const DesktopCallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
 const DesktopRoom := preload("res://scenes/terminal/desktop/desktop_room.gd")
 const DesktopNotices := preload("res://scenes/terminal/desktop/desktop_notices.gd")
+const DesktopFatigue := preload("res://scenes/terminal/desktop/desktop_fatigue.gd")
+const DesktopDeveloper := preload("res://scenes/terminal/desktop/desktop_developer.gd")
+const DesktopSaves := preload("res://scenes/terminal/desktop/desktop_saves.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
 const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
@@ -57,6 +54,9 @@ var audio: DesktopAudio
 var calls: DesktopCallPanel
 var room: DesktopRoom
 var notices: DesktopNotices
+var fatigue: DesktopFatigue
+var developer: DesktopDeveloper
+var saves: DesktopSaves
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -82,8 +82,6 @@ var modal_kind := ""
 var shutting_down := false
 var rebooting := false
 var _reboot_recovery := false
-var _developer_speed := 1
-var _developer_camera_preview := false
 var developer_settings: Dictionary = {}
 var _developer_lab: DeveloperLab
 
@@ -118,14 +116,11 @@ var modal_body: VBoxContainer
 var modal_buttons: HBoxContainer
 var previous_focus: Control
 var clock_timer: Timer
-var _autosave_timer: Timer
 var _night_tip: PanelContainer
 var _night_tip_text: Label
 var _continue_brief: Button
 var _skip_brief: Button
-var _eyelids: ColorRect
 var _fatigue_vision: FatigueVision
-var _sleep_motion: Tween
 var _microsleep := false
 var _notifications: DispatchNotifications
 var _taskbar_apps: Array[String] = []
@@ -161,11 +156,13 @@ func _init() -> void:
 	calls = DesktopCallPanel.new(self)
 	room = DesktopRoom.new(self)
 	notices = DesktopNotices.new(self)
+	fatigue = DesktopFatigue.new(self)
+	developer = DesktopDeveloper.new(self)
+	saves = DesktopSaves.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
 var _scare: AttackerScare
-var _night_start: Dictionary
 
 
 func _ready() -> void:
@@ -255,14 +252,14 @@ func _ready() -> void:
 		night.shop = shop_account
 		night.surveillance = surveillance
 		night.clock = clock_timer
-		night.can_show_vision = _can_show_fatigue_vision
+		night.can_show_vision = fatigue.can_show_vision
 		apps.night = night
 		add_child(night)
 		if restoring:
 			night.restore(loaded_shift.night)
 		night.presentation_changed.connect(_refresh_night)
-		night.doze.connect(_doze)
-		night.misperception.connect(_play_misperception)
+		night.doze.connect(fatigue.doze)
+		night.misperception.connect(fatigue.play_misperception)
 		night.supply_warning.connect(notices.post_supply_warning)
 		night.supply_used.connect(audio.play_supply_sound)
 		if night is NightTwo:
@@ -272,16 +269,7 @@ func _ready() -> void:
 		session.changed.connect(_refresh_night)
 		shop_account.changed.connect(_refresh_night)
 	if night != null:
-		var saved_start: Dictionary = loaded_shift.get("night_start", {})
-		if saved_start.get("shop", {}).get("shift", 0) == shop_account.shift:
-			_night_start = saved_start.duplicate(true)
-		else:
-			_night_start = {
-				"shop": shop_account.snapshot(), "carried_cases": night.carried_cases.duplicate(true),
-				"johnny_angry": (night as NightTwo).johnny_angry if night is NightTwo else false,
-				"personal": personal_carryover.duplicate(true),
-			}
-			_night_start.shop.paid_shift = mini(_night_start.shop.paid_shift, shop_account.shift - 1)
+		saves.capture_night_start(loaded_shift)
 	session.clock_changed.connect(_update_clock)
 	session.clock_changed.connect(_update_shop)
 	session.changed.connect(_refresh_page)
@@ -328,7 +316,7 @@ func _ready() -> void:
 		_refresh_night()
 	if night is NightThree and night.automatic_story:
 		session.clock_changed.connect(personal_inbox.update_blue_cat)
-	if _developer_available():
+	if DesktopDeveloper.available():
 		_developer_lab = DeveloperLab.new()
 		_developer_lab.desktop = self
 		add_child(_developer_lab)
@@ -340,9 +328,9 @@ func _ready() -> void:
 				room.restart_camera(index)
 		loaded_shift = {}
 	if saving_enabled:
-		_bind_autosave()
+		saves.bind_autosave()
 		if not restoring:
-			save_automatically()
+			saves.save_automatically()
 
 
 func refresh_screen_layout() -> void:
@@ -395,59 +383,6 @@ func _restore_desktop(data: Dictionary) -> void:
 		_activate_app(data.active_app if APP_ICONS.has(data.active_app) else "")
 
 
-func restart_checkpoint() -> Dictionary:
-	return _night_start.duplicate(true)
-
-
-func _save_data() -> Dictionary:
-	return {
-		"night_start": _night_start.duplicate(true),
-		"session": session.snapshot(), "shop": shop_account.snapshot(), "night": night.snapshot(),
-		"personal": personal_inbox.snapshot(), "replies": apps.replies.snapshot(), "cameras": surveillance.snapshot(),
-		"desktop": {
-			"active_app": active_app, "opened": opened, "visible_apps": visible_apps,
-			"unread": _notifications.unread, "offline_notified": notices.offline_notified,
-			"notification_previews": _notifications.snapshot_previews(),
-			"delivery_notified": notices.delivery_notified, "selected_case": apps.selected_case,
-			"transcript_case": apps.transcript_case, "showing_personal": apps.showing_personal,
-			"selected_crew": apps.selected_crew,
-		},
-	}
-
-
-func _bind_autosave() -> void:
-	_autosave_timer = Timer.new()
-	_autosave_timer.one_shot = true
-	_autosave_timer.wait_time = 0.6
-	_autosave_timer.timeout.connect(save_automatically)
-	add_child(_autosave_timer)
-	session.changed.connect(_queue_autosave)
-	session.call_changed.connect(_queue_autosave)
-	shop_account.changed.connect(_queue_autosave)
-	surveillance.changed.connect(_queue_autosave)
-	personal_inbox.changed.connect(_queue_autosave)
-	session.shift_ended.connect(save_automatically)
-	session.clock_changed.connect(func() -> void:
-		if session.minute % 5 == 0:
-			_queue_autosave()
-	)
-
-
-func _queue_autosave() -> void:
-	if not shutting_down and is_instance_valid(_autosave_timer) and _autosave_timer.is_stopped():
-		_autosave_timer.start()
-
-
-func save_automatically() -> void:
-	if not saving_enabled or night == null:
-		return
-	if is_instance_valid(_autosave_timer):
-		_autosave_timer.stop()
-	var error := ShiftSaves.write(ShiftSaves.AUTO, _save_data())
-	if error != OK:
-		push_warning("Не удалось создать автосохранение: " + error_string(error))
-
-
 func _input(event: InputEvent) -> void:
 	if not is_visible_in_tree() or is_instance_valid(_scare):
 		return
@@ -455,7 +390,7 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 		return
 	if not rebooting and event is InputEventKey and event.pressed and not event.echo and event.keycode == KEY_F6 \
-			and _developer_available():
+			and DesktopDeveloper.available():
 		if modal_kind == "developer":
 			_close_dialog()
 		else:
@@ -557,6 +492,46 @@ func _activate_app(app_name: String) -> void:
 		_refresh_night()
 
 
+func save_automatically() -> void:
+	saves.save_automatically()
+
+
+func restart_checkpoint() -> Dictionary:
+	return saves.night_start.duplicate(true)
+
+
+func _save_data() -> Dictionary:
+	return saves.save_data()
+
+
+func _developer_available() -> bool:
+	return DesktopDeveloper.available()
+
+
+func _developer_clock_tools(body: VBoxContainer) -> void:
+	developer.clock_tools(body)
+
+
+func _developer_finish_shift() -> void:
+	developer.finish_shift()
+
+
+func _doze(deep: bool) -> void:
+	fatigue.doze(deep)
+
+
+func _can_show_fatigue_vision(kind: NightOne.FatigueCue) -> bool:
+	return fatigue.can_show_vision(kind)
+
+
+func _play_misperception(kind: NightOne.FatigueCue) -> void:
+	fatigue.play_misperception(kind)
+
+
+func _stop_fatigue() -> void:
+	fatigue.stop()
+
+
 func _move_in_room(destination: String) -> void:
 	room.move_to(destination)
 
@@ -592,7 +567,7 @@ func _refresh_page() -> void:
 				camera_view.system = surveillance
 				camera_view.session = session
 				camera_view.shop_account = shop_account
-				camera_view.preview_upgrade = _developer_camera_preview
+				camera_view.preview_upgrade = developer.camera_preview
 				if night is NightTwo:
 					camera_view.night_two = night as NightTwo
 				camera_view.restart_requested.connect(room.restart_camera)
@@ -768,15 +743,7 @@ func _build_taskbar() -> void:
 		_stand_button.tooltip_text = "Встать из-за стола и осмотреть каморку"
 		_notifications.add_badge(_stand_button, "Запасы")
 		_stand_button.set_meta("guide_target", "desktop/stand")
-		_eyelids = ColorRect.new()
-		_eyelids.color = Color(0.005, 0.008, 0.006, 0.0)
-		_eyelids.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		_eyelids.z_index = 21
-		_eyelids.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		add_child(_eyelids)
-		_fatigue_vision = FatigueVision.new()
-		add_child(_fatigue_vision)
-		_fatigue_vision.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		fatigue.build()
 	_clock_well = TerminalUI.panel(base, "clock_well", 6, 3)
 	clock = TerminalUI.label(_clock_well, "", 13)
 	clock.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -816,7 +783,7 @@ func _build_system_menu() -> void:
 	handoff_button = _button(items, tr("End of Shift"), open_app.bind("End of Shift"), "", "check")
 	handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	handoff_button.hide()
-	if _developer_available():
+	if DesktopDeveloper.available():
 		var developer := _button(items, "Режим разработчика…", _open_dialog.bind("developer", {}), "", "developer")
 		developer.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	if saving_enabled:
@@ -886,7 +853,7 @@ func _show_handoff(animate_failure: bool = true) -> void:
 		room.refresh_power()
 	_close_dialog(false)
 	_notifications.close_center()
-	_stop_fatigue()
+	fatigue.stop()
 	handoff_button.show()
 	_snake_button.hide()
 	_position_system_menu()
@@ -905,7 +872,7 @@ func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
 	calls.hide()
 	clock_timer.paused = true
 	if not preview:
-		_stop_fatigue()
+		fatigue.stop()
 		stop_audio()
 	_scare = AttackerScare.new()
 	_scare.outfit = outfit
@@ -977,7 +944,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 	_notifications.close_center()
 	if kind == "next_night":
 		if night != null and night.summary_ready and not night.failed() and shop_account.shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
-			save_automatically()
+			saves.save_automatically()
 			next_night_requested.emit()
 		return
 	if kind == "call":
@@ -1076,118 +1043,10 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			modal_body.add_child(_snake_game)
 			_button(modal_buttons, "К работе", _close_dialog)
 		"developer":
-			_developer_dialog()
+			developer.open_dialog()
 		"save_shift":
-			_save_shift_dialog()
+			saves.build_manual_save_dialog()
 	queue_guide_refresh()
-
-
-func _developer_available() -> bool:
-	return OS.is_debug_build() or OS.get_cmdline_user_args().has("--dev")
-
-
-func _save_shift_dialog() -> void:
-	TerminalUI.label(modal_body, "Ночь %d · %s" % [shop_account.shift, session.time_label()], 17, true)
-	if ShiftSaves.exists(ShiftSaves.MANUAL):
-		TerminalUI.muted(modal_body, "Это заменит предыдущее ручное сохранение.")
-	var result := TerminalUI.label(modal_body, "", 14)
-	TerminalUI.emphasis(_button(modal_buttons, "Сохранить", func() -> void:
-		var error := ShiftSaves.write(ShiftSaves.MANUAL, _save_data())
-		result.text = "Сохранено." if error == OK else "Не удалось сохранить смену."
-		result.add_theme_color_override("font_color", TerminalUI.GREEN if error == OK else TerminalUI.AMBER)
-	))
-	_button(modal_buttons, "Закрыть", _close_dialog).grab_focus()
-
-
-func _developer_dialog() -> void:
-	_developer_lab.build(modal_body, modal_buttons)
-	_developer_lab.fit(_safe_rect.size)
-
-
-func _developer_clock_tools(body: VBoxContainer) -> void:
-	var finish := _button(body, "Завершить ночь со всеми заявками", _developer_finish_shift, "", "check")
-	finish.name = "DeveloperFinishShift"
-	finish.disabled = not _can_developer_finish_shift()
-	finish.tooltip_text = "Сразу зачтёт все заявки и откроет итоги с максимальной выплатой."
-	TerminalUI.emphasis(finish)
-
-	var speed_row := TerminalUI.row(body, 10)
-	TerminalUI.label(speed_row, "Ход смены", 14, true)
-	var speed := OptionButton.new()
-	speed_row.add_child(speed)
-	for factor: int in [0, 1, 4, 10]:
-		speed.add_item("Пауза" if factor == 0 else "×%d" % factor, factor)
-	speed.select(speed.get_item_index(_developer_speed))
-	speed.disabled = session.is_ended()
-	speed.item_selected.connect(func(index: int) -> void: _set_developer_speed(speed.get_item_id(index)))
-
-	var checkpoints := {DispatchSession.SHIFT_END: "Итоги смены"}
-	if night != null:
-		for event: Dictionary in night.incidents():
-			checkpoints[event.minute] = event.issue
-		checkpoints.merge(night.checkpoints())
-		checkpoints[NightOne.DEBRIEF_MINUTE] = "Звонок начальника перед концом смены"
-	var minutes := checkpoints.keys()
-	minutes.sort()
-	var jump_row := TerminalUI.row(body, 8)
-	var jump := OptionButton.new()
-	jump.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	jump_row.add_child(jump)
-	for minute: int in minutes:
-		if minute > session.minute:
-			jump.add_item(checkpoints[minute], minute)
-	jump.clip_text = true
-	jump.fit_to_longest_item = false
-	if jump.item_count == 0:
-		jump.add_item("Смена завершена")
-		jump.disabled = true
-	var go := _button(jump_row, "Перейти", func() -> void: _developer_advance_to(jump.get_selected_id()))
-	go.disabled = jump.disabled
-	_button(jump_row, "+15 мин", func() -> void: _developer_advance_to(session.minute + 15)).disabled = session.is_ended()
-
-	var preview := CheckBox.new()
-	preview.text = "Предпросмотр улучшенной камеры"
-	preview.button_pressed = _developer_camera_preview
-	preview.toggled.connect(func(value: bool) -> void:
-		_developer_camera_preview = value
-		if is_instance_valid(camera_view):
-			camera_view.preview_upgrade = value
-	)
-	body.add_child(preview)
-	var scare_row := TerminalUI.row(body, 8)
-	var attacker := OptionButton.new()
-	attacker.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	attacker.add_item("Ложный курьер")
-	attacker.add_item("Посетитель в плаще")
-	scare_row.add_child(attacker)
-	_button(scare_row, "Проверить скример", func() -> void:
-		_show_attacker("coat" if attacker.selected == 1 else "courier", true, true)
-	)
-
-func _set_developer_speed(factor: int) -> void:
-	if session.is_ended():
-		return
-	_developer_speed = factor
-	if factor == 0:
-		clock_timer.stop()
-	else:
-		var normal_step := NightOne.MINUTE_SECONDS if night != null else GAME_MINUTE_SECONDS
-		clock_timer.start(normal_step / float(factor))
-
-
-func _developer_advance_to(minute: int) -> void:
-	_close_dialog(false)
-	session.advance_minutes(minute - session.minute)
-
-
-func _can_developer_finish_shift() -> bool:
-	return _developer_available() and night != null and not session.is_ended() and not night.failed() \
-		and not shutting_down and not rebooting and not is_instance_valid(_scare)
-
-
-func _developer_finish_shift() -> void:
-	if _can_developer_finish_shift():
-		night.finish_shift_with_all_cases()
 
 
 func _shop_checkout_dialog() -> void:
@@ -1686,59 +1545,6 @@ func _open_orders_from_intercom() -> void:
 	open_app("Shop")
 
 
-func _doze(deep: bool) -> void:
-	if shutting_down or rebooting or _microsleep or _fatigue_vision.active():
-		return
-	_eyelids.show()
-	_microsleep = deep
-	if deep and modal_kind == "snake":
-		_close_dialog(false)
-	_sleep_motion = create_tween()
-	_sleep_motion.tween_property(_eyelids, "color:a", 1.0 if deep else 0.80, 0.30)
-	if deep:
-		_sleep_motion.tween_interval(1.55)
-	_sleep_motion.tween_property(_eyelids, "color:a", 0.0, 0.50)
-	_sleep_motion.tween_callback(func() -> void: _microsleep = false)
-
-
-func _can_show_fatigue_vision(kind: NightOne.FatigueCue) -> bool:
-	if kind == NightOne.FatigueCue.ZOMBIE and is_instance_valid(_office_view) and _office_view.looking:
-		return false
-	return not shutting_down and not rebooting and not _microsleep \
-		and not audio.office_knock.playing and not audio.courier_knock.playing and not _fatigue_vision.active() \
-		and (kind != NightOne.FatigueCue.FLOOD or modal_kind not in ROOM_VIEWS)
-
-
-func _play_misperception(kind: NightOne.FatigueCue) -> void:
-	if not _can_show_fatigue_vision(kind):
-		return
-	if kind == NightOne.FatigueCue.FLOOD:
-		audio.fatigue.stop()
-		_fatigue_vision.play_flood()
-		return
-	if kind == NightOne.FatigueCue.ZOMBIE:
-		audio.fatigue.stop()
-		_fatigue_vision.play_door_visit()
-		return
-	var sound: Array = FATIGUE_SOUNDS[kind]
-	audio.fatigue.stream = sound[0]
-	audio.fatigue.volume_db = sound[1]
-	audio.fatigue.play()
-
-
-func _stop_fatigue() -> void:
-	if _sleep_motion != null:
-		_sleep_motion.kill()
-	_microsleep = false
-	if _eyelids != null:
-		_eyelids.color.a = 0.0
-		_eyelids.hide()
-	if _fatigue_vision != null:
-		_fatigue_vision.stop()
-	if audio.fatigue != null:
-		audio.fatigue.stop()
-
-
 func _cancel_button() -> Button:
 	return _button(modal_buttons, tr("Cancel"), _close_dialog)
 
@@ -1774,7 +1580,7 @@ func _close_dialog(restore_focus: bool = true) -> void:
 
 func _return_title() -> void:
 	_close_dialog(false)
-	save_automatically()
+	saves.save_automatically()
 	stop_audio()
 	return_to_title.emit()
 
@@ -1785,7 +1591,7 @@ func _reboot_terminal() -> void:
 	rebooting = true
 	_reboot_recovery = true
 	_notifications.close_center()
-	_stop_fatigue()
+	fatigue.stop()
 	if modal_kind not in ROOM_VIEWS:
 		_close_dialog(false)
 	main_popup.hide()
@@ -1879,10 +1685,10 @@ func _shutdown() -> void:
 		return
 	shutting_down = true
 	clock_timer.stop()
-	save_automatically()
+	saves.save_automatically()
 	audio.phone.stop()
 	audio.voice.stop()
-	_stop_fatigue()
+	fatigue.stop()
 	var interface := [base, _notifications, _call_panel, _door_alarm, _guide, modal, room.power_tint,
 		screen_content.get_node_or_null("EmergencyDisplay")]
 	var fade := create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -1918,7 +1724,7 @@ func _shutdown_line() -> void:
 
 
 func stop_audio() -> void:
-	_stop_fatigue()
+	fatigue.stop()
 	audio.stop_all()
 
 
