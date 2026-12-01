@@ -23,12 +23,11 @@ const FATIGUE_SOUNDS := {
 const EMERGENCY_DISPLAY_SECONDS := 3.0
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
+const DesktopCallPanel := preload("res://scenes/terminal/desktop/desktop_call_panel.gd")
 const GAME_MINUTE_SECONDS := 10.0
 const DESKTOP_MARGIN := 18.0
-const CALL_WIDTH := 362.0
-const BOSS_CALL_WIDTH := 350.0
-const CALL_TOP := 70.0
-const CALL_TRANSCRIPT_MAX_HEIGHT := 154.0
+const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
+const CALL_TRANSCRIPT_MAX_HEIGHT := DesktopCallPanel.CALL_TRANSCRIPT_MAX_HEIGHT
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const STAND_BUTTON_WIDTH := 189.0
@@ -53,6 +52,7 @@ const WALLPAPERS := {
 
 var session := DispatchSession.new()
 var audio: DesktopAudio
+var calls: DesktopCallPanel
 var shop_account: ShopAccount
 var play_night_one := false
 var johnny_angry := false
@@ -124,7 +124,6 @@ var modal_buttons: HBoxContainer
 var previous_focus: Control
 var clock_timer: Timer
 var _autosave_timer: Timer
-var last_call_status := ""
 var _night_tip: PanelContainer
 var _night_tip_text: Label
 var _continue_brief: Button
@@ -139,11 +138,6 @@ var _offline_notified: Dictionary[int, bool] = {}
 var _delivery_notified: Dictionary[int, bool] = {}
 var _last_notice_channel := 0
 var _guide: DispatchGuide
-var _boss_history_open := false
-var _call_panel: PanelContainer
-var _call_body: VBoxContainer
-var _call_actions: HFlowContainer
-var _call_transcript: VBoxContainer
 var _intercom_status: Label
 var _intercom_number: Label
 var _intercom_contents: Label
@@ -155,10 +149,18 @@ var _office_knock: AudioStreamPlayer:
 	get: return audio.office_knock
 var _fatigue_audio: AudioStreamPlayer:
 	get: return audio.fatigue
+var _call_panel: PanelContainer:
+	get: return calls.panel
+var _call_actions: HFlowContainer:
+	get: return calls.actions
+var _call_transcript: VBoxContainer:
+	get: return calls.transcript
+var _guide_refresh_queued := false
 
 
 func _init() -> void:
 	audio = DesktopAudio.new(self)
+	calls = DesktopCallPanel.new(self)
 var _office_view: OfficeDoorView
 var _room_activity: ShiftActivity
 var _room_view: DispatchRoomView
@@ -178,7 +180,7 @@ func _ready() -> void:
 	add_child(_notifications)
 	_notifications.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	apps.notifications = _notifications
-	session.ringing_reminded.connect(_show_call)
+	session.ringing_reminded.connect(calls.show)
 	var black := ColorRect.new()
 	black.color = Color("#050908")
 	black.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -196,7 +198,7 @@ func _ready() -> void:
 	_build_door_alarm()
 	_build_system_menu()
 	audio.build()
-	_build_call_panel()
+	calls.build()
 	# GUI hit testing follows the sibling order, independently of z_index.
 	move_child(_notifications, -1)
 	move_child(_call_panel, -1)
@@ -297,7 +299,7 @@ func _ready() -> void:
 		_notifications.center_visibility_changed.connect(_refresh_guide)
 	session.notice.connect(_post_notification)
 	session.case_closed.connect(_clear_case_notification)
-	session.call_changed.connect(_call_changed)
+	session.call_changed.connect(calls.call_changed)
 	session.phone_line_received.connect(audio.play_phone_voice)
 	apps.open_application.connect(open_app)
 	apps.request_modal.connect(_open_dialog)
@@ -338,7 +340,7 @@ func _ready() -> void:
 		_developer_lab.desktop = self
 		add_child(_developer_lab)
 	if restoring:
-		_call_changed()
+		calls.call_changed()
 		replies.restore(loaded_shift.replies)
 		for index in range(SurveillanceSystem.CHANNELS.size()):
 			if loaded_shift.cameras.signals[index] == SurveillanceSystem.SignalState.RESTARTING:
@@ -375,11 +377,11 @@ func refresh_screen_layout() -> void:
 		_room_activity.usable_rect = _safe_rect
 	if is_instance_valid(_room_view):
 		_room_view.usable_rect = _safe_rect
-	_fit_call_panel()
+	calls.fit()
 	_layout_door_alarm()
 	if _guide != null:
 		_guide.usable_rect = _safe_rect
-		_refresh_guide.call_deferred()
+		queue_guide_refresh()
 
 
 func _fit_to_safe_rect(control: Control) -> void:
@@ -501,7 +503,7 @@ func _dismiss_overlay() -> bool:
 	elif main_popup.visible:
 		_toggle_main()
 	elif _call_panel.visible:
-		_hide_call()
+		calls.hide()
 	else:
 		return false
 	return true
@@ -620,8 +622,7 @@ func _refresh_page() -> void:
 			pass
 		_:
 			apps.render(active_app, page)
-	if _guide != null:
-		_refresh_guide.call_deferred()
+	queue_guide_refresh()
 
 
 func _update_shop() -> void:
@@ -655,8 +656,7 @@ func _notification_tasks() -> Array[String]:
 func _update_notification_tasks() -> void:
 	if _notification_tasks() != _taskbar_apps:
 		_refresh_taskbar()
-		if _guide != null:
-			_refresh_guide.call_deferred()
+		queue_guide_refresh()
 
 
 func _post_notification(app: String, target: String, title: String, detail: String) -> void:
@@ -748,8 +748,7 @@ func _move_in_room(destination: String) -> void:
 	_clear_room_view()
 	modal_kind = destination
 	_show_room_view(previous)
-	if _guide != null:
-		_refresh_guide.call_deferred()
+	queue_guide_refresh()
 
 
 func _show_room_view(previous: String = "") -> void:
@@ -886,7 +885,7 @@ func _on_power_changed() -> void:
 			_fatigue_vision.stop()
 			if not modal_kind in ROOM_VIEWS:
 				_close_dialog(false)
-			_hide_call()
+			calls.hide()
 			audio.play_cue("computer_power_off")
 			_activate_app("")
 		else:
@@ -982,7 +981,7 @@ func _layout_door_alarm() -> void:
 			left = maxf(left, title_end)
 			right = minf(right, notifications_start)
 		else:
-			top = _safe_rect.position.y + CALL_TOP
+			top = _safe_rect.position.y + DesktopCallPanel.CALL_TOP
 	var width := minf(414.0, right - left)
 	var x := clampf(_safe_rect.get_center().x - width * 0.5, left, right - width)
 	var height := _door_alarm.get_combined_minimum_size().y
@@ -1297,7 +1296,7 @@ func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
 	base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	var was_paused := clock_timer.paused
 	var show_phone := _call_panel.visible
-	_hide_call()
+	calls.hide()
 	clock_timer.paused = true
 	if not preview:
 		_stop_fatigue()
@@ -1317,7 +1316,7 @@ func _show_attacker(outfit: String, animate: bool, preview: bool) -> void:
 		_notifications.show()
 		_open_dialog("developer", {})
 		if show_phone:
-			_show_call()
+			calls.show()
 	)
 	_scare.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(_scare)
@@ -1376,7 +1375,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			next_night_requested.emit()
 		return
 	if kind == "call":
-		_show_call()
+		calls.show()
 		return
 	if kind == "night_return" and night != null and night.summary_ready:
 		_return_title()
@@ -1414,7 +1413,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 		modal.color = Color("#030404")
 		modal.z_index = 19
 		_restore_call_after_room = _call_panel.visible
-		_hide_call()
+		calls.hide()
 		_notifications.hide()
 		_show_room_view()
 		if _guide != null:
@@ -1477,8 +1476,7 @@ func _open_dialog(kind: String, context: Dictionary) -> void:
 			_developer_dialog()
 		"save_shift":
 			_save_shift_dialog()
-	if _guide != null:
-		_refresh_guide.call_deferred()
+	queue_guide_refresh()
 
 
 func _developer_available() -> bool:
@@ -1834,225 +1832,9 @@ func _close_case(case_id: String) -> void:
 	_close_dialog()
 
 
-func _build_call_panel() -> void:
-	_call_panel = TerminalUI.panel(self, "dialog", 8, 9)
-	_call_panel.z_index = 18
-	_call_panel.custom_minimum_size.x = CALL_WIDTH
-	_call_panel.minimum_size_changed.connect(_fit_call_panel, CONNECT_DEFERRED)
-	var layout := TerminalUI.column(_call_panel, 5)
-	_call_body = TerminalUI.column(layout, 5)
-	_call_actions = HFlowContainer.new()
-	_call_actions.add_theme_constant_override("h_separation", 5)
-	_call_actions.add_theme_constant_override("v_separation", 5)
-	_call_actions.alignment = FlowContainer.ALIGNMENT_END
-	layout.add_child(_call_actions)
-	layout.sort_children.connect(_fit_call_panel, CONNECT_DEFERRED)
-	_call_panel.hide()
-
-
-func _show_call() -> void:
-	if shutting_down or rebooting or session.call.is_empty() or modal_kind in ROOM_VIEWS or is_instance_valid(_scare):
-		return
-	if session.call.direction == "Incoming" and session.call.status == "Ringing":
-		_notifications.incoming_call(session.call_party_label(), session.call.get("ring_reminded", false))
-		return
-	_call_panel.show()
-	var width := BOSS_CALL_WIDTH if night != null and night.is_boss_call() else CALL_WIDTH
-	_call_panel.custom_minimum_size.x = width
-	_notifications.call_panel_open(width)
-	_render_call()
-
-
-func _hide_call() -> void:
-	_call_panel.hide()
-	_notifications.call_panel_open()
-	if _guide != null:
-		_refresh_guide.call_deferred()
-
-
-func _render_call() -> void:
-	_call_transcript = null
-	TerminalUI.clear(_call_body)
-	TerminalUI.clear(_call_actions)
-	_phone_dialog()
-	_fit_call_panel.call_deferred()
-	if _guide != null:
-		_refresh_guide.call_deferred()
-
-
-func _fit_call_panel() -> void:
-	if not _call_panel.visible:
-		return
-	# Wrapped labels and the button flow update their minimum size after layout.
-	var minimum := _call_panel.get_combined_minimum_size()
-	if is_instance_valid(_call_transcript):
-		var transcript_scroll := _call_transcript.get_parent() as ScrollContainer
-		var chrome_height := minimum.y - transcript_scroll.get_combined_minimum_size().y
-		var available_height := _taskbar_top() - CALL_TOP - chrome_height - 6.0
-		var limit := clampf(available_height, 26.0, CALL_TRANSCRIPT_MAX_HEIGHT)
-		transcript_scroll.custom_minimum_size.y = minf(_call_transcript.get_combined_minimum_size().y, limit)
-		minimum = _call_panel.get_combined_minimum_size()
-	_call_panel.size = minimum
-	_call_panel.position = Vector2(_safe_rect.end.x - _call_panel.size.x - 22, _safe_rect.position.y + CALL_TOP)
-
-
-func _phone_dialog() -> void:
-	var state := session.call
-	if night != null and night.is_boss_call():
-		_boss_phone_dialog(state)
-		return
-	var source: Dictionary = session.incoming.get(state.source_id, {})
-	var record := session.case_by_id(source.get("case_id", state.get("context_case", "")))
-	var heading := TerminalUI.column(TerminalUI.panel(_call_body, "section_header", 5, 6), 2)
-	var title := TerminalUI.row(heading, 6)
-	var caller := TerminalUI.label(title, session.call_party_label(), 18, true)
-	caller.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	caller.add_theme_color_override("font_color", TerminalUI.BLUE)
-	caller.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var status := TerminalUI.label(title, "На связи" if state.status == "Connected" else tr(state.status), 12, true)
-	status.add_theme_color_override("font_color", TerminalUI.status_color(state.status))
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var minimize := _button(title, "−", _hide_call, "MinimizeButton", "", 26)
-	minimize.custom_minimum_size.x = 31
-	minimize.tooltip_text = "Свернуть звонок"
-	minimize.accessibility_name = minimize.tooltip_text
-	var address: String = record.get("address", "")
-	if not address.is_empty():
-		TerminalUI.wrapped(heading, address + (" · " + str(record.unit) if not str(record.unit).is_empty() else ""), 13, true) \
-			.add_theme_color_override("font_color", TerminalUI.AMBER)
-	if record.get("priority") == "urgent" and int(record.get("deadline", 0)) > 0:
-		TerminalUI.label(heading, "Срочная · до " + DispatchSession.format_time(record.deadline), 12, true) \
-			.add_theme_color_override("font_color", TerminalUI.RED)
-	var list := TerminalUI.scrolling(_call_body)
-	_call_transcript = list
-	list.minimum_size_changed.connect(_fit_call_panel, CONNECT_DEFERRED)
-	if state.messages.is_empty():
-		TerminalUI.muted(list, "Ожидаем собеседника…")
-	for message: Dictionary in state.messages:
-		TerminalUI.phone_entry(list, message, session.call_party_label(), address, true)
-	if state.status == "Connected":
-		if not source.is_empty():
-			if night != null:
-				var prompts := night.resident_prompts(source.case_id)
-				if not prompts.is_empty():
-					var choices := TerminalUI.column(_call_body, 3)
-					for text in prompts:
-						var question := _button(choices, text, night.ask_resident.bind(source.case_id, text, true), "CallButton", "", 28)
-						question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var accept := _button(_call_actions, "Принять заявку", _accept_call_case.bind(source.case_id), "CallButton", "check", 29)
-			accept.disabled = session.dispatch_suspended
-			TerminalUI.emphasis(accept)
-		elif state.tag == DispatchReplies.POLICE_TAG:
-			var context_case: String = state.get("context_case", "")
-			if not context_case.is_empty() and session.case_by_id(context_case).get("status") != "Closed":
-				var refer := _button(_call_body, "Объяснить ситуацию и запросить патруль",
-					_refer_from_phone.bind(context_case), "CallButton", "", 32)
-				refer.disabled = session.dispatch_suspended
-				TerminalUI.emphasis(refer, TerminalUI.BLUE)
-			for text in apps.replies.police_prompts():
-				var question := _button(_call_body, text, apps.replies.ask_police.bind(text, true), "CallButton", "", 28)
-				question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_button(_call_actions, tr("End Call"), session.end_call, "CallButton", "", 29)
-	_scroll_to_latest_call_line(list.get_parent() as ScrollContainer)
-
-
-func _scroll_to_latest_call_line(scroll: ScrollContainer) -> void:
-	await get_tree().process_frame
-	await get_tree().process_frame
-	if is_instance_valid(scroll) and not scroll.is_queued_for_deletion():
-		scroll.scroll_vertical = int(scroll.get_v_scroll_bar().max_value)
-
-
-func _refer_from_phone(case_id: String) -> void:
-	var address: String = session.case_by_id(case_id).get("address_id", "")
-	if session.send_police_report(address, _referral_reason(case_id), "Urgent", case_id):
-		_hide_call()
-		open_app("Police Line")
-		audio.play_cue("report_confirmed")
-
-
-func _boss_phone_dialog(state: Dictionary) -> void:
-	var ringing: bool = state.status == "Ringing"
-	var accent := TerminalUI.AMBER if ringing else TerminalUI.GREEN
-	var caller := TerminalUI.row(TerminalUI.panel(_call_body, "section_header", 6, 6), 8)
-	var icon := TextureRect.new()
-	icon.texture = TerminalUI.icon("phone")
-	icon.modulate = accent
-	icon.texture_filter = CanvasItem.TEXTURE_FILTER_NEAREST
-	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	icon.custom_minimum_size = Vector2(20, 20)
-	caller.add_child(icon)
-	var caller_text := TerminalUI.label(caller, "Начальник", 18, true)
-	caller_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var status := TerminalUI.label(caller, "●  Входящий" if ringing else "●  На связи", 12, true)
-	status.add_theme_color_override("font_color", accent)
-	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	if not ringing:
-		var speech := TerminalUI.column(TerminalUI.panel(_call_body, "text_well", 6, 7), 4)
-		var heading := "Итоги смены" if state.tag == NightOne.DEBRIEF else "Инструктаж"
-		if state.tag == NightOne.INTRO and night.brief_step >= 0 and night.brief_step < night.briefing().size():
-			heading = "%s  ·  %d/%d" % [heading, night.brief_step + 1, night.briefing().size()]
-		var caption := TerminalUI.label(speech, heading, 13, true)
-		caption.add_theme_color_override("font_color", TerminalUI.BLUE)
-		var latest: String = state.messages.back().text if not state.messages.is_empty() else "Соединение…"
-		var current := TerminalUI.scrolling(speech)
-		(current.get_parent() as ScrollContainer).custom_minimum_size.y = 64
-		TerminalUI.wrapped(current, latest, 15)
-		if state.messages.size() > 1:
-			var history := TerminalUI.button(_call_actions, "Скрыть" if _boss_history_open else "История",
-				_toggle_boss_history, "", "log", 26)
-			history.tooltip_text = "Скрыть историю звонка" if _boss_history_open else "История звонка"
-			if _boss_history_open:
-				var previous := TerminalUI.scrolling(_call_body)
-				(previous.get_parent() as ScrollContainer).custom_minimum_size.y = 68
-				for message: Dictionary in state.messages.slice(0, state.messages.size() - 1):
-					TerminalUI.wrapped(previous, message.text, 14)
-		if state.tag == NightOne.INTRO and night.brief_step < night.briefing().size():
-			_button(_call_actions, "Пропустить обучение", _finish_briefing, "", "", 26)
-	_boss_phone_controls(state)
-
-
-func _toggle_boss_history() -> void:
-	_boss_history_open = not _boss_history_open
-	_show_call()
-
-
-func _boss_phone_controls(state: Dictionary) -> void:
-	if state.status == "Ringing":
-		_focus_boss_button(_button(_call_actions, "Ответить", session.connect_call))
-	elif state.tag == NightOne.DEBRIEF:
-		if not state.messages.is_empty():
-			var finish := _button(_call_actions, "Завершить", session.end_call, "", "", 28)
-			finish.tooltip_text = "Закончить разговор"
-			_focus_boss_button(finish)
-	elif night.brief_step >= 0:
-		var step: Dictionary = night.briefing()[night.brief_step]
-		if night.demo_viewed:
-			_focus_boss_button(_button(_call_actions, "К упражнению", _show_brief_app.bind(step.app)))
-		else:
-			_focus_boss_button(_button(_call_actions, "Открыть «%s»" % step.label, _show_brief_app.bind(step.app)))
-	_button(_call_actions, "Свернуть", _hide_call)
-
-
-func _focus_boss_button(button: Button) -> void:
-	button.set_meta("guide_target", "boss")
-	var hint := "Открой приложение, о котором говорит начальник."
-	match button.text:
-		"Ответить":
-			hint = "Прими звонок начальника."
-		"К упражнению":
-			hint = "Вернись к подсказке в приложении."
-		"Закончить разговор":
-			hint = "В шесть утра итоги откроются сами."
-	button.set_meta("guide_caption", hint)
-	TerminalUI.emphasis(button)
-
-
 func _show_brief_app(app: String) -> void:
 	night.demo_viewed = true
-	_hide_call()
+	calls.hide()
 	if app.is_empty():
 		_activate_app("")
 	else:
@@ -2077,7 +1859,7 @@ func _continue_demo() -> void:
 	var previous := night.brief_step
 	night.next_demo_step()
 	if night.brief_step != previous:
-		_show_call()
+		calls.show()
 
 
 func _demo_action_done(action: String) -> bool:
@@ -2149,7 +1931,7 @@ func _refresh_night() -> void:
 	TerminalUI.emphasis(_stand_button, TerminalUI.RED if at_office_door else (TerminalUI.AMBER if attention else TerminalUI.INK))
 	_night_tip.visible = not at_office_door and (knocked or (not alert.is_empty() and not (active_app == "Dispatch" and apps.showing_personal)))
 	_night_tip_text.text = alert
-	_refresh_guide.call_deferred()
+	queue_guide_refresh()
 
 
 func _refresh_guide() -> void:
@@ -2231,6 +2013,19 @@ func _refresh_guide() -> void:
 			_guide.point_to(question, "Можно уточнить детали у Лены перед выездом.")
 		else:
 			_guide.point_to(_guide_target(page, "assign"), "Отправь сантехников на вызов.")
+
+
+## Refreshes the tutorial pointer once at the end of the frame, however many changes asked for it.
+func queue_guide_refresh() -> void:
+	if _guide == null or _guide_refresh_queued:
+		return
+	_guide_refresh_queued = true
+	_flush_guide_refresh.call_deferred()
+
+
+func _flush_guide_refresh() -> void:
+	_guide_refresh_queued = false
+	_refresh_guide()
 
 
 func _guide_target(parent: Node, key: String) -> Control:
@@ -2341,53 +2136,6 @@ func _stop_fatigue() -> void:
 		audio.fatigue.stop()
 
 
-func _call_changed() -> void:
-	var state := session.call
-	_refresh_room_status()
-	call_button.visible = not state.is_empty()
-	_update_line_status()
-	if is_instance_valid(_scare) and not _scare.preview:
-		return
-	if state.is_empty():
-		_boss_history_open = false
-		_notifications.incoming_call()
-		_hide_call()
-		audio.phone.stop()
-		audio.voice.stop()
-		last_call_status = ""
-		audio.play_cue("phone_hangup")
-	elif last_call_status != state.status:
-		last_call_status = state.status
-		if state.status == "Connected":
-			if modal_kind in SIDE_ACTIVITIES:
-				_close_dialog(false)
-			_notifications.incoming_call()
-			audio.phone.stop()
-			audio.play_cue("phone_pickup")
-			_show_call()
-		elif state.direction == "Incoming":
-			if is_instance_valid(_snake_game):
-				_snake_game.pause_round()
-			_notifications.incoming_call(session.call_party_label(), state.get("ring_reminded", false))
-			audio.phone.stream = DesktopAudio.cue("phone_incoming_loop")
-			audio.phone.play()
-		else:
-			audio.phone.stream = DesktopAudio.cue("phone_ringback_loop")
-			audio.phone.play()
-			_show_call()
-	elif _call_panel.visible:
-		_render_call()
-	if _guide != null:
-		_refresh_guide.call_deferred()
-	_refresh_page()
-
-
-func _accept_call_case(id: String) -> void:
-	if session.accept_resident_call(id):
-		apps.show_case(id)
-		open_app("Dispatch")
-
-
 func _cancel_button() -> Button:
 	return _button(modal_buttons, tr("Cancel"), _close_dialog)
 
@@ -2418,11 +2166,10 @@ func _close_dialog(restore_focus: bool = true) -> void:
 	previous_focus = null
 	if leaving_room:
 		if _restore_call_after_room:
-			_show_call()
+			calls.show()
 		_restore_call_after_room = false
 		_update_door_alarm()
-	if _guide != null:
-		_refresh_guide.call_deferred()
+	queue_guide_refresh()
 
 
 func _return_title() -> void:
