@@ -54,8 +54,8 @@ static func danger(normalized: String) -> bool:
 	return false
 
 
-static func police_refusal(text: String, source_id: String = "") -> String:
-	if source_id in ["n2-pizza", "n2-substation", "n3-red-leak", "n3-party", "n3-burning"]:
+static func police_refusal(text: String, source_id: String = "", police_case: bool = false) -> String:
+	if police_case or source_id in ["n2-pizza", "n2-substation", "n3-red-leak", "n3-party", "n3-burning", "n4-ditch"]:
 		return ""
 	if source_id in ["n2-roof", "n2-false", "n2-sparks", "n2-substation-check"]:
 		return L10n.t("Оснований для выезда патруля нет. Проверьте назначение заявки.")

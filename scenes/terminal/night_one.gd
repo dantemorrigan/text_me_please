@@ -296,6 +296,7 @@ func restore(data: Dictionary) -> void:
 
 func begin() -> void:
 	session.crew_assignment_review = _crew_assignment_refusal
+	session.shift_end_hold = shift_end_hold
 	clock.stop()
 	clock.wait_time = MINUTE_SECONDS
 	session.clock_changed.connect(_tick)
@@ -471,6 +472,11 @@ func failed() -> bool:
 	return false
 
 
+## An emergency that keeps the shift open past 6:00; see DispatchSession.shift_end_hold.
+func shift_end_hold() -> Dictionary:
+	return {}
+
+
 func _offer(event: Dictionary, allow_call: bool = true) -> void:
 	var id: String = event.id
 	if _offered.has(id):
@@ -478,6 +484,7 @@ func _offer(event: Dictionary, allow_call: bool = true) -> void:
 	var details := {"name": event.name, "unit": event.unit, "voice": event.get("voice", "male"), "fallback": event.text,
 		"missed_after_minutes": RESIDENT_RING_MINUTES,
 		"priority": event.get("priority", "shift"), "window": event.get("window", 0), "carried": event.get("carried", false),
+		"police": event.get("police", false),
 		"reported_address_id": event.address, "reported_address": event.street, "target_address_id": event.address}
 	var sent := false
 	if allow_call and event.get("phone", false) and session.call.is_empty():
@@ -496,6 +503,12 @@ func questions(case_id: String) -> Dictionary:
 	var available := CAT_QUESTIONS.duplicate()
 	for key in _cat_asked:
 		available.erase(key)
+	# A question already sent is gone at once, even while the answer is still being typed.
+	for message: Dictionary in session.case_by_id(case_id).get("messages", []):
+		if message.role == "Dispatcher":
+			for key in available.keys():
+				if available[key][0] == message.text:
+					available.erase(key)
 	return available
 
 
@@ -507,7 +520,8 @@ func ask_cat(case_id: String, key: String) -> void:
 
 
 func cat_answer(case_id: String, key: String) -> String:
-	if not questions(case_id).has(key):
+	if session.case_by_id(case_id).get("source_id", "") != CAT or outcomes.has(CAT) \
+			or not CAT_QUESTIONS.has(key) or _cat_asked.has(key):
 		return ""
 	_cat_asked[key] = true
 	return CAT_QUESTIONS[key][1]

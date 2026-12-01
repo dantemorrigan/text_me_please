@@ -429,7 +429,7 @@ func _crews() -> void:
 		var question := TerminalUI.button(controls, prompt, replies.ask_crew_question.bind(crew.id, prompt))
 		question.disabled = replies.crew_question_locked(crew.id, prompt)
 		if question.disabled:
-			question.tooltip_text = L10n.t("Бригада занята. Повтори вопрос чуть позже.")
+			question.tooltip_text = replies.crew_question_hint(crew.id)
 	var assign := TerminalUI.button(controls, tr("Assign"), _modal.bind("assign", {"crew": crew.id}))
 	TerminalUI.emphasis(assign)
 	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)

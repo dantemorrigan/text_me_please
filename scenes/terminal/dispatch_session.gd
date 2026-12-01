@@ -23,6 +23,9 @@ static var HANDOFF_LABEL: String:
 		return L10n.data(&"dispatch_session.HANDOFF_LABEL", _HANDOFF_LABEL_RU)
 const LEGACY_HANDOFF_PREFIX := _HANDOFF_LABEL_RU + ": "
 const SHIFT_END := 360
+## The shift cannot be handed over in the middle of an emergency: the clock runs into overtime
+## until it is dealt with, but never longer than this, so the night always ends.
+const OVERTIME_LIMIT := 45
 const TRAVEL_MINUTES := {"crew": 24, "police": 24}
 const CREW_WORK_MINUTES := 12
 const CREW_RETURN_MINUTES := 18
@@ -40,6 +43,10 @@ var directory := DispatchDirectory.new()
 var incoming: Dictionary[String, Dictionary] = {}
 var dispatch_actions: Array[Dictionary] = []
 var crew_assignment_review: Callable
+## Returns {} when the shift may end, or {app, target, title, detail} naming the emergency that holds it open.
+var shift_end_hold: Callable
+var overtime := false
+var _hold_title := ""
 var call: Dictionary = {}
 var _next_call := 1
 var _call_serial := 0
@@ -56,11 +63,15 @@ func snapshot() -> Dictionary:
 		"addresses": directory.entries, "crews": crews, "crew_return_due": _crew_return_due,
 		"dispatch_actions": dispatch_actions, "call": call, "call_serial": _call_serial,
 		"next_call": _next_call, "police_messages": police_messages, "police_reports": police_reports,
+		"overtime": overtime,
 	}
 
 
 func restore(data: Dictionary) -> void:
-	minute = clampi(int(data.minute), 0, SHIFT_END)
+	minute = clampi(int(data.minute), 0, SHIFT_END + OVERTIME_LIMIT)
+	overtime = bool(data.get("overtime", false)) and minute >= SHIFT_END and minute < SHIFT_END + OVERTIME_LIMIT
+	if minute > SHIFT_END and not overtime:
+		minute = SHIFT_END
 	date = data.get("date", DATE)
 	dispatch_suspended = data.get("dispatch_suspended", false)
 	cases.assign(data.cases)
@@ -179,22 +190,39 @@ static func last_crew_departure(record: Dictionary) -> int:
 
 
 func advance_minutes(amount: int) -> void:
-	var target := mini(minute + maxi(0, amount), SHIFT_END)
-	while minute < target:
-		var next_minute := minute + 1
-		minute = next_minute
+	var target := mini(minute + maxi(0, amount), SHIFT_END + OVERTIME_LIMIT)
+	while minute < target and not is_ended():
+		minute += 1
+		var ending := minute >= SHIFT_END and not _hold_shift_open()
+		overtime = minute >= SHIFT_END and not ending
 		_resolve_travel()
 		clock_changed.emit()
-		if next_minute == SHIFT_END:
+		if ending:
 			_emit_shift_end()
 
 
 func finish_shift() -> void:
 	if is_ended():
 		return
-	minute = SHIFT_END
+	overtime = false
+	minute = maxi(minute, SHIFT_END)
 	clock_changed.emit()
 	_emit_shift_end()
+
+
+## Keeps the shift open past 6:00 while an emergency is unresolved, and tells the dispatcher why.
+func _hold_shift_open() -> bool:
+	if minute >= SHIFT_END + OVERTIME_LIMIT or not shift_end_hold.is_valid():
+		return false
+	var hold: Dictionary = shift_end_hold.call()
+	if hold.is_empty():
+		_hold_title = ""
+		return false
+	if hold.title != _hold_title:
+		_hold_title = hold.title
+		_record("Messages", "", "Смена продлена", hold.detail)
+		notice.emit(hold.app, hold.target, hold.title, hold.detail)
+	return true
 
 
 func _emit_shift_end() -> void:
@@ -203,7 +231,7 @@ func _emit_shift_end() -> void:
 
 
 func is_ended() -> bool:
-	return minute >= SHIFT_END
+	return minute >= SHIFT_END and not overtime
 
 
 func case_by_id(case_id: String) -> Dictionary:
@@ -435,7 +463,7 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 		"id": "PL-%03d" % (police_reports.size() + 1), "case_id": case_id,
 		"address_id": address_id, "address": address, "priority": priority, "status": "Sent",
 	})
-	var refusal := DispatchLanguage.police_refusal(reason, record.get("source_id", ""))
+	var refusal := DispatchLanguage.police_refusal(reason, record.get("source_id", ""), police_case(record))
 	var report_id: String = police_reports[0].id
 	_add_message(police_messages, "Dispatcher", "%s · %s" % [report_id, text], case_id)
 	_record("Dispatches", case_id, tr("Report sent to Police Line"), text)
@@ -448,6 +476,11 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 	else:
 		police_reply_requested.emit(report_id, "Declined", refusal)
 	return true
+
+
+## Story cases where a patrol is a valid answer: keywords in the report never turn the police away.
+func police_case(record: Dictionary) -> bool:
+	return bool(incoming.get(record.get("source_id", ""), {}).get("police", false))
 
 
 func has_active_police_report(case_id: String) -> bool:
@@ -583,7 +616,7 @@ func _register_incoming(id: String, channel: String, details: Dictionary) -> boo
 		"name": str(details.get("name", "")), "phone": str(details.get("phone", "")),
 		"priority": str(details.get("priority", "")), "carried": bool(details.get("carried", false)),
 		"deadline": mini(SHIFT_END, minute + response_window) if response_window > 0 else 0,
-		"unit": str(details.get("unit", "")),
+		"unit": str(details.get("unit", "")), "police": bool(details.get("police", false)),
 		"reported_address_id": reported_address_id,
 		"target_address_id": str(details.get("target_address_id", "")),
 	}

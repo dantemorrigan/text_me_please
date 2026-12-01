@@ -296,6 +296,9 @@ func _scenario_tick(now: int) -> void:
 	var stranger_at := maxi(STRANGER_MINUTE, int(scene_events.get("power_restored_at", 0)) + RECOVERY_BREATHER_MINUTES)
 	if automatic_story and now >= stranger_at and not scene_events.has("stranger") and not outage:
 		_start_stranger(now)
+	elif stranger_until > now and not _stranger_breached and surveillance.door_state(0) == SurveillanceSystem.Door.LOCKED:
+		if now == stranger_until - 13:
+			session.notice.emit("Cameras", "channel/0", L10n.t("Ломятся во входную дверь"), L10n.t("Человек у входа дёргает ручку. Замок держит."))
 	elif stranger_until > now and not _stranger_breached and surveillance.door_state(0) != SurveillanceSystem.Door.LOCKED:
 		if now == stranger_until - 13 and _reinforced_lock("street") and surveillance.door_state(0) == SurveillanceSystem.Door.CLOSED:
 			session.notice.emit("Cameras", "channel/0", L10n.t("Замок выдержал"), L10n.t("Усиленная защёлка удержала наружную дверь. Лучше запереться."))
@@ -329,7 +332,15 @@ func _scenario_tick(now: int) -> void:
 		personal_message_due.emit()
 
 
+## No courier shows up while the stranger stands at the outer door, so he is never mistaken for one.
+func arrival_blocked() -> bool:
+	return stranger_until > session.minute and not session.is_ended()
+
+
 func _start_stranger(now: int) -> void:
+	var waiting_order := shop.entrance_order()
+	if not waiting_order.is_empty():
+		shop.requeue_entrance_order(waiting_order.number, now + 26)
 	scene_events.stranger = true
 	_stranger_breached = false
 	stranger_until = now + 24
@@ -368,7 +379,8 @@ func _check_line_load(now: int) -> void:
 			waiting_case = record.id
 	line_waiting = waiting
 	_update_lock_load(now, waiting >= 2)
-	if now < LOAD_MONITOR_MINUTE or outage:
+	# No new overload in overtime: only the emergency already under way holds the shift open.
+	if now < LOAD_MONITOR_MINUTE or outage or now >= DispatchSession.SHIFT_END:
 		return
 	if waiting < 2:
 		overload_since = -1
@@ -387,6 +399,20 @@ func _check_line_load(now: int) -> void:
 			L10n.t("Две заявки ждут назначения. Разбери очередь или сбрось нагрузку у генератора."))
 	elif now >= overload_since + OVERLOAD_GRACE_MINUTES:
 		_start_outage("queue")
+
+
+func shift_end_hold() -> Dictionary:
+	if outage:
+		return {"app": "Dispatch", "target": "generator", "title": L10n.t("Смену нельзя сдать без света"),
+			"detail": L10n.t("Генератор отключён. Утренняя смена не примет пост, пока питание не восстановлено. Перезапусти генератор в «Мониторинге».")}
+	if stranger_until > session.minute:
+		return _door_hold()
+	return super.shift_end_hold()
+
+
+func _door_hold() -> Dictionary:
+	return {"app": "Cameras", "target": "channel/0", "title": L10n.t("Смену нельзя сдать: у входа посторонний"),
+		"detail": L10n.t("Пока он у двери, пост не сдать. Держи дверь запертой и дождись, пока он уйдёт, или вызови патруль.")}
 
 
 func generator_relief_remaining() -> int:

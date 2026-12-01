@@ -71,7 +71,7 @@ static func _valid_state(data: Dictionary) -> bool:
 			for field: String in required[type]:
 				if typeof(section.get(field)) != type:
 					return false
-	return data.session.minute >= 0 and data.session.minute <= DispatchSession.SHIFT_END \
+	return data.session.minute >= 0 and data.session.minute <= DispatchSession.SHIFT_END + DispatchSession.OVERTIME_LIMIT \
 		and data.shop.shift >= 1 and data.shop.balance >= 0 \
 		and _valid_cameras(data.cameras.signals) and _valid_stock(data.shop) \
 		and _valid_pending_replies(data.replies.pending) and _valid_stamina(data.night.stamina)

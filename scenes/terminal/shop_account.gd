@@ -84,6 +84,8 @@ var cart: Dictionary[String, Dictionary] = {}
 var shift := 0
 var paid_shift := 0
 var next_number := 1
+## Supply orders the last shift never collected: returned to the shop and refunded when the next shift starts.
+var unclaimed_returns: Array[int] = []
 
 
 func snapshot() -> Dictionary:
@@ -144,6 +146,7 @@ func _migrate_legacy_balance() -> void:
 
 func start_shift() -> void:
 	shift += 1
+	unclaimed_returns.clear()
 	cart.clear()
 	for id in local_used:
 		local_used[id] = 0
@@ -155,12 +158,28 @@ func start_shift() -> void:
 		elif order.group == "equipment" and order.status == "waiting":
 			_install_equipment(order)
 		elif order.group == "supplies" and order.status not in ["received", "returned"]:
-			order.status = "placed"
-			order.delivery_shift = shift
-			order.arrival = DELIVERY_MINUTES
-			order.departure = 5
-			order.erase("quoted_arrival")
+			# Couriers do not wait through the day: the shop takes the box back and refunds it, so
+			# nobody knocks at the start of the next night with an order the dispatcher has forgotten.
+			order.status = "returned"
+			order.unclaimed = true
+			balance += int(order.total)
+			unclaimed_returns.append(int(order.number))
 	_update(true)
+
+
+## The notice about uncollected orders, shown once at the start of the next shift.
+func unclaimed_notice() -> Dictionary:
+	if unclaimed_returns.is_empty():
+		return {}
+	var numbers := PackedStringArray()
+	var refund := 0
+	for number in unclaimed_returns:
+		numbers.append(order_caption(number))
+		refund += int(order_by_number(number).get("total", 0))
+	unclaimed_returns.clear()
+	var title := L10n.t("Заказ вернули в магазин") if numbers.size() == 1 else L10n.t("Заказы вернули в магазин")
+	return {"title": title, "detail": L10n.t("%s не забрали до конца смены. Курьер увёз его обратно, %s вернулись на счёт.") \
+		% [", ".join(numbers), money(refund)]}
 
 
 func _install_equipment(order: Dictionary) -> void:

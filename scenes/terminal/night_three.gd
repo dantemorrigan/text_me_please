@@ -217,6 +217,11 @@ func _scenario_tick(now: int) -> void:
 				surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
 				if courier_at_door():
 					_enter_corridor()
+			elif not scene_events.has("courier_tried_locked"):
+				scene_events.courier_tried_locked = true
+				session.notice.emit("Cameras", "channel/0", L10n.t("Ломятся во входную дверь"), L10n.t("Человек у входа дёргает ручку. Замок держит."))
+	if office_until != -1 and now == office_until - 4:
+		session.notice.emit("Cameras", "channel/1", L10n.t("Ломятся в дверь диспетчерской"), L10n.t("Кто-то дёргает ручку и бьёт в дверь."))
 	if office_until != -1 and now >= office_until:
 		var office := surveillance.door_state(1)
 		if office == SurveillanceSystem.Door.LOCKED:
@@ -231,6 +236,16 @@ func _scenario_tick(now: int) -> void:
 			_die()
 
 
+func shift_end_hold() -> Dictionary:
+	if intruder_in_corridor():
+		return {"app": "Cameras", "target": "channel/1", "title": L10n.t("Смену нельзя сдать: в коридоре посторонний"),
+			"detail": L10n.t("Запри внутреннюю дверь и держи защёлку. Пост сдашь, когда коридор будет свободен.")}
+	var hold := super.shift_end_hold()
+	if hold.is_empty() and courier_at_door():
+		return _door_hold()
+	return hold
+
+
 func arrival_blocked() -> bool:
 	return (automatic_story and session.minute == courier_minute()) or courier_at_door() or intruder_in_corridor()
 
@@ -239,6 +254,7 @@ func _start_silhouette() -> void:
 	silhouette = Silhouette.WAITING
 	visitor_changed.emit(1, true)
 	office_knocked.emit()
+	session.notice.emit("Cameras", "channel/1", L10n.t("Стук в дверь диспетчерской"), L10n.t("Кто-то стучит. Проверь камеру 02 или глазок."))
 
 
 func _stairs_warning() -> void:

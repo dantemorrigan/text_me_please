@@ -42,8 +42,8 @@ func refresh() -> void:
 func update_shop() -> void:
 	var d := _desktop
 	var shop := d.shop_account
-	var third := d.night as NightThree
-	if not d.session.is_ended() and (third == null or not third.arrival_blocked()):
+	var story := d.night as NightTwo
+	if not d.session.is_ended() and (story == null or not story.arrival_blocked()):
 		shop.update_deliveries(d.session.minute, d.night is NightFour)
 	if d.modal_kind == "shop_checkout" and is_instance_valid(d.shop_confirm):
 		var problem := shop.checkout_problem(d.session.minute)

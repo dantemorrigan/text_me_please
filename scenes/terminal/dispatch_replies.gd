@@ -9,9 +9,6 @@ const _POLICE_PROMPTS_RU := ["Как запросить выезд?", "Како�
 static var POLICE_PROMPTS: Array:
 	get:
 		return L10n.data(&"dispatch_replies.POLICE_PROMPTS", _POLICE_PROMPTS_RU)
-const CREW_REPEAT_WINDOW_MS := 10_000
-const CREW_REPEAT_LIMIT := 3
-const CREW_QUESTION_COOLDOWN := 12.0
 const P := preload("res://scenes/terminal/dispatch_language.gd")
 
 var session: DispatchSession
@@ -50,27 +47,35 @@ func typing_speaker(thread: String) -> String:
 	return "" if pending.is_empty() else pending[0].speaker
 
 
-func crew_question_locked(crew_id: String, text: String) -> bool:
-	return _crew_questions.get(crew_id + "/" + text, {}).get("locked", false)
+## One status question per crew state: once the crew has answered, the button stays locked until
+## their status or assignment changes, so the chat never fills with the same question and answer.
+func crew_question_locked(crew_id: String, _text: String = "") -> bool:
+	if _crew_reply_pending(crew_id):
+		return true
+	var asked: Dictionary = _crew_questions.get(crew_id, {})
+	return not asked.is_empty() and asked.get("state", "") == _crew_state(crew_id)
+
+
+func crew_question_hint(crew_id: String) -> String:
+	if _crew_reply_pending(crew_id):
+		return L10n.t("Бригада отвечает.")
+	return L10n.t("Бригада уже ответила. Спроси снова, когда изменится их статус.")
 
 
 func ask_crew_question(crew_id: String, text: String) -> void:
 	if session.is_ended() or session.crew_by_id(crew_id).is_empty() or crew_question_locked(crew_id, text):
 		return
-	var key := crew_id + "/" + text
-	var now := Time.get_ticks_msec()
-	var question: Dictionary = _crew_questions.get(key, {})
-	if question.is_empty() or now - int(question.started_at) >= CREW_REPEAT_WINDOW_MS:
-		question = {"started_at": now, "count": 0, "locked": false}
-		_crew_questions[key] = question
-	question.count += 1
-	if question.count >= CREW_REPEAT_LIMIT:
-		question.locked = true
-		get_tree().create_timer(CREW_QUESTION_COOLDOWN, false, false, true).timeout.connect(func() -> void:
-			_crew_questions.erase(key)
-			crew_question_unlocked.emit(crew_id)
-		)
+	_crew_questions[crew_id] = {"state": _crew_state(crew_id)}
 	session.add_crew_message(crew_id, "Dispatcher", text)
+
+
+func _crew_state(crew_id: String) -> String:
+	var crew := session.crew_by_id(crew_id)
+	return "%s/%s" % [crew.get("status", ""), session.crew_case_context(crew_id)]
+
+
+func _crew_reply_pending(crew_id: String) -> bool:
+	return _chat_queues.get("crew/" + crew_id, []).any(func(item: Dictionary) -> bool: return item.route.get("status_reply", false))
 
 
 func police_prompts() -> Array[String]:
@@ -116,9 +121,10 @@ func _on_message(channel: String, target: String, text: String) -> void:
 		"case":
 			_reply_to_case(target, line)
 		"crew":
-			var reply := L10n.t("Мы уже ответили. Дай нам немного времени, сами сообщим, если что-то изменится.") \
-				if crew_question_locked(target, text) else _crew_reply(target, line)
-			_queue_chat("crew/" + target, tr(target), "Crew", reply, {"reference_case": session.crew_case_context(target)})
+			if _crew_reply_pending(target):
+				return
+			_queue_chat("crew/" + target, tr(target), "Crew", _crew_reply(target, line),
+				{"reference_case": session.crew_case_context(target), "status_reply": true})
 		"police":
 			var case_id: String = _referenced_case(line).get("id", target)
 			_queue_chat("police", tr("Police Desk"), "Police Desk", _police_reply(line), {"reference_case": case_id})
@@ -327,7 +333,7 @@ func _police_reply(line: String, channel: String = "chat") -> String:
 					return L10n.t("По заявке %s рапорта ещё нет.") % record.id
 			return L10n.t("Рапорт %s. Статус: %s.") % [report.id, tr(report.status)]
 		return L10n.t("На линии пока нет рапортов.")
-	var refusal := P.police_refusal(line, record.get("source_id", ""))
+	var refusal := P.police_refusal(line, record.get("source_id", ""), session.police_case(record))
 	if not refusal.is_empty():
 		_police_needs_location.erase(channel)
 		return refusal

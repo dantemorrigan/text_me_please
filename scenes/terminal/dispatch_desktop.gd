@@ -271,6 +271,9 @@ func _ready() -> void:
 		night.begin()
 		room.begin_night()
 		briefing.refresh_night()
+	var returned := shop_account.unclaimed_notice()
+	if not restoring and not returned.is_empty():
+		notices.post("Shop", "orders", returned.title, returned.detail)
 	if night is NightThree and night.automatic_story:
 		session.clock_changed.connect(personal_inbox.update_blue_cat)
 	if DesktopDeveloper.available():

@@ -58,6 +58,7 @@ func can_show_vision(kind: NightOne.FatigueCue) -> bool:
 func play_misperception(kind: NightOne.FatigueCue) -> void:
 	if not can_show_vision(kind):
 		return
+	_notify_door_noise(kind)
 	var player := _desktop.audio.fatigue
 	if kind == NightOne.FatigueCue.FLOOD:
 		player.stop()
@@ -71,6 +72,25 @@ func play_misperception(kind: NightOne.FatigueCue) -> void:
 	player.stream = sound[0]
 	player.volume_db = sound[1] if kind == NightOne.FatigueCue.KNOCK else GameSettings.scare_db(sound[1])
 	player.play()
+
+
+## A tired operator hears it as a real noise at the door, so it is announced like one; only the
+## camera or the peephole shows that nobody is there.
+func _notify_door_noise(kind: NightOne.FatigueCue) -> void:
+	var noise := ""
+	var detail := ""
+	match kind:
+		NightOne.FatigueCue.KNOCK:
+			noise = L10n.t("Стук в дверь диспетчерской")
+			detail = L10n.t("Кто-то стучит. Проверь камеру 02 или глазок.")
+		NightOne.FatigueCue.SCRATCH, NightOne.FatigueCue.ZOMBIE:
+			noise = L10n.t("Скребутся в дверь диспетчерской")
+			detail = L10n.t("За дверью что-то скребётся. Проверь камеру 02 или глазок.")
+		NightOne.FatigueCue.BANG:
+			noise = L10n.t("Удар в дверь диспетчерской")
+			detail = L10n.t("В дверь чем-то ударили. Проверь камеру 02 или глазок.")
+	if not noise.is_empty():
+		_desktop.notices.post("Cameras", "channel/1", noise, detail)
 
 
 func stop() -> void:
