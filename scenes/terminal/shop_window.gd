@@ -261,8 +261,6 @@ func _build_totals(parent: Node) -> void:
 	_total_row(parent, L10n.t("Баланс после покупки"), after, 17, TerminalUI.RED if after < 0 else TerminalUI.GREEN)
 	if not _last_problem.is_empty() and not account.cart.is_empty():
 		TerminalUI.status_label(parent, _last_problem, "Urgent", 15)
-	elif not account.cart.is_empty():
-		TerminalUI.muted(parent, L10n.t("Деньги спишутся при оформлении заказа."))
 
 
 func _build_orders() -> void:

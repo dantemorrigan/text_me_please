@@ -138,6 +138,9 @@ func _build_window() -> void:
 	d.window_title = TerminalUI.label(title_content, "", 17, true)
 	d.window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.window_title.add_theme_color_override("font_color", Color("#e4f0f2"))
+	# Line status sits in the title bar: the window has no separate status footer.
+	d.line_status = TerminalUI.label(title_content, d.tr("LINE 1 READY"), 14)
+	d.line_status.add_theme_font_override("font", TerminalUI.MONO)
 	d._title_notifications = TerminalUI.row(title_content)
 	var minimize := d._button(title_content, "", d.minimize_app, "MinimizeButton", "minimize", 34, 24)
 	minimize.custom_minimum_size.x = 36
@@ -153,12 +156,6 @@ func _build_window() -> void:
 	d.page.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	d.page.clip_contents = true
 	layout.add_child(d.page)
-	var footer := TerminalUI.row(TerminalUI.panel(layout, "status_bar", 5, 3))
-	var service := TerminalUI.label(footer, d.tr("Fallsboro Emergency Services"), 13)
-	service.add_theme_font_override("font", TerminalUI.MONO)
-	service.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	d.line_status = TerminalUI.label(footer, d.tr("LINE 1 READY"), 13)
-	d.line_status.add_theme_font_override("font", TerminalUI.MONO)
 
 
 func taskbar_top() -> float:
@@ -290,8 +287,6 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 		var font := TerminalUI.BOLD if app == d.active_app else TerminalUI.SANS
 		var label_width := font.get_string_size(d.tr(app), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x
 		var width := maxf(72, ceilf(label_width) + 20.0) + DispatchNotifications.BADGE_WIDTH
-		if app == "Dispatch":
-			width += DispatchNotifications.BADGE_WIDTH + DispatchNotifications.BADGE_GAP
 		preferred_widths.append(width)
 		total_width += width
 	# Few apps: full names. Too many for the slot: equal-width icon tiles that always fit.

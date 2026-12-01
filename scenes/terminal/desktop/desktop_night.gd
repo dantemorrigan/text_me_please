@@ -195,13 +195,7 @@ func refresh_night() -> void:
 		alert = L10n.t("Тяжелеют веки. Встань из-за стола и подойди к запасам.")
 		if d.night.stamina.awake >= 46.0:
 			alert = L10n.t("Встань из-за стола, чтобы попить воды или перекусить.")
-	if not demo and not d.session.is_ended():
-		var offline := PackedStringArray()
-		for index in range(SurveillanceSystem.CHANNELS.size()):
-			if d.surveillance.signal_state(index) == SurveillanceSystem.SignalState.OFFLINE:
-				offline.append("%02d" % (index + 1))
-		if not offline.is_empty():
-			alert = L10n.t("Камера без сигнала: %s. Выберите канал и перезагрузите его.") % ", ".join(offline)
+	# A dead camera channel is shown on the Cameras badge and its feed, not nagged in every window.
 	if knocked:
 		alert = L10n.t("Стук в дверь диспетчерской.")
 	var power_out := d.night is NightTwo and (d.night as NightTwo).outage

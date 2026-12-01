@@ -210,7 +210,7 @@ func _build_controls(parent: Node) -> void:
 	restart_button.set_meta("guide_target", "camera/restart")
 	restart_button.icon = _icon("restart")
 	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
-	TerminalUI.muted(maintenance, tr("Selected camera only."), 13)
+	restart_button.tooltip_text = tr("Selected camera only.")
 	if night_two != null:
 		visitor_panel = _section(side, "maintenance_panel", L10n.t("Посторонний"), TerminalUI.AMBER)
 		visitor_hint = TerminalUI.wrapped(visitor_panel, "", 13)

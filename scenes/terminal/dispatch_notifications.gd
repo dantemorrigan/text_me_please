@@ -16,6 +16,8 @@ const TOAST_WIDTH := 308.0
 const CENTER_WIDTH := 344.0
 const CENTER_HEIGHT := 356.0
 const CHIME_INTERVAL_MS := 3800
+## Badge target that counts every topic of an app, personal messages included.
+const ALL_TOPICS := "*"
 
 var unread: Dictionary[String, Dictionary] = {}
 var _badges: Dictionary = {}
@@ -26,7 +28,6 @@ var _center: PanelContainer
 var _notice_list: VBoxContainer
 var _clear_button: Button
 var _work_counter: Label
-var _personal_counter: Label
 var _center_dirty := false
 var _call_toast: PanelContainer
 var _call_heading: Label
@@ -69,7 +70,6 @@ func _build_center() -> void:
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	TerminalUI.label(content, L10n.t("Уведомления"), 14, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_work_counter = _make_counter(content, WORK_COLOR)
-	_personal_counter = _make_counter(content, PERSONAL_COLOR)
 
 	_center = TerminalUI.panel(self, "dialog", 8, 9)
 	var layout := TerminalUI.column(_center, 7)
@@ -234,8 +234,7 @@ func _refresh_counters() -> void:
 				personal += int(unread[app][target])
 			else:
 				work += int(unread[app][target])
-	_set_count(_work_counter, work, 99)
-	_set_count(_personal_counter, personal, 99)
+	_set_count(_work_counter, work + personal, 99)
 	_center_button.tooltip_text = L10n.t("Уведомления · Непрочитанных: %d") % (work + personal)
 	_center_button.accessibility_name = _center_button.tooltip_text
 
@@ -289,9 +288,8 @@ func add_badge(button: BaseButton, app: String, target: String = "", include_per
 	counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	counters.add_theme_constant_override("separation", BADGE_GAP)
 	button.add_child(counters)
-	_add_counter(counters, app, target)
-	if include_personal and app == "Dispatch" and target.is_empty():
-		_add_counter(counters, app, PersonalInbox.TARGET)
+	# One counter per button: Dispatch's launcher and task tiles count personal messages too.
+	_add_counter(counters, app, ALL_TOPICS if include_personal and app == "Dispatch" and target.is_empty() else target)
 	button.resized.connect(_position_badges.bind(button, counters, edge))
 	var layout := _layout_badges.bind(weakref(button), weakref(counters), edge)
 	counters.minimum_size_changed.connect(layout, CONNECT_DEFERRED)
@@ -306,11 +304,7 @@ func add_corner_badge(button: BaseButton, app: String) -> void:
 	counters.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	counters.add_theme_constant_override("separation", 1)
 	button.add_child(counters)
-	var targets: Array[String] = [""]
-	if app == "Dispatch":
-		targets.append(PersonalInbox.TARGET)
-	for target in targets:
-		_add_counter(counters, app, target)
+	_add_counter(counters, app, ALL_TOPICS if app == "Dispatch" else "")
 	for badge: Label in counters.get_children():
 		badge.custom_minimum_size = Vector2(15, 12)
 		badge.add_theme_font_size_override("font_size", 9)
@@ -396,7 +390,10 @@ func _refresh_badges() -> void:
 func _set_badge(badge: Label, app: String, target: String) -> void:
 	var count := 0
 	var topics: Dictionary = unread.get(app, {})
-	if target.is_empty():
+	if target == ALL_TOPICS:
+		for topic: String in topics:
+			count += int(topics[topic])
+	elif target.is_empty():
 		for topic: String in topics:
 			if app != "Dispatch" or topic != PersonalInbox.TARGET:
 				count += int(topics[topic])
