@@ -89,7 +89,7 @@ func _ready() -> void:
 	var actions := TerminalUI.row(self, 8)
 	_action = TerminalUI.button(actions, "", _toggle_round, "", "", 36)
 	TerminalUI.emphasis(_action)
-	_restart = TerminalUI.button(actions, "Сначала", _restart_round, "", "", 36)
+	_restart = TerminalUI.button(actions, L10n.t("Сначала"), _restart_round, "", "", 36)
 
 	_timer = Timer.new()
 	add_child(_timer)
@@ -105,7 +105,7 @@ func _add_direction_row(parent: Node, captions: Array, directions: Array) -> voi
 		var button := TerminalUI.button(row, captions[index], _queue_turn.bind(directions[index]), "", "", 46)
 		button.custom_minimum_size.x = 44
 		button.focus_mode = Control.FOCUS_NONE
-		button.accessibility_name = ["Вверх", "Вправо", "Вниз", "Влево"][
+		button.accessibility_name = [L10n.t("Вверх"), L10n.t("Вправо"), L10n.t("Вниз"), L10n.t("Влево")][
 			[Vector2i.UP, Vector2i.RIGHT, Vector2i.DOWN, Vector2i.LEFT].find(directions[index])]
 
 
@@ -245,23 +245,23 @@ func _end_round(result: Round) -> void:
 
 
 func _refresh() -> void:
-	_score_label.text = "Счёт %d" % score
-	_best_label.text = "Рекорд %d" % best
+	_score_label.text = L10n.t("Счёт %d") % score
+	_best_label.text = L10n.t("Рекорд %d") % best
 	_restart.visible = phase in [Round.RUNNING, Round.PAUSED]
 	match phase:
 		Round.READY:
-			_status.text = "Стрелки, WASD или свайпы по полю. Собирай жёлтые метки."
-			_action.text = "Играть"
+			_status.text = L10n.t("Стрелки, WASD или свайпы по полю. Собирай жёлтые метки.")
+			_action.text = L10n.t("Играть")
 		Round.RUNNING:
-			_status.text = "Жёлтая метка даёт 10 очков."
-			_action.text = "Пауза"
+			_status.text = L10n.t("Жёлтая метка даёт 10 очков.")
+			_action.text = L10n.t("Пауза")
 		Round.PAUSED:
-			_status.text = "Партия на паузе."
-			_action.text = "Продолжить"
+			_status.text = L10n.t("Партия на паузе.")
+			_action.text = L10n.t("Продолжить")
 		Round.LOST:
-			_status.text = "Столкновение. Партия окончена."
-			_action.text = "Играть снова"
+			_status.text = L10n.t("Столкновение. Партия окончена.")
+			_action.text = L10n.t("Играть снова")
 		Round.WON:
-			_status.text = "Поле заполнено. Победа!"
-			_action.text = "Играть снова"
+			_status.text = L10n.t("Поле заполнено. Победа!")
+			_action.text = L10n.t("Играть снова")
 	_field.queue_redraw()

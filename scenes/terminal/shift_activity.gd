@@ -98,23 +98,23 @@ func _ready() -> void:
 	add_child(_shade)
 	_shade.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for choice in [
-		["К термосу", _approach_coffee.bind(false)],
-		["К кофемашине", _approach_coffee.bind(true)],
-		["Выпить воду", _use_supply.bind(0, false)],
-		["Налить из кулера", _use_supply.bind(0, true)],
-		["Перекусить", _use_supply.bind(2, false)],
+		[L10n.t("К термосу"), _approach_coffee.bind(false)],
+		[L10n.t("К кофемашине"), _approach_coffee.bind(true)],
+		[L10n.t("Выпить воду"), _use_supply.bind(0, false)],
+		[L10n.t("Налить из кулера"), _use_supply.bind(0, true)],
+		[L10n.t("Перекусить"), _use_supply.bind(2, false)],
 	]:
 		_choices.append(OfficeDoorView.room_action(_hotspots, choice[0], choice[1]))
 	if not generator:
 		_pantry = PantryView.new()
 		add_child(_pantry)
-		_cupboard_button = OfficeDoorView.room_action(_hotspots, "Открыть шкафчик", _open_cupboard)
-		_ready_coffee = OfficeDoorView.room_action(_hotspots, "Выпить готовый кофе", _use_supply.bind(1, false))
-		_reload_water = OfficeDoorView.room_action(_hotspots, "Заменить бутыль", _refill.bind("water"))
-		_reload_coffee = OfficeDoorView.room_action(_hotspots, "Засыпать зёрна", _refill.bind("coffee"))
+		_cupboard_button = OfficeDoorView.room_action(_hotspots, L10n.t("Открыть шкафчик"), _open_cupboard)
+		_ready_coffee = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить готовый кофе"), _use_supply.bind(1, false))
+		_reload_water = OfficeDoorView.room_action(_hotspots, L10n.t("Заменить бутыль"), _refill.bind("water"))
+		_reload_coffee = OfficeDoorView.room_action(_hotspots, L10n.t("Засыпать зёрна"), _refill.bind("coffee"))
 	_action = OfficeDoorView.room_action(_hotspots, "", _operate)
-	_drink = OfficeDoorView.room_action(_hotspots, "Выпить кофе", _drink_coffee)
-	_back = OfficeDoorView.room_action(_hotspots, "В каморку", go_back)
+	_drink = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить кофе"), _drink_coffee)
+	_back = OfficeDoorView.room_action(_hotspots, L10n.t("В каморку"), go_back)
 	if generator:
 		_build_load_panel()
 	resized.connect(_layout)
@@ -153,7 +153,7 @@ func _build_load_panel() -> void:
 	rows.add_child(_load_bar)
 	_load_note = TerminalUI.wrapped(rows, "", 13)
 	_load_note.add_theme_color_override("font_color", BEIGE)
-	_load_reset = OfficeDoorView.room_action(rows, "Сбросить нагрузку", _reset_generator_load)
+	_load_reset = OfficeDoorView.room_action(rows, L10n.t("Сбросить нагрузку"), _reset_generator_load)
 	_load_reset.set_meta("guide_target", "generator/reset")
 	TerminalUI.emphasis(_load_reset, TerminalUI.AMBER)
 	_load_panel.minimum_size_changed.connect(_layout, CONNECT_DEFERRED)
@@ -165,22 +165,22 @@ func _refresh_load_panel(power: NightTwo) -> void:
 		load_percent = 100 if practice_load_reset else 93
 	var critical := load_percent >= NightTwo.GENERATOR_RESET_THRESHOLD
 	var color := Color("#ff8071") if load_percent == 100 else (Color("#ffd478") if critical else Color("#a4f7c2"))
-	_load_readout.text = "НАГРУЗКА %d%%" % load_percent
+	_load_readout.text = L10n.t("НАГРУЗКА %d%%") % load_percent
 	_load_readout.add_theme_color_override("font_color", color)
 	_load_bar.value = load_percent
 	_load_fill.bg_color = color
 	_load_reset.disabled = power == null or not power.can_reset_generator_load()
 	if generator_practice:
 		_load_reset.disabled = practice_load_reset
-		_load_note.text = "Сброс принят. Теперь попробуй запуск после сбоя." if practice_load_reset else "Учебный режим. Попробуй сброс при 93%."
+		_load_note.text = L10n.t("Сброс принят. Теперь попробуй запуск после сбоя.") if practice_load_reset else L10n.t("Учебный режим. Попробуй сброс при 93%.")
 	elif power != null and power.outage:
-		_load_note.text = "Питание восстанавливается." if power.recovery_at != -1 else "Защита сработала. Нужен перезапуск."
+		_load_note.text = L10n.t("Питание восстанавливается.") if power.recovery_at != -1 else L10n.t("Защита сработала. Нужен перезапуск.")
 	elif power != null and power.generator_relief_remaining() > 0:
-		_load_note.text = "Нагрузка сброшена. Стабилизация: %d мин." % power.generator_relief_remaining()
+		_load_note.text = L10n.t("Нагрузка сброшена. Стабилизация: %d мин.") % power.generator_relief_remaining()
 	elif critical:
-		_load_note.text = "Сброс доступен." if not _load_reset.disabled else "Разбери очередь заявок, чтобы снова разрешить сброс."
+		_load_note.text = L10n.t("Сброс доступен.") if not _load_reset.disabled else L10n.t("Разбери очередь заявок, чтобы снова разрешить сброс.")
 	else:
-		_load_note.text = "Ручной сброс от %d%%." % NightTwo.GENERATOR_RESET_THRESHOLD
+		_load_note.text = L10n.t("Ручной сброс от %d%%.") % NightTwo.GENERATOR_RESET_THRESHOLD
 
 
 func _reset_generator_load() -> void:
@@ -275,13 +275,13 @@ func _refresh() -> void:
 	_choices[3].disabled = _busy or not _usable(0, true)
 	_choices[4].visible = _choices[4].visible and sandwiches > 0
 	_choices[4].disabled = _busy or not _usable(2, false)
-	_choices[2].text = "Выпить воду · %d" % water
-	_choices[3].text = "Вода из кулера · %d" % night.shop.local_available("water")
-	_choices[1].text = "К кофемашине · %d" % night.shop.local_available("coffee")
-	_choices[4].text = "Перекусить · %d" % sandwiches
+	_choices[2].text = L10n.t("Выпить воду · %d") % water
+	_choices[3].text = L10n.t("Вода из кулера · %d") % night.shop.local_available("water")
+	_choices[1].text = L10n.t("К кофемашине · %d") % night.shop.local_available("coffee")
+	_choices[4].text = L10n.t("Перекусить · %d") % sandwiches
 	if is_instance_valid(_pantry):
 		_refresh_cupboard(counter, machine, cooler)
-	_back.text = "Закрыть шкафчик" if _in_cupboard else ("Отойти от кружки" if _in_coffee else ("Подняться в каморку" if generator else "В каморку"))
+	_back.text = L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("В каморку")))
 	_back.disabled = _busy
 	_drink.visible = _in_coffee
 	_drink.disabled = _busy or _moving or not _coffee_ready() or not _usable(1, _local_coffee)
@@ -293,9 +293,9 @@ func _refresh() -> void:
 	elif _in_coffee:
 		_refresh_coffee(dark)
 	elif _in_cupboard:
-		_status.text = "Бутыли · %d     Зёрна · %d" % [night.shop.spare_refills("water"), night.shop.spare_refills("coffee")]
+		_status.text = L10n.t("Бутыли · %d     Зёрна · %d") % [night.shop.spare_refills("water"), night.shop.spare_refills("coffee")]
 	elif _feedback.is_empty():
-		_status.text = "Бодрость %d%% · Сытость %d%% · Жажда %d%%" % [
+		_status.text = L10n.t("Бодрость %d%% · Сытость %d%% · Жажда %d%%") % [
 			roundi(night.stamina.awake), roundi(night.stamina.full), roundi(100.0 - night.stamina.thirst)]
 	_surface.set_shader_parameter("cup_level", _level)
 	_surface.set_shader_parameter("cup_overflow", _in_coffee and _overflowed)
@@ -314,10 +314,10 @@ func _refresh_cupboard(counter: bool, machine: bool, cooler: bool) -> void:
 	_reload_coffee.visible = _in_cupboard and machine
 	_reload_water.disabled = not account.can_refill_local("water") or night.session.is_ended()
 	_reload_coffee.disabled = not account.can_refill_local("coffee") or night.session.is_ended()
-	_reload_water.text = "Заменить бутыль" if account.local_loaded.water == 0 else "В кулере · %d порц." % account.local_loaded.water
-	_reload_coffee.text = "Засыпать зёрна" if account.local_loaded.coffee == 0 else "В кофемашине · %d порц." % account.local_loaded.coffee
-	_reload_water.tooltip_text = "В шкафчике нет запасных бутылей." if account.spare_refills("water") == 0 else ""
-	_reload_coffee.tooltip_text = "В шкафчике нет зёрен." if account.spare_refills("coffee") == 0 else ""
+	_reload_water.text = L10n.t("Заменить бутыль") if account.local_loaded.water == 0 else L10n.t("В кулере · %d порц.") % account.local_loaded.water
+	_reload_coffee.text = L10n.t("Засыпать зёрна") if account.local_loaded.coffee == 0 else L10n.t("В кофемашине · %d порц.") % account.local_loaded.coffee
+	_reload_water.tooltip_text = L10n.t("В шкафчике нет запасных бутылей.") if account.spare_refills("water") == 0 else ""
+	_reload_coffee.tooltip_text = L10n.t("В шкафчике нет зёрен.") if account.spare_refills("coffee") == 0 else ""
 
 
 func _open_cupboard() -> void:
@@ -333,7 +333,7 @@ func _refill(id: String) -> void:
 	if not _in_cupboard or night.session.is_ended() or not night.shop.refill_local(id):
 		return
 	_in_cupboard = false
-	_feedback = "Установлена новая бутыль." if id == "water" else "Зёрна засыпаны в кофемашину."
+	_feedback = L10n.t("Установлена новая бутыль.") if id == "water" else L10n.t("Зёрна засыпаны в кофемашину.")
 	cue.emit("relay_tick")
 	_refresh()
 	_pantry.animate_refill(id)
@@ -353,22 +353,22 @@ func _refresh_starter() -> void:
 		_level = 0.0
 		_feedback = ""
 		if generator_practice:
-			_status.text = "Сначала потренируйся сбрасывать нагрузку."
+			_status.text = L10n.t("Сначала потренируйся сбрасывать нагрузку.")
 		else:
-			_status.text = "Генератор запускается. Питание восстанавливается." if power != null and power.recovery_at != -1 else "Генератор в норме."
+			_status.text = L10n.t("Генератор запускается. Питание восстанавливается.") if power != null and power.recovery_at != -1 else L10n.t("Генератор в норме.")
 		return
 	match _starter_stage:
 		0:
-			_status.text = "Отключи нагрузку перед запуском."
-			_action.text = "Отключить нагрузку"
+			_status.text = L10n.t("Отключи нагрузку перед запуском.")
+			_action.text = L10n.t("Отключить нагрузку")
 		1:
 			_status.text = _feedback
 			if _status.text.is_empty():
-				_status.text = "Зафиксируй обороты в отмеченной зоне." if _moving else "Раскрути стартер."
-			_action.text = "Зафиксировать обороты" if _moving else "Запустить стартер"
+				_status.text = L10n.t("Зафиксируй обороты в отмеченной зоне.") if _moving else L10n.t("Раскрути стартер.")
+			_action.text = L10n.t("Зафиксировать обороты") if _moving else L10n.t("Запустить стартер")
 		2:
-			_status.text = "Обороты стабилизировались."
-			_action.text = "Вернуть нагрузку"
+			_status.text = L10n.t("Обороты стабилизировались.")
+			_action.text = L10n.t("Вернуть нагрузку")
 
 
 func finish_practice() -> void:
@@ -382,38 +382,38 @@ func finish_practice() -> void:
 
 func _refresh_coffee(dark: bool) -> void:
 	if _busy:
-		_status.text = "Глоток горячего кофе."
+		_status.text = L10n.t("Глоток горячего кофе.")
 	elif _local_coffee and dark:
-		_status.text = "Кофемашина без питания."
+		_status.text = L10n.t("Кофемашина без питания.")
 	elif not _usable(1, _local_coffee):
 		var stock: int = night.shop.local_available("coffee") if _local_coffee else night.shop.inventory.coffee
-		_status.text = "Кофе закончился." if stock <= 0 else "Ты пока не хочешь кофе."
+		_status.text = L10n.t("Кофе закончился.") if stock <= 0 else L10n.t("Ты пока не хочешь кофе.")
 		if _local_coffee and stock == 0:
 			if night.shop.local_used.coffee >= ShopAccount.LOCAL_PORTIONS:
-				_status.text = "Кофемашина приготовила три порции за смену."
+				_status.text = L10n.t("Кофемашина приготовила три порции за смену.")
 			elif night.shop.spare_refills("coffee") > 0:
-				_status.text = "Засыпь зёрна из шкафчика припасов."
+				_status.text = L10n.t("Засыпь зёрна из шкафчика припасов.")
 	elif _moving:
 		if _local_coffee:
 			var progress := clampf(_level / MACHINE_FILL, 0.0, 1.0)
-			_status.text = "Кофемашина варит кофе…" if progress < PantryView.POUR_START else "Кофе готов. Наливаю в кружку…"
+			_status.text = L10n.t("Кофемашина варит кофе…") if progress < PantryView.POUR_START else L10n.t("Кофе готов. Наливаю в кружку…")
 		else:
-			_status.text = "Останови струю, когда уровень войдёт в отмеченную зону."
+			_status.text = L10n.t("Останови струю, когда уровень войдёт в отмеченную зону.")
 	elif _overflowed:
-		_status.text = "Кофе пролился. Вытри стол и попробуй снова."
+		_status.text = L10n.t("Кофе пролился. Вытри стол и попробуй снова.")
 	elif _spilled:
-		_status.text = "Кружка слишком полная. Вылей кофе и попробуй снова."
+		_status.text = L10n.t("Кружка слишком полная. Вылей кофе и попробуй снова.")
 	elif _coffee_ready():
-		_status.text = "Кофе готов."
+		_status.text = L10n.t("Кофе готов.")
 	else:
-		_status.text = "Включи кофемашину." if _local_coffee else "Налей кофе до отметки."
-	var start := "Сварить кофе" if _local_coffee else "Налить кофе"
+		_status.text = L10n.t("Включи кофемашину.") if _local_coffee else L10n.t("Налей кофе до отметки.")
+	var start := L10n.t("Сварить кофе") if _local_coffee else L10n.t("Налить кофе")
 	if _spilled:
-		_action.text = "Вытереть стол" if _overflowed else "Вылить кофе"
+		_action.text = L10n.t("Вытереть стол") if _overflowed else L10n.t("Вылить кофе")
 	elif _local_coffee and _moving:
-		_action.text = "Варится…" if _level / MACHINE_FILL < PantryView.POUR_START else "Наливает…"
+		_action.text = L10n.t("Варится…") if _level / MACHINE_FILL < PantryView.POUR_START else L10n.t("Наливает…")
 	else:
-		_action.text = "Остановить струю" if _moving else ("Кофе налит" if _coffee_ready() else start)
+		_action.text = L10n.t("Остановить струю") if _moving else (L10n.t("Кофе налит") if _coffee_ready() else start)
 	_action.disabled = _busy or (_local_coffee and _moving) \
 		or (not _moving and (_coffee_ready() or not _usable(1, _local_coffee) or (_local_coffee and dark)))
 
@@ -452,7 +452,7 @@ func _operate() -> void:
 						_starter_stage = 2
 						cue.emit("latch")
 					else:
-						_feedback = "Обороты вне отмеченной зоны. Запусти стартер ещё раз."
+						_feedback = L10n.t("Обороты вне отмеченной зоны. Запусти стартер ещё раз.")
 				else:
 					_level = 0.0
 					_feedback = ""
@@ -513,7 +513,7 @@ func _use_supply(index: int, local: bool) -> void:
 		_busy = false
 		_refresh()
 		return
-	_feedback = ["Глоток воды.", "Глоток горячего кофе.", "Быстрый перекус."][index]
+	_feedback = [L10n.t("Глоток воды."), L10n.t("Глоток горячего кофе."), L10n.t("Быстрый перекус.")][index]
 	_refresh()
 	var motion := create_tween().set_trans(Tween.TRANS_SINE)
 	var focus_points := [Vector2(0.55, 0.60), Vector2(0.493, 0.61), Vector2(0.78, 0.70)]

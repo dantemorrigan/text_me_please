@@ -142,25 +142,25 @@ func _phone_dialog() -> void:
 	caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	caller.add_theme_color_override("font_color", TerminalUI.BLUE)
 	caller.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	var status := TerminalUI.label(title, "На связи" if state.status == "Connected" else d.tr(state.status), 12, true)
+	var status := TerminalUI.label(title, L10n.t("На связи") if state.status == "Connected" else d.tr(state.status), 12, true)
 	status.add_theme_color_override("font_color", TerminalUI.status_color(state.status))
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	var minimize := d._button(title, "−", hide, "MinimizeButton", "", 26)
 	minimize.custom_minimum_size.x = 31
-	minimize.tooltip_text = "Свернуть звонок"
+	minimize.tooltip_text = L10n.t("Свернуть звонок")
 	minimize.accessibility_name = minimize.tooltip_text
 	var address: String = record.get("address", "")
 	if not address.is_empty():
 		TerminalUI.wrapped(heading, address + (" · " + str(record.unit) if not str(record.unit).is_empty() else ""), 13, true) \
 			.add_theme_color_override("font_color", TerminalUI.AMBER)
 	if record.get("priority") == "urgent" and int(record.get("deadline", 0)) > 0:
-		TerminalUI.label(heading, "Срочная · до " + DispatchSession.format_time(record.deadline), 12, true) \
+		TerminalUI.label(heading, L10n.t("Срочная · до ") + DispatchSession.format_time(record.deadline), 12, true) \
 			.add_theme_color_override("font_color", TerminalUI.RED)
 	var list := TerminalUI.scrolling(_body)
 	transcript = list
 	list.minimum_size_changed.connect(fit, CONNECT_DEFERRED)
 	if state.messages.is_empty():
-		TerminalUI.muted(list, "Ожидаем собеседника…")
+		TerminalUI.muted(list, L10n.t("Ожидаем собеседника…"))
 	for message: Dictionary in state.messages:
 		TerminalUI.phone_entry(list, message, session.call_party_label(), address, true)
 	if state.status == "Connected":
@@ -172,13 +172,13 @@ func _phone_dialog() -> void:
 					for text in prompts:
 						var question := d._button(choices, text, night.ask_resident.bind(source.case_id, text, true), "CallButton", "", 28)
 						question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			var accept := d._button(actions, "Принять заявку", _accept_call_case.bind(source.case_id), "CallButton", "check", 29)
+			var accept := d._button(actions, L10n.t("Принять заявку"), _accept_call_case.bind(source.case_id), "CallButton", "check", 29)
 			accept.disabled = session.dispatch_suspended
 			TerminalUI.emphasis(accept)
 		elif state.tag == DispatchReplies.POLICE_TAG:
 			var context_case: String = state.get("context_case", "")
 			if not context_case.is_empty() and session.case_by_id(context_case).get("status") != "Closed":
-				var refer := d._button(_body, "Объяснить ситуацию и запросить патруль",
+				var refer := d._button(_body, L10n.t("Объяснить ситуацию и запросить патруль"),
 					_refer_from_phone.bind(context_case), "CallButton", "", 32)
 				refer.disabled = session.dispatch_suspended
 				TerminalUI.emphasis(refer, TerminalUI.BLUE)
@@ -225,34 +225,34 @@ func _boss_phone_dialog(state: Dictionary) -> void:
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.custom_minimum_size = Vector2(20, 20)
 	caller.add_child(icon)
-	var caller_text := TerminalUI.label(caller, "Начальник", 18, true)
+	var caller_text := TerminalUI.label(caller, L10n.t("Начальник"), 18, true)
 	caller_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var status := TerminalUI.label(caller, "●  Входящий" if ringing else "●  На связи", 12, true)
+	var status := TerminalUI.label(caller, L10n.t("●  Входящий") if ringing else L10n.t("●  На связи"), 12, true)
 	status.add_theme_color_override("font_color", accent)
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	if not ringing:
 		var speech := TerminalUI.column(TerminalUI.panel(_body, "text_well", 6, 7), 4)
-		var heading := "Итоги смены" if state.tag == NightOne.DEBRIEF else "Инструктаж"
+		var heading := L10n.t("Итоги смены") if state.tag == NightOne.DEBRIEF else L10n.t("Инструктаж")
 		var briefing_size := night.briefing().size()
 		if state.tag == NightOne.INTRO and night.brief_step >= 0 and night.brief_step < briefing_size:
 			heading = "%s  ·  %d/%d" % [heading, night.brief_step + 1, briefing_size]
 		var caption := TerminalUI.label(speech, heading, 13, true)
 		caption.add_theme_color_override("font_color", TerminalUI.BLUE)
-		var latest: String = state.messages.back().text if not state.messages.is_empty() else "Соединение…"
+		var latest: String = state.messages.back().text if not state.messages.is_empty() else L10n.t("Соединение…")
 		var current := TerminalUI.scrolling(speech)
 		(current.get_parent() as ScrollContainer).custom_minimum_size.y = 64
 		TerminalUI.wrapped(current, latest, 15)
 		if state.messages.size() > 1:
-			var history := TerminalUI.button(actions, "Скрыть" if _boss_history_open else "История",
+			var history := TerminalUI.button(actions, L10n.t("Скрыть") if _boss_history_open else L10n.t("История"),
 				_toggle_boss_history, "", "log", 26)
-			history.tooltip_text = "Скрыть историю звонка" if _boss_history_open else "История звонка"
+			history.tooltip_text = L10n.t("Скрыть историю звонка") if _boss_history_open else L10n.t("История звонка")
 			if _boss_history_open:
 				var previous := TerminalUI.scrolling(_body)
 				(previous.get_parent() as ScrollContainer).custom_minimum_size.y = 68
 				for message: Dictionary in state.messages.slice(0, state.messages.size() - 1):
 					TerminalUI.wrapped(previous, message.text, 14)
 		if state.tag == NightOne.INTRO and night.brief_step < briefing_size:
-			_desktop._button(actions, "Пропустить обучение", _desktop.briefing.finish_briefing, "", "", 26)
+			_desktop._button(actions, L10n.t("Пропустить обучение"), _desktop.briefing.finish_briefing, "", "", 26)
 	_boss_phone_controls(state)
 
 
@@ -265,21 +265,21 @@ func _boss_phone_controls(state: Dictionary) -> void:
 	var d := _desktop
 	var night := d.night
 	if state.status == "Ringing":
-		_focus_boss_button(d._button(actions, "Ответить", d.session.connect_call), "Прими звонок начальника.")
+		_focus_boss_button(d._button(actions, L10n.t("Ответить"), d.session.connect_call), L10n.t("Прими звонок начальника."))
 	elif state.tag == NightOne.DEBRIEF:
 		if not state.messages.is_empty():
-			var finish := d._button(actions, "Завершить", d.session.end_call, "", "", 28)
-			finish.tooltip_text = "Закончить разговор"
-			_focus_boss_button(finish, "В шесть утра итоги откроются сами.")
+			var finish := d._button(actions, L10n.t("Завершить"), d.session.end_call, "", "", 28)
+			finish.tooltip_text = L10n.t("Закончить разговор")
+			_focus_boss_button(finish, L10n.t("В шесть утра итоги откроются сами."))
 	elif night.brief_step >= 0:
 		var step: Dictionary = night.briefing()[night.brief_step]
 		if night.demo_viewed:
-			_focus_boss_button(d._button(actions, "К упражнению", d.briefing.show_brief_app.bind(step.app)),
-				"Вернись к подсказке в приложении.")
+			_focus_boss_button(d._button(actions, L10n.t("К упражнению"), d.briefing.show_brief_app.bind(step.app)),
+				L10n.t("Вернись к подсказке в приложении."))
 		else:
-			_focus_boss_button(d._button(actions, "Открыть «%s»" % step.label, d.briefing.show_brief_app.bind(step.app)),
-				"Открой приложение, о котором говорит начальник.")
-	d._button(actions, "Свернуть", hide)
+			_focus_boss_button(d._button(actions, L10n.t("Открыть «%s»") % step.label, d.briefing.show_brief_app.bind(step.app)),
+				L10n.t("Открой приложение, о котором говорит начальник."))
+	d._button(actions, L10n.t("Свернуть"), hide)
 
 
 ## Marks the boss call's main action for the tutorial pointer; each caller states its own hint.

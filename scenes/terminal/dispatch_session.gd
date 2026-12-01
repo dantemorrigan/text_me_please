@@ -17,8 +17,11 @@ signal police_reply_requested(report_id: String, status: String, text: String)
 signal dispatch_resolved(action: Dictionary)
 
 const DATE := "01/17/1999"
-const HANDOFF_LABEL := "Из прошлой смены"
-const LEGACY_HANDOFF_PREFIX := HANDOFF_LABEL + ": "
+const _HANDOFF_LABEL_RU := "Из прошлой смены"
+static var HANDOFF_LABEL: String:
+	get:
+		return L10n.data(&"dispatch_session.HANDOFF_LABEL", _HANDOFF_LABEL_RU)
+const LEGACY_HANDOFF_PREFIX := _HANDOFF_LABEL_RU + ": "
 const SHIFT_END := 360
 const TRAVEL_MINUTES := {"crew": 24, "police": 24}
 const CREW_WORK_MINUTES := 12
@@ -155,8 +158,8 @@ func _restore_police_links() -> void:
 			continue
 		var line: String = message.text
 		var report_id := line.get_slice(" · ", 0)
-		if line.begins_with("Рапорт PL-"):
-			report_id = line.get_slice(".", 0).trim_prefix("Рапорт ")
+		if line.begins_with(L10n.t("Рапорт PL-")):
+			report_id = line.get_slice(".", 0).trim_prefix(L10n.t("Рапорт "))
 		if cases_by_report.has(report_id):
 			message.case_id = cases_by_report[report_id]
 
@@ -260,8 +263,8 @@ func resolve_case_for_developer(id: String, resolution: String) -> void:
 		return
 	var was_closed: bool = record.status == "Closed"
 	record.erase("resolution")
-	_add_message(record.messages, "System", "Заявка зачтена в режиме разработчика.")
-	_record("Dispatches", id, "Зачтено в режиме разработчика")
+	_add_message(record.messages, "System", L10n.t("Заявка зачтена в режиме разработчика."))
+	_record("Dispatches", id, L10n.t("Зачтено в режиме разработчика"))
 	settle_case(id, resolution)
 	if was_closed:
 		changed.emit()
@@ -282,10 +285,10 @@ func _mark_case_closed(record: Dictionary) -> void:
 		for action in dispatch_actions:
 			if action.service == "police" and action.responder == report.id and action.state == "en_route":
 				action.state = "cancelled"
-		var text := "%s · Заявка %s закрыта. Запрос на выезд отменён." % [report.id, record.id]
+		var text := L10n.t("%s · Заявка %s закрыта. Запрос на выезд отменён.") % [report.id, record.id]
 		_add_message(police_messages, "System", text, record.id)
-		_record("Dispatches", record.id, "Выезд полиции отменён", text)
-		notice.emit("Police Line", report.id, "Выезд полиции отменён", text)
+		_record("Dispatches", record.id, L10n.t("Выезд полиции отменён"), text)
+		notice.emit("Police Line", report.id, L10n.t("Выезд полиции отменён"), text)
 	if not str(record.source_id).is_empty() and call.get("source_id") == record.source_id:
 		end_call()
 	case_closed.emit(record.id)
@@ -414,7 +417,7 @@ func forward_crew_detail(crew_id: String, case_id: String, question: String, tex
 	if action.is_empty() or action.details.has(question):
 		return
 	action.details[question] = true
-	add_crew_message(crew_id, "Dispatcher", "Уточнение. %s" % text, case_id, reveals_specialty)
+	add_crew_message(crew_id, "Dispatcher", L10n.t("Уточнение. %s") % text, case_id, reveals_specialty)
 
 
 func send_police_report(address_id: String, reason: String, priority: String, case_id: String = "") -> bool:
@@ -437,11 +440,11 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 	_add_message(police_messages, "Dispatcher", "%s · %s" % [report_id, text], case_id)
 	_record("Dispatches", case_id, tr("Report sent to Police Line"), text)
 	if not accept_resident_call(case_id) and call.get("tag") == "police-desk" and call.get("status") == "Connected":
-		_add_message(call.messages, "Dispatcher", "Передал рапорт %s по линии полиции." % report_id)
+		_add_message(call.messages, "Dispatcher", L10n.t("Передал рапорт %s по линии полиции.") % report_id)
 		end_call()
 	changed.emit()
 	if refusal.is_empty():
-		police_reply_requested.emit(report_id, "Unit Dispatched", "Рапорт принят. Патруль направлен по адресу %s." % address)
+		police_reply_requested.emit(report_id, "Unit Dispatched", L10n.t("Рапорт принят. Патруль направлен по адресу %s.") % address)
 	else:
 		police_reply_requested.emit(report_id, "Declined", refusal)
 	return true
@@ -470,7 +473,7 @@ func deliver_police_reply(id: String, status: String, text: String) -> void:
 		_add_message(police_messages, "Police Desk", "%s · %s" % [id, text], report.case_id)
 		_record("Dispatches", report.case_id, "%s · %s" % [id, tr(status)], text)
 		changed.emit()
-		notice.emit("Police Line", id, "Ответ полиции", text)
+		notice.emit("Police Line", id, L10n.t("Ответ полиции"), text)
 		return
 
 
@@ -510,17 +513,17 @@ func _resolve_travel() -> void:
 			var crew := crew_by_id(id)
 			crew.status = "Available"
 			crew.erase("return_case_id")
-			_add_message(crew.messages, "Crew", "На базе. Готовы к следующему выезду.")
+			_add_message(crew.messages, "Crew", L10n.t("На базе. Готовы к следующему выезду."))
 			_record("Dispatches", "", "%s · %s" % [tr(id), crew_status_label(crew.status)])
 			changed.emit()
-			notice.emit("Crews", id, tr(id), "Бригада вернулась на базу.")
+			notice.emit("Crews", id, tr(id), L10n.t("Бригада вернулась на базу."))
 
 
 func _arrive_at_address(action: Dictionary) -> void:
 	action.arrived_minute = action.arrival_minute
 	var address := directory.address(action.address_id)
-	var message := ("%s. По этому адресу вызов не подтвердился." if action.destination == "wrong"
-		else "Прибыли по адресу %s.") % address
+	var message := (L10n.t("%s. По этому адресу вызов не подтвердился.") if action.destination == "wrong"
+		else L10n.t("Прибыли по адресу %s.")) % address
 	if action.service == "crew":
 		var crew := crew_by_id(action.responder)
 		crew.status = "On Site"
@@ -550,7 +553,7 @@ func _finish_crew_work(action: Dictionary) -> void:
 		if record.status != "Closed":
 			record.resolution = "resolved"
 			_mark_case_closed(record)
-		var message := "Работа завершена. Возвращаемся на базу."
+		var message := L10n.t("Работа завершена. Возвращаемся на базу.")
 		_add_message(crew.messages, "Crew", message, action.case_id)
 		notice.emit("Crews", action.responder, tr(action.responder), message)
 	return_crew(action.responder)
@@ -563,7 +566,7 @@ func add_police_message(role: String, text: String, case_id: String = "") -> voi
 	_record("Messages", case_id, tr("Police Line / %s") % tr(role), text.strip_edges())
 	changed.emit()
 	if role != "Dispatcher":
-		notice.emit("Police Line", "messages", "Сообщение из полиции", text)
+		notice.emit("Police Line", "messages", L10n.t("Сообщение из полиции"), text)
 	else:
 		player_message.emit("police", case_id, text.strip_edges())
 
@@ -691,7 +694,7 @@ func remind_waiting_caller() -> bool:
 		var latest: Dictionary = call.messages.back()
 		if latest.role in ["Resident", "Police Desk"] and minute - message_minute(latest.time) >= CALL_REMINDER_MINUTES:
 			call.silence_reminded = true
-			add_call_line(latest.role, "Алло? Вы ещё на линии?")
+			add_call_line(latest.role, L10n.t("Алло? Вы ещё на линии?"))
 			return true
 	return false
 
@@ -703,7 +706,7 @@ func accept_resident_call(case_id: String, accepted: bool = true) -> bool:
 	if source_id.is_empty() or call.get("status") != "Connected" or incoming[source_id].case_id != case_id:
 		return false
 	if accepted:
-		var text := "Заявку принял. Спасибо, что позвонили."
+		var text := L10n.t("Заявку принял. Спасибо, что позвонили.")
 		_add_message(call.messages, "Dispatcher", text)
 		_add_message(case_by_id(case_id).call_transcript, "Dispatcher", text)
 	end_call()
@@ -720,7 +723,7 @@ func decline_call() -> void:
 		incoming[source_id].channel = "chat"
 		var text: String = declined.fallback
 		if text.is_empty():
-			text = "Не смог дозвониться. Можно продолжить здесь?"
+			text = L10n.t("Не смог дозвониться. Можно продолжить здесь?")
 		receive_chat(source_id, {}, text)
 	call_declined.emit(declined)
 

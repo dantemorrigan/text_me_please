@@ -189,7 +189,7 @@ func reboot_terminal() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	boot.add_child(logo)
-	var status := TerminalUI.timestamp(boot, "ВОССТАНОВЛЕНИЕ СЕАНСА…")
+	var status := TerminalUI.timestamp(boot, L10n.t("ВОССТАНОВЛЕНИЕ СЕАНСА…"))
 	status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	status.add_theme_color_override("font_color", Color("#eaaa9d"))
 	d.audio.horror_ambience.stream = DesktopAudio.REBOOT_AMBIENCE
@@ -233,7 +233,7 @@ func _show_emergency_mode() -> void:
 	banner.add_theme_stylebox_override("panel", plate)
 	wash.add_child(banner)
 	TerminalUI.place(banner, (d.size.x - 236.0) * 0.5, 21, 236, 32)
-	var label := TerminalUI.timestamp(banner, "АВАРИЙНЫЙ РЕЖИМ")
+	var label := TerminalUI.timestamp(banner, L10n.t("АВАРИЙНЫЙ РЕЖИМ"))
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.add_theme_color_override("font_color", Color("#ffc4b8"))
 

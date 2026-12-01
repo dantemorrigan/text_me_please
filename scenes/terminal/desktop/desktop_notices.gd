@@ -36,7 +36,7 @@ func post(app: String, target: String, title: String, detail: String) -> void:
 				reading = _at_end("police")
 			"Cameras":
 				reading = target == "channel/" + str(d.surveillance.selected) and title != "Шаги в коридоре"
-	var preview := detail if detail not in [":cry:", ":sad:", ":smile:"] else "Отправлен смайлик"
+	var preview := detail if detail not in [":cry:", ":sad:", ":smile:"] else L10n.t("Отправлен смайлик")
 	d._notifications.post(app, target, title, preview, reading)
 
 
@@ -79,14 +79,14 @@ func receive_personal_message() -> void:
 	var inbox := d.personal_inbox
 	var reading := d.active_app == "Dispatch" and d.apps.showing_personal and not is_instance_valid(d.modal) \
 		and not d.main_popup.visible
-	d._notifications.post("Dispatch", PersonalInbox.TARGET, "Личное сообщение", inbox.contact_name(), reading)
+	d._notifications.post("Dispatch", PersonalInbox.TARGET, L10n.t("Личное сообщение"), inbox.contact_name(), reading)
 	if inbox.is_blue_cat() and inbox.messages.size() > 1:
 		return
 	d.audio.play_personal_ambience()
 
 
 func post_supply_warning(need: String, title: String, detail: String) -> void:
-	_desktop._notifications.post("Запасы", need, title, detail, _desktop.modal_kind == "break_room")
+	_desktop._notifications.post(L10n.t("Запасы"), need, title, detail, _desktop.modal_kind == "break_room")
 
 
 func open_delivery_camera() -> void:
@@ -116,8 +116,8 @@ func notify_camera_faults() -> void:
 		var state := surveillance.signal_state(index)
 		if state == SurveillanceSystem.SignalState.OFFLINE and not offline_notified.has(index):
 			offline_notified[index] = true
-			post("Cameras", "channel/" + str(index), "Камера %02d без сигнала" % (index + 1),
-				"Открой канал и перезагрузи камеру.")
+			post("Cameras", "channel/" + str(index), L10n.t("Камера %02d без сигнала") % (index + 1),
+				L10n.t("Открой канал и перезагрузи камеру."))
 		elif state == SurveillanceSystem.SignalState.ONLINE:
 			offline_notified.erase(index)
 
@@ -136,6 +136,6 @@ func notify_deliveries() -> void:
 			if d.night is NightThree:
 				post("Cameras", "channel/0", NightThree.ENTRANCE_KNOCK, NightThree.ENTRANCE_VISITOR)
 			else:
-				post("Cameras", "channel/0", shop.order_caption(number) + " у входа", "Курьер ждёт у наружной двери.")
+				post("Cameras", "channel/0", shop.order_caption(number) + L10n.t(" у входа"), L10n.t("Курьер ждёт у наружной двери."))
 	if courier_arrived:
 		d.audio.courier_knock.play()

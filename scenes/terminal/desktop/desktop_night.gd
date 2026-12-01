@@ -84,9 +84,9 @@ func build_tip(layout: Control) -> void:
 	_night_tip_text = TerminalUI.wrapped(tip_row, "", 13)
 	_night_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_night_tip_text.add_theme_color_override("font_color", TerminalUI.AMBER)
-	_continue_brief = d._button(tip_row, "Дальше", continue_demo)
+	_continue_brief = d._button(tip_row, L10n.t("Дальше"), continue_demo)
 	TerminalUI.emphasis(_continue_brief)
-	_skip_brief = d._button(tip_row, "Пропустить обучение", finish_briefing)
+	_skip_brief = d._button(tip_row, L10n.t("Пропустить обучение"), finish_briefing)
 	_night_tip.hide()
 
 
@@ -186,24 +186,24 @@ func refresh_night() -> void:
 	if demo:
 		var tip: Dictionary = chapter.steps[d.night.demo_step]
 		var here: bool = d.active_app == chapter.app
-		alert = "Инструктаж · %s · %d/%d" % [chapter.label, d.night.demo_step + 1, chapter.steps.size()]
-		_continue_brief.text = "Дальше" if here else "К упражнению"
+		alert = L10n.t("Инструктаж · %s · %d/%d") % [chapter.label, d.night.demo_step + 1, chapter.steps.size()]
+		_continue_brief.text = L10n.t("Дальше") if here else L10n.t("К упражнению")
 		_continue_brief.disabled = here and tip.has("action") and not _demo_action_done(tip.action)
 		if here and tip.has("action") and not _continue_brief.disabled:
 			_complete_demo_action.call_deferred(d.night.brief_step, d.night.demo_step)
 	elif not d.session.is_ended() and not (d.night is NightTwo and (d.night as NightTwo).outage) and d.session.minute >= NightOne.SUPPLIES_MINUTE and d.night.stamina.values().min() < 46.0:
-		alert = "Тяжелеют веки. Встань из-за стола и подойди к запасам."
+		alert = L10n.t("Тяжелеют веки. Встань из-за стола и подойди к запасам.")
 		if d.night.stamina.awake >= 46.0:
-			alert = "Встань из-за стола, чтобы попить воды или перекусить."
+			alert = L10n.t("Встань из-за стола, чтобы попить воды или перекусить.")
 	if not demo and not d.session.is_ended():
 		var offline := PackedStringArray()
 		for index in range(SurveillanceSystem.CHANNELS.size()):
 			if d.surveillance.signal_state(index) == SurveillanceSystem.SignalState.OFFLINE:
 				offline.append("%02d" % (index + 1))
 		if not offline.is_empty():
-			alert = "Камера без сигнала: %s. Выберите канал и перезагрузите его." % ", ".join(offline)
+			alert = L10n.t("Камера без сигнала: %s. Выберите канал и перезагрузите его.") % ", ".join(offline)
 	if knocked:
-		alert = "Стук в дверь диспетчерской."
+		alert = L10n.t("Стук в дверь диспетчерской.")
 	var power_out := d.night is NightTwo and (d.night as NightTwo).outage
 	var attention: bool = knocked or power_out or d.night.stamina.values().min() < 47.0
 	TerminalUI.emphasis(d._stand_button, TerminalUI.RED if at_office_door else (TerminalUI.AMBER if attention else TerminalUI.INK))
@@ -224,26 +224,26 @@ func refresh_guide() -> void:
 		match d.modal_kind:
 			"room":
 				if d.night is NightTwo and (d.night as NightTwo).outage and (d.night as NightTwo).recovery_at == -1:
-					d._guide.point_to(guide_target(d.modal, "room/generator"), "Спустись к генератору, чтобы восстановить питание.")
+					d._guide.point_to(guide_target(d.modal, "room/generator"), L10n.t("Спустись к генератору, чтобы восстановить питание."))
 				elif d.room.generator_practice_active():
-					d._guide.point_to(guide_target(d.modal, "room/generator"), "Нажми на лестницу, чтобы спуститься к генератору.")
+					d._guide.point_to(guide_target(d.modal, "room/generator"), L10n.t("Нажми на лестницу, чтобы спуститься к генератору."))
 			"generator":
 				if d._room_activity.generator_practice and not d._room_activity.practice_load_reset:
-					d._guide.point_to(guide_target(d.modal, "generator/reset"), "Сбрось нагрузку на учебной панели.")
+					d._guide.point_to(guide_target(d.modal, "generator/reset"), L10n.t("Сбрось нагрузку на учебной панели."))
 			"note":
 				if not case_id.is_empty() and d.modal.get_meta("case_context", "") == case_id:
-					d._guide.point_to(guide_target(d.modal, "save_note"), "Выбери причину вызова из списка и сохрани заметку.")
+					d._guide.point_to(guide_target(d.modal, "save_note"), L10n.t("Выбери причину вызова из списка и сохрани заметку."))
 			"assign":
 				if not case_id.is_empty() and d.modal.get_meta("case_context", "") == case_id:
 					var picker := guide_target(d.modal, "crew_picker") as OptionButton
 					if picker != null and not picker.disabled and picker.get_selected_metadata() != "Plumbing 01":
-						d._guide.point_to(picker, "Открой список и выбери бригаду сантехников.")
+						d._guide.point_to(picker, L10n.t("Открой список и выбери бригаду сантехников."))
 					else:
-						d._guide.point_to(guide_target(d.modal, "send_crew"), "Отправь бригаду на адрес.")
+						d._guide.point_to(guide_target(d.modal, "send_crew"), L10n.t("Отправь бригаду на адрес."))
 		return
 	if d.night.is_boss_call() and (not d.night is NightTwo or d.session.call.tag == NightOne.INTRO):
 		if d.session.call.status == "Ringing" and d.session.call.direction == "Incoming":
-			d._guide.point_to(d._notifications.answer_button, "Прими звонок начальника.")
+			d._guide.point_to(d._notifications.answer_button, L10n.t("Прими звонок начальника."))
 		elif d._call_panel.visible:
 			var action := guide_target(d._call_panel, "boss") as Button
 			if action != null:
@@ -251,9 +251,9 @@ func refresh_guide() -> void:
 		else:
 			var chapter := d.night.brief_demo()
 			if chapter.is_empty():
-				d._guide.point_to(d.call_button, "Открой звонок начальника.")
+				d._guide.point_to(d.call_button, L10n.t("Открой звонок начальника."))
 			elif d.active_app != chapter.app:
-				d._guide.point_to(_continue_brief, "Вернись в «%s», чтобы продолжить." % chapter.label)
+				d._guide.point_to(_continue_brief, L10n.t("Вернись в «%s», чтобы продолжить.") % chapter.label)
 			else:
 				var tip: Dictionary = chapter.steps[d.night.demo_step]
 				var root := d.base if str(tip.target).begins_with("desktop/") else d.page
@@ -261,7 +261,7 @@ func refresh_guide() -> void:
 		return
 	d._guide.point_to(null)
 	if d.night is NightTwo and (d.night as NightTwo).outage and (d.night as NightTwo).recovery_at == -1:
-		d._guide.point_to(d._stand_button, "Встань из-за стола и спустись к генератору.")
+		d._guide.point_to(d._stand_button, L10n.t("Встань из-за стола и спустись к генератору."))
 		return
 	if cat_source.is_empty() or d.night.outcomes.has(NightOne.CAT) or d.session.is_ended():
 		return
@@ -274,24 +274,24 @@ func refresh_guide() -> void:
 	if not crew_id.is_empty():
 		if not d.night.crew_updates(crew_id, case_id).is_empty():
 			if d.active_app == "Dispatch" and d.apps.selected_case == case_id:
-				d._guide.point_to(guide_target(d.page, "crew_chat"), "Открой чат бригады, чтобы передать ответы Лены.")
+				d._guide.point_to(guide_target(d.page, "crew_chat"), L10n.t("Открой чат бригады, чтобы передать ответы Лены."))
 			elif d.active_app == "Crews" and d.apps.selected_crew == crew_id:
-				d._guide.point_to(guide_target(d.page, "crew/forward"), "Передай бригаде то, что узнал у Лены.")
+				d._guide.point_to(guide_target(d.page, "crew/forward"), L10n.t("Передай бригаде то, что узнал у Лены."))
 		return
 	if d.active_app != "Dispatch":
-		d._guide.point_to(guide_target(d.task_buttons, "dispatch"), "Вернись в диспетчерскую к заявке Лены.")
+		d._guide.point_to(guide_target(d.task_buttons, "dispatch"), L10n.t("Вернись в диспетчерскую к заявке Лены."))
 	elif d.apps.showing_personal:
-		d._guide.point_to(guide_target(d.page, "dispatch/work"), "Открой вкладку «Заявки».")
+		d._guide.point_to(guide_target(d.page, "dispatch/work"), L10n.t("Открой вкладку «Заявки»."))
 	elif d.apps.selected_case != case_id:
-		d._guide.point_to(guide_target(d.page, "case/" + case_id), "Открой заявку о кошке.")
+		d._guide.point_to(guide_target(d.page, "case/" + case_id), L10n.t("Открой заявку о кошке."))
 	else:
 		var question := guide_target(d.page, "question/looks")
 		if question == null:
 			question = guide_target(d.page, "question/stay")
 		if question != null:
-			d._guide.point_to(question, "Можно уточнить детали у Лены перед выездом.")
+			d._guide.point_to(question, L10n.t("Можно уточнить детали у Лены перед выездом."))
 		else:
-			d._guide.point_to(guide_target(d.page, "assign"), "Отправь сантехников на вызов.")
+			d._guide.point_to(guide_target(d.page, "assign"), L10n.t("Отправь сантехников на вызов."))
 
 
 func guide_target(parent: Node, key: String) -> Control:

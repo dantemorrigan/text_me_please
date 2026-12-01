@@ -62,12 +62,12 @@ func _ready() -> void:
 	status.add_theme_color_override("font_shadow_color", Color("#070808"))
 	status.add_theme_constant_override("shadow_offset_x", 1)
 	status.add_theme_constant_override("shadow_offset_y", 2)
-	look = _action("Посмотреть в глазок", _toggle_look)
-	latch = _action("Удерживать защёлку", _operate_latch)
-	patrol = _action("Вызвать патруль", patrol_requested.emit)
-	confront = _action("Выйти в коридор", _confront)
-	confront.tooltip_text = "Уйдёт 38 пунктов бодрости."
-	_back = _action("В каморку", return_requested.emit)
+	look = _action(L10n.t("Посмотреть в глазок"), _toggle_look)
+	latch = _action(L10n.t("Удерживать защёлку"), _operate_latch)
+	patrol = _action(L10n.t("Вызвать патруль"), patrol_requested.emit)
+	confront = _action(L10n.t("Выйти в коридор"), _confront)
+	confront.tooltip_text = L10n.t("Уйдёт 38 пунктов бодрости.")
+	_back = _action(L10n.t("В каморку"), return_requested.emit)
 	resized.connect(_layout_actions)
 	system.changed.connect(_refresh)
 	if night != null:
@@ -200,20 +200,20 @@ func _refresh() -> void:
 	_lens.set_shader_parameter("room_light", Vector4(0.74, 0.43, 0.21, 0.38) if looking else Vector4(0.24, 0.52, 0.25, 0.50))
 	_lens.set_shader_parameter("occupied", looking and visitor)
 	_lens.set_shader_parameter("dimmed", dark)
-	look.text = "Отойти от глазка" if looking else "Посмотреть в глазок"
+	look.text = L10n.t("Отойти от глазка") if looking else L10n.t("Посмотреть в глазок")
 	look.visible = not open
 	look.disabled = open
-	latch.text = "Закрыть дверь" if open else ("Отпустить защёлку" if system.holding_office_latch else ("Отпереть изнутри" if locked else "Удерживать защёлку"))
-	latch.tooltip_text = "Ручная защёлка работает без света, пока ты остаёшься у двери."
+	latch.text = L10n.t("Закрыть дверь") if open else (L10n.t("Отпустить защёлку") if system.holding_office_latch else (L10n.t("Отпереть изнутри") if locked else L10n.t("Удерживать защёлку")))
+	latch.tooltip_text = L10n.t("Ручная защёлка работает без света, пока ты остаёшься у двери.")
 	var detail := ""
 	if intruder:
-		detail = "Шаги прямо за дверью."
+		detail = L10n.t("Шаги прямо за дверью.")
 	elif looking and visitor:
-		detail = "У стены кто-то лежит."
+		detail = L10n.t("У стены кто-то лежит.")
 	if pending:
-		detail = "Патруль в пути."
+		detail = L10n.t("Патруль в пути.")
 	if system.holding_office_latch:
-		detail = "Если отойти, защёлка откроется."
+		detail = L10n.t("Если отойти, защёлка откроется.")
 	elif night != null:
 		var warning := night.lock_load_hint(CHANNEL)
 		if not warning.is_empty():

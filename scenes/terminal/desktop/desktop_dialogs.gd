@@ -2,7 +2,7 @@ extends RefCounted
 ## Modal dialogs of the dispatch desktop: opening and closing the modal layer and the small
 ## system dialogs (shut down, title, wallpaper, shop checkout, intercom, snake).
 
-const DIALOG_CAPTIONS := {
+const _DIALOG_CAPTIONS_RU := {
 	"shutdown": "Shut Down", "title": "Return to Title", "note": "Заметка диспетчера",
 	"assign": "Send Crew", "report": "Police Report",
 	"close_case": "Close Case", "wallpaper": "Desktop Wallpaper",
@@ -12,7 +12,9 @@ const DIALOG_CAPTIONS := {
 	"developer": "Режим разработчика",
 	"save_shift": "Ручное сохранение",
 }
-
+static var DIALOG_CAPTIONS: Dictionary:
+	get:
+		return L10n.data(&"desktop_dialogs.DIALOG_CAPTIONS", _DIALOG_CAPTIONS_RU)
 var _desktop: DispatchDesktop
 var _snake_game: SnakeGame
 var _snake_round: Dictionary = {}
@@ -118,8 +120,8 @@ func open(kind: String, context: Dictionary) -> void:
 			TerminalUI.emphasis(d._button(d.modal_buttons, d.tr("Shut Down"), d.system.shutdown, "", "power"), TerminalUI.RED)
 			cancel_button().grab_focus()
 		"title":
-			TerminalUI.muted(d.modal_body, "Тестовая смена завершится." if not d.developer_settings.is_empty() \
-				else "Смена сохранится. Продолжить можно из главного меню.")
+			TerminalUI.muted(d.modal_body, L10n.t("Тестовая смена завершится.") if not d.developer_settings.is_empty() \
+				else L10n.t("Смена сохранится. Продолжить можно из главного меню."))
 			d._button(d.modal_buttons, d.tr("Return to Title"), d.system.return_title)
 			cancel_button().grab_focus()
 		"note":
@@ -141,7 +143,7 @@ func open(kind: String, context: Dictionary) -> void:
 			_snake_game.initial_round = _snake_round
 			_snake_game.food_collected.connect(d.audio.play_cue.bind("report_confirmed"))
 			d.modal_body.add_child(_snake_game)
-			d._button(d.modal_buttons, "К работе", close)
+			d._button(d.modal_buttons, L10n.t("К работе"), close)
 		"developer":
 			d.developer.open_dialog()
 		"save_shift":
@@ -199,10 +201,10 @@ func _shop_checkout() -> void:
 			var caption: String = product.name if target_label.is_empty() else "%s · %s" % [product.name, target_label]
 			TerminalUI.wrapped(d.modal_body, "%s ×%d" % [caption, line.quantity], 14)
 	var total := d.shop_account.total()
-	TerminalUI.status_label(d.modal_body, "К оплате: " + d.shop_account.money(total), "Verified", 18)
-	TerminalUI.muted(d.modal_body, "Баланс после покупки: " + d.shop_account.money(d.shop_account.balance - total))
+	TerminalUI.status_label(d.modal_body, L10n.t("К оплате: ") + d.shop_account.money(total), "Verified", 18)
+	TerminalUI.muted(d.modal_body, L10n.t("Баланс после покупки: ") + d.shop_account.money(d.shop_account.balance - total))
 	d.shop_confirmation_error = TerminalUI.status_label(d.modal_body, "", "Urgent")
-	d.shop_confirm = d._button(d.modal_buttons, "Оформить заказ", _confirm_shop_order, "", "check", 38)
+	d.shop_confirm = d._button(d.modal_buttons, L10n.t("Оформить заказ"), _confirm_shop_order, "", "check", 38)
 	TerminalUI.emphasis(d.shop_confirm)
 	d.pages.update_shop()
 	cancel_button().grab_focus()
@@ -272,16 +274,16 @@ func _delivery_intercom() -> void:
 	var fourth := d.night as NightFour
 	_intercom_status = TerminalUI.muted(d.modal_body, "")
 	var number_row := TerminalUI.row(d.modal_body, 8)
-	_ask_number = d._button(number_row, "Спросить номер", _ask_courier.bind("number"), "", "phone", 30)
+	_ask_number = d._button(number_row, L10n.t("Спросить номер"), _ask_courier.bind("number"), "", "phone", 30)
 	_intercom_number = TerminalUI.wrapped(number_row, "", 15, true)
 	_intercom_number.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	_ask_contents = d._button(d.modal_body, "Спросить состав заказа", _ask_courier.bind("contents"), "", "phone", 30)
+	_ask_contents = d._button(d.modal_body, L10n.t("Спросить состав заказа"), _ask_courier.bind("contents"), "", "phone", 30)
 	_ask_contents.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_intercom_contents = TerminalUI.wrapped(d.modal_body, "", 15)
-	_dismiss_courier = d._button(d.modal_buttons, "Прогнать", fourth.dismiss_delivery, "", "", 30)
+	_dismiss_courier = d._button(d.modal_buttons, L10n.t("Прогнать"), fourth.dismiss_delivery, "", "", 30)
 	TerminalUI.emphasis(_dismiss_courier, TerminalUI.RED)
-	d._button(d.modal_buttons, "Мои заказы", _open_orders_from_intercom, "", "cart", 30)
-	d._button(d.modal_buttons, "К камере", close, "", "", 30)
+	d._button(d.modal_buttons, L10n.t("Мои заказы"), _open_orders_from_intercom, "", "cart", 30)
+	d._button(d.modal_buttons, L10n.t("К камере"), close, "", "", 30)
 	refresh_intercom()
 	_ask_number.grab_focus()
 
@@ -300,9 +302,9 @@ func refresh_intercom() -> void:
 		return
 	var fourth := d.night as NightFour
 	var available := fourth.intercom_available()
-	_intercom_status.text = "Посетитель у входа. Сверь его ответы с заказом в магазине." if available else "Связь с посетителем прервалась."
+	_intercom_status.text = L10n.t("Посетитель у входа. Сверь его ответы с заказом в магазине.") if available else L10n.t("Связь с посетителем прервалась.")
 	if available and fourth.intercom_refused():
-		_intercom_status.text = "«Я никуда не уйду. Велели отдать лично в руки». Он остаётся у двери."
+		_intercom_status.text = L10n.t("«Я никуда не уйду. Велели отдать лично в руки». Он остаётся у двери.")
 	var number := fourth.intercom_answer("number")
 	var contents := fourth.intercom_answer("contents")
 	_intercom_number.text = number if not number.is_empty() else "—"

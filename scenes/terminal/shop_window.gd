@@ -6,11 +6,16 @@ signal cameras_requested
 signal rendered
 
 const ASSETS := "res://assets/terminal/shop/"
-const TABS := {"supplies": "Расходники", "equipment": "Оборудование", "orders": "Мои заказы"}
-const GROUP_LABELS := {
+const _TABS_RU := {"supplies": "Расходники", "equipment": "Оборудование", "orders": "Мои заказы"}
+static var TABS: Dictionary:
+	get:
+		return L10n.data(&"shop_window.TABS", _TABS_RU)
+const _GROUP_LABELS_RU := {
 	"supplies": "Доставка этой ночью", "refills": "К началу следующей смены", "equipment": "Установка между сменами",
 }
-
+static var GROUP_LABELS: Dictionary:
+	get:
+		return L10n.data(&"shop_window.GROUP_LABELS", _GROUP_LABELS_RU)
 var account: ShopAccount
 var session: DispatchSession
 var tab := "supplies"
@@ -32,7 +37,7 @@ func _ready() -> void:
 func show_order(number: int) -> void:
 	selected_order = number
 	tab = "orders"
-	notice = "Заказ оформлен"
+	notice = L10n.t("Заказ оформлен")
 	_refresh()
 
 
@@ -80,9 +85,9 @@ func _build_header() -> void:
 	_spacer(row, true)
 	var balance := _panel(row, "well", 5)
 	var amounts := TerminalUI.row(balance, 15)
-	TerminalUI.label(amounts, "Баланс", 14)
+	TerminalUI.label(amounts, L10n.t("Баланс"), 14)
 	_money_label(amounts, account.balance, 17)
-	var cart := TerminalUI.button(row, "Корзина · %d" % account.cart.size(), _switch_tab.bind("cart"), "TabButton",
+	var cart := TerminalUI.button(row, L10n.t("Корзина · %d") % account.cart.size(), _switch_tab.bind("cart"), "TabButton",
 		"cart", 36)
 	cart.set_meta("shop_focus", "cart")
 	cart.set_meta("guide_target", "shop/cart")
@@ -116,7 +121,7 @@ func _build_catalog() -> void:
 			_status(text, status)
 		if id == selected_product:
 			TerminalUI.select(entry, "queue_row")
-	var detail := _section(split, "Карточка товара")
+	var detail := _section(split, L10n.t("Карточка товара"))
 	var item: Dictionary = ShopAccount.PRODUCTS[selected_product]
 	var card := TerminalUI.column(_panel(detail, "card", 12), 10)
 	var title := TerminalUI.row(card, 10)
@@ -126,14 +131,14 @@ func _build_catalog() -> void:
 	_money_label(title, item.price, 21)
 	TerminalUI.muted(card, item.description, 16)
 	if tab == "supplies":
-		var stock_label := "Порций в запасе" if item.group == "refills" else "У героя"
+		var stock_label := L10n.t("Порций в запасе") if item.group == "refills" else L10n.t("У героя")
 		TerminalUI.label(card, "%s · %d" % [stock_label, account.inventory[selected_product]], 15, true)
-		TerminalUI.label(card, "Упаковка: " + str(item.unit))
+		TerminalUI.label(card, L10n.t("Упаковка: ") + str(item.unit))
 	else:
 		TerminalUI.muted(card, item.unit)
 		var targets: Dictionary = item.get("targets", {})
 		if not targets.is_empty():
-			TerminalUI.label(card, "Место установки", 13, true)
+			TerminalUI.label(card, L10n.t("Место установки"), 13, true)
 			var picker := OptionButton.new()
 			picker.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 			picker.custom_minimum_size.y = 34
@@ -161,36 +166,36 @@ func _build_catalog() -> void:
 		if selected_product == "camera":
 			_camera_sample(detail)
 			if target == "camera_03":
-				TerminalUI.muted(detail, "Предупреждает о движении на лестнице до стука у входа.")
+				TerminalUI.muted(detail, L10n.t("Предупреждает о движении на лестнице до стука у входа."))
 	_spacer(detail)
 	var status := account.equipment_status(selected_product, target if selected_product == "camera" else "")
 	var in_cart := account.cart.has(ShopAccount.cart_key(selected_product, target))
 	if not status.is_empty():
 		_status(detail, status)
 	elif tab == "equipment" and in_cart:
-		TerminalUI.muted(detail, "Уже в корзине. Чтобы изменить место установки, удалите позицию.")
+		TerminalUI.muted(detail, L10n.t("Уже в корзине. Чтобы изменить место установки, удалите позицию."))
 	var actions := TerminalUI.row(detail, 7)
 	if tab == "supplies":
 		_stepper(actions, quantity, _change_preview_quantity, account.LIMIT, "preview")
 	_spacer(actions, true)
 	_money_label(actions, int(item.price) * quantity, 18)
-	var add := TerminalUI.button(actions, "В корзину", _add, "", "cart", 36)
+	var add := TerminalUI.button(actions, L10n.t("В корзину"), _add, "", "cart", 36)
 	TerminalUI.emphasis(add)
 	var no_refill_delivery: bool = item.group == "refills" and account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT
 	add.disabled = no_refill_delivery or (session.is_ended() and (account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT or item.group == "supplies")) \
 		or not status.is_empty() or (tab == "equipment" and in_cart)
 	if no_refill_delivery:
-		TerminalUI.status_label(detail, "Доставка к следующей смене недоступна", "Urgent")
+		TerminalUI.status_label(detail, L10n.t("Доставка к следующей смене недоступна"), "Urgent")
 	else:
 		TerminalUI.status_label(detail, group_label(item.group, account.shift, session.is_ended()), "Open")
 
 
 func _build_cart() -> void:
 	var split := _split()
-	var items := _section(split, "Корзина")
+	var items := _section(split, L10n.t("Корзина"))
 	var list := TerminalUI.scrolling(items)
 	if account.cart.is_empty():
-		TerminalUI.muted(list, "Корзина пуста.")
+		TerminalUI.muted(list, L10n.t("Корзина пуста."))
 	for group in GROUP_LABELS:
 		var heading_added := false
 		for key: String in account.cart:
@@ -214,16 +219,16 @@ func _build_cart() -> void:
 			else:
 				var destination := TerminalUI.muted(actions, _target_name(line))
 				destination.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-			var remove := TerminalUI.button(actions, "Удалить", account.remove.bind(key), "", "", 29)
+			var remove := TerminalUI.button(actions, L10n.t("Удалить"), account.remove.bind(key), "", "", 29)
 			remove.set_meta("shop_focus", "remove/" + key)
-	var totals := _section(split, "Итого", 338)
+	var totals := _section(split, L10n.t("Итого"), 338)
 	_build_totals(totals)
 	_spacer(totals)
-	var checkout := TerminalUI.button(totals, "К подтверждению", _request_checkout, "", "", 40)
+	var checkout := TerminalUI.button(totals, L10n.t("К подтверждению"), _request_checkout, "", "", 40)
 	checkout.set_meta("shop_focus", "checkout")
 	TerminalUI.emphasis(checkout)
 	checkout.disabled = not _last_problem.is_empty()
-	TerminalUI.button(totals, "К покупкам", _switch_tab.bind("supplies"), "", "", 36)
+	TerminalUI.button(totals, L10n.t("К покупкам"), _switch_tab.bind("supplies"), "", "", 36)
 
 
 func _camera_sample(parent: Node) -> void:
@@ -240,32 +245,32 @@ func _camera_sample(parent: Node) -> void:
 	image.material = filter
 	comparison.add_child(image)
 	var controls := TerminalUI.column(comparison, 3)
-	var toggle := TerminalUI.button(controls, "Сравнить изображение", Callable(), "", "", 30)
+	var toggle := TerminalUI.button(controls, L10n.t("Сравнить изображение"), Callable(), "", "", 30)
 	toggle.toggle_mode = true
-	var quality := TerminalUI.label(controls, "Базовая камера", 13, true)
+	var quality := TerminalUI.label(controls, L10n.t("Базовая камера"), 13, true)
 	toggle.toggled.connect(func(upgraded: bool) -> void:
 		filter.set_shader_parameter("upgraded", upgraded)
-		quality.text = "Улучшенная камера" if upgraded else "Базовая камера"
+		quality.text = L10n.t("Улучшенная камера") if upgraded else L10n.t("Базовая камера")
 	)
 
 
 func _build_totals(parent: Node) -> void:
-	_total_row(parent, "К оплате", account.total(), 22, TerminalUI.GREEN)
-	_total_row(parent, "Текущий баланс", account.balance, 15, TerminalUI.INK)
+	_total_row(parent, L10n.t("К оплате"), account.total(), 22, TerminalUI.GREEN)
+	_total_row(parent, L10n.t("Текущий баланс"), account.balance, 15, TerminalUI.INK)
 	var after := account.balance - account.total()
-	_total_row(parent, "Баланс после покупки", after, 17, TerminalUI.RED if after < 0 else TerminalUI.GREEN)
+	_total_row(parent, L10n.t("Баланс после покупки"), after, 17, TerminalUI.RED if after < 0 else TerminalUI.GREEN)
 	if not _last_problem.is_empty() and not account.cart.is_empty():
 		TerminalUI.status_label(parent, _last_problem, "Urgent", 15)
 	elif not account.cart.is_empty():
-		TerminalUI.muted(parent, "Деньги спишутся при оформлении заказа.")
+		TerminalUI.muted(parent, L10n.t("Деньги спишутся при оформлении заказа."))
 
 
 func _build_orders() -> void:
 	var split := _split()
-	var left := _section(split, "История заказов", 323)
-	var detail := _section(split, "Детали заказа")
+	var left := _section(split, L10n.t("История заказов"), 323)
+	var detail := _section(split, L10n.t("Детали заказа"))
 	if account.orders.is_empty():
-		TerminalUI.muted(left, "Заказов пока нет.")
+		TerminalUI.muted(left, L10n.t("Заказов пока нет."))
 		return
 	var list := TerminalUI.scrolling(left)
 	if account.order_by_number(selected_order).is_empty():
@@ -289,9 +294,9 @@ func _build_orders() -> void:
 	var order := account.order_by_number(selected_order)
 	_total_row(detail, account.order_caption(order.number), order.total, 21, TerminalUI.GREEN)
 	_status(detail, order.status, _order_status_label(order))
-	TerminalUI.muted(detail, "Смена %d · оформлен в %s" % [order.ordered_shift, account.time_label(order.placed)])
+	TerminalUI.muted(detail, L10n.t("Смена %d · оформлен в %s") % [order.ordered_shift, account.time_label(order.placed)])
 	TerminalUI.muted(detail, account.time_window(order))
-	TerminalUI.label(detail, "Состав", 15, true)
+	TerminalUI.label(detail, L10n.t("Состав"), 15, true)
 	var contents := TerminalUI.scrolling(detail)
 	for line: Dictionary in order.lines:
 		var row := TerminalUI.row(contents, 8)
@@ -304,8 +309,8 @@ func _build_orders() -> void:
 		name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		TerminalUI.label(row, "×%d" % line.quantity, 15, true)
 	if order.status == "arrived" or (account.shift >= 4 and order.group == "supplies" and order.status in ["placed", "transit", "delayed"]):
-		TerminalUI.muted(detail, "Сверь номер и состав заказа через домофон." if account.shift >= 4 else "Заказ ждёт у главного входа.")
-		var cameras := TerminalUI.button(detail, "Открыть камеры", _open_cameras, "", "camera", 40)
+		TerminalUI.muted(detail, L10n.t("Сверь номер и состав заказа через домофон.") if account.shift >= 4 else L10n.t("Заказ ждёт у главного входа."))
+		var cameras := TerminalUI.button(detail, L10n.t("Открыть камеры"), _open_cameras, "", "camera", 40)
 		TerminalUI.emphasis(cameras, TerminalUI.BLUE)
 
 
@@ -381,14 +386,14 @@ func _total_row(parent: Node, caption: String, cents: int, size: int, color: Col
 
 func _stepper(parent: Node, count: int, action: Callable, maximum: int, key: String) -> void:
 	var minus := TerminalUI.button(parent, "−", action.bind(-1), "", "", 30)
-	minus.tooltip_text = "Уменьшить количество"
+	minus.tooltip_text = L10n.t("Уменьшить количество")
 	minus.set_meta("shop_focus", key + "/minus")
 	minus.disabled = count <= 1
 	var value := TerminalUI.label(parent, str(count), 14, true)
 	value.custom_minimum_size.x = 18
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var plus := TerminalUI.button(parent, "+", action.bind(1), "", "", 30)
-	plus.tooltip_text = "Увеличить количество"
+	plus.tooltip_text = L10n.t("Увеличить количество")
 	plus.set_meta("shop_focus", key + "/plus")
 	plus.disabled = count >= maximum
 
@@ -410,7 +415,7 @@ func _target_name(line: Dictionary) -> String:
 
 static func group_label(group: String, shift: int, ended: bool) -> String:
 	if group == "equipment" and shift >= 2 and not ended:
-		return "Установка сразу после покупки"
+		return L10n.t("Установка сразу после покупки")
 	return GROUP_LABELS[group]
 
 
@@ -451,7 +456,7 @@ func _change_cart_quantity(step: int, id: String) -> void:
 
 
 func _add() -> void:
-	notice = "Добавлено в корзину"
+	notice = L10n.t("Добавлено в корзину")
 	if not account.add(selected_product, quantity, target):
 		notice = ""
 		_refresh()

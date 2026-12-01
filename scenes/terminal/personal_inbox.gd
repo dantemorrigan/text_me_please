@@ -7,19 +7,34 @@ signal thread_deleted
 signal reboot_requested
 
 const TARGET := "personal"
-const CONTACT := "Джонни"
-const ANONYMOUS := "Неизвестный контакт"
-const BLUE_CAT := "Мистер Синий Кот"
+const _CONTACT_RU := "Джонни"
+static var CONTACT: String:
+	get:
+		return L10n.data(&"personal_inbox.CONTACT", _CONTACT_RU)
+const _ANONYMOUS_RU := "Неизвестный контакт"
+static var ANONYMOUS: String:
+	get:
+		return L10n.data(&"personal_inbox.ANONYMOUS", _ANONYMOUS_RU)
+const _BLUE_CAT_RU := "Мистер Синий Кот"
+static var BLUE_CAT: String:
+	get:
+		return L10n.data(&"personal_inbox.BLUE_CAT", _BLUE_CAT_RU)
 const BLUE_CAT_PHOTO := "res://assets/terminal/personal/mister_blue_cat.jpg"
 const BLUE_CAT_MINUTES := [84, 251, 340]
-const BLUE_CAT_REPLIES := [
+const _BLUE_CAT_REPLIES_RU := [
 	["Кто ты?", "Подумай, может вспомнишь. Или захочешь вспомнить.", 1],
 	["В чём же я запутался?", "В том, что было сначала. И в том, что ты рассказывал потом.", 2],
 	["Откуда ты меня знаешь?", "Если я назову место, ты скажешь, что никогда там не был.", 3],
 	["Я не понимаю, о чём ты.", "Я знаю. Ты уже так говорил.", 1],
 ]
+static var BLUE_CAT_REPLIES: Array:
+	get:
+		return L10n.data(&"personal_inbox.BLUE_CAT_REPLIES", _BLUE_CAT_REPLIES_RU)
 const CRASH_PHOTO := "res://assets/terminal/personal/ditch.jpg"
-const QUESTION := "Ты на меня злишься?"
+const _QUESTION_RU := "Ты на меня злишься?"
+static var QUESTION: String:
+	get:
+		return L10n.data(&"personal_inbox.QUESTION", _QUESTION_RU)
 const DELETION_REBOOT_DELAY := 2.0
 const JOHNNY_REMINDER_MINUTES := 12
 const BLUE_CAT_REMINDER_MINUTES := 25
@@ -125,7 +140,7 @@ func offer_crash_photo() -> void:
 	if _shift != 2 or _offered:
 		return
 	_offered = true
-	messages.append({"text": "1 вложение", "outgoing": false, "time": session.time_label(), "attachment": true})
+	messages.append({"text": L10n.t("1 вложение"), "outgoing": false, "time": session.time_label(), "attachment": true})
 	changed.emit()
 	message_received.emit()
 
@@ -145,7 +160,7 @@ func answer(angry: bool) -> void:
 	_angry = angry
 	_phase = ReplyPhase.TYPING
 	_reply_timer.start(0.6)
-	_append("Да" if angry else "Нет", true)
+	_append(L10n.t("Да") if angry else L10n.t("Нет"), true)
 
 
 func is_blue_cat() -> bool:
@@ -181,13 +196,13 @@ func update_blue_cat(force: bool = false) -> void:
 	var text: String
 	match _blue_cat_beat:
 		0:
-			text = "Ты запутался. Это бывает, когда слишком долго повторяешь одну и ту же версию у себя в голове."
+			text = L10n.t("Ты запутался. Это бывает, когда слишком долго повторяешь одну и ту же версию у себя в голове.")
 			blue_cat_attack_pending = true
 		1:
-			text = "Страшно, наверное, жить, когда в голове сплошной туман, не так ли?"
+			text = L10n.t("Страшно, наверное, жить, когда в голове сплошной туман, не так ли?")
 		_:
-			text = "Не пропадаю :)" if blue_cat_contacted \
-				else "Можешь не отвечать. Я ещё напишу."
+			text = L10n.t("Не пропадаю :)") if blue_cat_contacted \
+				else L10n.t("Можешь не отвечать. Я ещё напишу.")
 	_blue_cat_beat += 1
 	_blue_cat_last_beat = session.minute
 	_reminder_due = session.minute + BLUE_CAT_REMINDER_MINUTES if _blue_cat_beat < BLUE_CAT_MINUTES.size() and not blue_cat_choices().is_empty() else -1
@@ -200,9 +215,9 @@ func _remind_after_silence() -> void:
 		return
 	_reminder_due = -1
 	if waiting_for_reply:
-		_append("Ты тут?")
+		_append(L10n.t("Ты тут?"))
 	elif is_blue_cat() and not blue_cat_choices().is_empty():
-		_append("Ты ещё здесь?")
+		_append(L10n.t("Ты ещё здесь?"))
 	else:
 		return
 	message_received.emit()
@@ -211,8 +226,8 @@ func _remind_after_silence() -> void:
 func offer_final_blue_cat_message() -> void:
 	if _shift != ShopAccount.LAST_CAMPAIGN_SHIFT or session.is_ended():
 		return
-	_append("Спрошу теперь я. На том повороте ты выключил радио. Зачем?" if blue_cat_contacted else
-		"Я до сих пор жду, когда ты скажешь зачем ты это сделал.")
+	_append(L10n.t("Спрошу теперь я. На том повороте ты выключил радио. Зачем?") if blue_cat_contacted else
+		L10n.t("Я до сих пор жду, когда ты скажешь зачем ты это сделал."))
 	message_received.emit()
 
 
@@ -255,7 +270,7 @@ func _advance_reply() -> void:
 				thread_deleted.emit()
 			else:
 				_phase = ReplyPhase.IDLE
-				_append("хорошо")
+				_append(L10n.t("хорошо"))
 		ReplyPhase.REBOOT:
 			_phase = ReplyPhase.IDLE
 			reboot_requested.emit()

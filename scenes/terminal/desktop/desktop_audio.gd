@@ -16,7 +16,7 @@ const VOICE_PROFILES: Array[String] = ["boss", "police", "watchman", "male_calm"
 	"female_warm", "female_anxious", "female_bright"]
 const VOICE_SIZES: Array[String] = ["s", "m", "l"]
 ## Every phone character keeps one voice for the whole demo.
-const CHARACTER_VOICES := {
+const _CHARACTER_VOICES_RU := {
 	"Начальник": "boss", "Police Desk": "police", "Ночной сторож": "watchman",
 	"Гарольд Прайс": "male_calm", "Роберт Грин": "male_calm", "Нил Беннет": "male_calm",
 	"Фрэнк Миллер": "male_nervous", "Мартин Хейл": "male_nervous", "Оуэн Кларк": "male_nervous",
@@ -25,6 +25,9 @@ const CHARACTER_VOICES := {
 	"Эмили Рид": "female_anxious", "Мэй Фишер": "female_anxious", "Нора Белл": "female_anxious",
 	"Лена Уолш": "female_anxious", "Лорен Прайс": "female_bright", "Джулия Кент": "female_bright",
 }
+static var CHARACTER_VOICES: Dictionary:
+	get:
+		return L10n.data(&"desktop_audio.CHARACTER_VOICES", _CHARACTER_VOICES_RU)
 const COMPUTER_HUM_DB := -9.0
 const CEILING_LIGHT_DB := -12.0
 const OUTSIDE_WIND_DB := -25.0

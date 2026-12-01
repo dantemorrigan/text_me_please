@@ -111,15 +111,15 @@ func _ready() -> void:
 	add_child(hotspots)
 	hotspots.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	if overhead:
-		actions["room"] = _add_hotspot(hotspots, "Отойти от стола", travel_requested.emit.bind("room"))
-		actions["pc"] = _add_hotspot(hotspots, "Сесть за компьютер", sit_requested.emit)
+		actions["room"] = _add_hotspot(hotspots, L10n.t("Отойти от стола"), travel_requested.emit.bind("room"))
+		actions["pc"] = _add_hotspot(hotspots, L10n.t("Сесть за компьютер"), sit_requested.emit)
 	else:
-		actions["generator"] = _add_hotspot(hotspots, "Спуститься к генератору", travel_requested.emit.bind("generator"))
+		actions["generator"] = _add_hotspot(hotspots, L10n.t("Спуститься к генератору"), travel_requested.emit.bind("generator"))
 		actions["generator"].set_meta("guide_target", "room/generator")
-		actions["desk"] = _add_hotspot(hotspots, "Осмотреть стол", travel_requested.emit.bind("desk"))
-		actions["office_door"] = _add_hotspot(hotspots, "К двери", travel_requested.emit.bind("office_door"))
-		actions["break_room"] = _add_hotspot(hotspots, "К запасам", travel_requested.emit.bind("break_room"))
-		actions["pc"] = _add_hotspot(hotspots, "Сесть за компьютер", sit_requested.emit)
+		actions["desk"] = _add_hotspot(hotspots, L10n.t("Осмотреть стол"), travel_requested.emit.bind("desk"))
+		actions["office_door"] = _add_hotspot(hotspots, L10n.t("К двери"), travel_requested.emit.bind("office_door"))
+		actions["break_room"] = _add_hotspot(hotspots, L10n.t("К запасам"), travel_requested.emit.bind("break_room"))
+		actions["pc"] = _add_hotspot(hotspots, L10n.t("Сесть за компьютер"), sit_requested.emit)
 	_status = TerminalUI.wrapped(hotspots, "", 15, true)
 	_status.add_theme_color_override("font_outline_color", Color("#111512"))
 	_status.add_theme_constant_override("outline_size", 6)
@@ -212,15 +212,15 @@ func update_room_status(power_out: bool, generator_ready: bool, threat: bool, kn
 		_alert_colors["office_door"] = TerminalUI.RED if threat else (TerminalUI.AMBER if knocked else INK)
 		_alert_colors["generator"] = TerminalUI.AMBER if generator_ready or high_load else INK
 	if threat:
-		_status.text = "Шаги у двери диспетчерской."
+		_status.text = L10n.t("Шаги у двери диспетчерской.")
 	elif ringing:
-		_status.text = "Звонит телефон."
+		_status.text = L10n.t("Звонит телефон.")
 	elif generator_ready:
-		_status.text = "Питание отключилось. Генератор внизу."
+		_status.text = L10n.t("Питание отключилось. Генератор внизу.")
 	elif knocked:
-		_status.text = "Стук у двери диспетчерской."
+		_status.text = L10n.t("Стук у двери диспетчерской.")
 	elif high_load:
-		_status.text = "Генератор под нагрузкой · %d%%." % generator_load
+		_status.text = L10n.t("Генератор под нагрузкой · %d%%.") % generator_load
 	else:
 		_status.text = ""
 	_status.add_theme_color_override("font_color", TerminalUI.RED if threat else INK)

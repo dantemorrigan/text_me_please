@@ -79,9 +79,9 @@ func _ready() -> void:
 	navigation.add_child(gap)
 	delivery_hint = TerminalUI.label(navigation, "", 13, true)
 	delivery_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
-	delivery_button = TerminalUI.button(navigation, "Получить заказ", _receive_order, "", "cart", 34)
+	delivery_button = TerminalUI.button(navigation, L10n.t("Получить заказ"), _receive_order, "", "cart", 34)
 	TerminalUI.emphasis(delivery_button)
-	verify_delivery = TerminalUI.button(navigation, "Сверить заказ", _check_visitor, "", "check", 34)
+	verify_delivery = TerminalUI.button(navigation, L10n.t("Сверить заказ"), _check_visitor, "", "check", 34)
 	TerminalUI.emphasis(verify_delivery, CAMERA_BLUE)
 	var content := TerminalUI.row(layout, 10)
 	content.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -204,12 +204,12 @@ func _build_controls(parent: Node) -> void:
 	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
 	TerminalUI.muted(maintenance, tr("Selected camera only."), 13)
 	if night_two != null:
-		visitor_panel = _section(side, "maintenance_panel", "Посторонний", TerminalUI.AMBER)
+		visitor_panel = _section(side, "maintenance_panel", L10n.t("Посторонний"), TerminalUI.AMBER)
 		visitor_hint = TerminalUI.wrapped(visitor_panel, "", 13)
 		visitor_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 		var actions := TerminalUI.row(visitor_panel, 5)
-		visitor_police = TerminalUI.button(actions, "Патруль", _request_corridor_patrol, "", "phone", 30)
-		visitor_police.tooltip_text = "Вызвать патруль в диспетчерскую."
+		visitor_police = TerminalUI.button(actions, L10n.t("Патруль"), _request_corridor_patrol, "", "phone", 30)
+		visitor_police.tooltip_text = L10n.t("Вызвать патруль в диспетчерскую.")
 		visitor_police.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
 
@@ -286,13 +286,13 @@ func _refresh_visitor() -> void:
 	visitor_police.visible = corridor or intruder or courier
 	maintenance.get_parent().visible = not (corridor or intruder or courier)
 	if courier:
-		visitor_hint.text = "Патруль в пути." if patrol_pending else "Не уверен в курьере? Запри дверь и вызови патруль."
+		visitor_hint.text = L10n.t("Патруль в пути.") if patrol_pending else L10n.t("Не уверен в курьере? Запри дверь и вызови патруль.")
 	if entrance:
-		channel_name.text = "Человек в длинном плаще" if _has_camera_upgrade() else "Силуэт у входа"
+		channel_name.text = L10n.t("Человек в длинном плаще") if _has_camera_upgrade() else L10n.t("Силуэт у входа")
 	if corridor:
-		visitor_hint.text = "Патруль в пути." if night_two.sleeper_police_at != -1 else "Спит у стены."
+		visitor_hint.text = L10n.t("Патруль в пути.") if night_two.sleeper_police_at != -1 else L10n.t("Спит у стены.")
 	if intruder:
-		visitor_hint.text = "Патруль в пути. Держи дверь запертой." if patrol_pending else "Шаги за дверью. Заприте её, даже если нет изображения."
+		visitor_hint.text = L10n.t("Патруль в пути. Держи дверь запертой.") if patrol_pending else L10n.t("Шаги за дверью. Заприте её, даже если нет изображения.")
 	if corridor:
 		visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
 	else:
@@ -347,7 +347,7 @@ func _play_delivery_glitch() -> void:
 func _refresh_quality() -> void:
 	var installed := _has_camera_upgrade()
 	_feed_material.set_shader_parameter("upgraded", installed or preview_upgrade)
-	quality_label.text = "Предпросмотр улучшения" if preview_upgrade else ("Улучшенная камера" if installed else "Базовая камера")
+	quality_label.text = L10n.t("Предпросмотр улучшения") if preview_upgrade else (L10n.t("Улучшенная камера") if installed else L10n.t("Базовая камера"))
 	quality_label.add_theme_color_override("font_color", CAMERA_BLUE if installed or preview_upgrade else TerminalUI.AMBER)
 
 
@@ -407,12 +407,12 @@ func _refresh_delivery() -> void:
 		var at_entrance := system.selected == 0 and fourth.delivery_at_entrance()
 		delivery_button.visible = at_entrance
 		delivery_button.disabled = not _can_receive_order()
-		delivery_button.tooltip_text = "Открой наружную дверь, чтобы забрать доставку." if delivery_button.disabled else ""
-		verify_delivery.text = "Домофон"
+		delivery_button.tooltip_text = L10n.t("Открой наружную дверь, чтобы забрать доставку.") if delivery_button.disabled else ""
+		verify_delivery.text = L10n.t("Домофон")
 		verify_delivery.visible = at_entrance
 		verify_delivery.disabled = not fourth.intercom_available()
-		verify_delivery.tooltip_text = "Нет питания домофона." if verify_delivery.disabled else "Спросить номер и состав заказа."
-		delivery_hint.text = "Посетитель у входа"
+		verify_delivery.tooltip_text = L10n.t("Нет питания домофона.") if verify_delivery.disabled else L10n.t("Спросить номер и состав заказа.")
+		delivery_hint.text = L10n.t("Посетитель у входа")
 		delivery_hint.visible = at_entrance
 		return
 	var order := shop_account.entrance_order() if shop_account != null else {}
@@ -428,7 +428,7 @@ func _refresh_delivery() -> void:
 		visitor_key = 100000 + int(order.number)
 	var checked := visitor_key != -1 and _checked_visitor == visitor_key
 	delivery_button.visible = waiting or impostor
-	verify_delivery.text = "Сверить заказ"
+	verify_delivery.text = L10n.t("Сверить заказ")
 	verify_delivery.visible = visitor_key != -1 and online and not checked
 	delivery_hint.visible = waiting or (impostor and online)
 	delivery_hint.add_theme_color_override("font_color", TerminalUI.RED if impostor and checked \
@@ -437,24 +437,24 @@ func _refresh_delivery() -> void:
 		if checked:
 			delivery_hint.text = third.false_delivery_verdict()
 		else:
-			delivery_hint.text = "Коробка без этикетки" if _has_camera_upgrade() else "Посетитель у входа"
+			delivery_hint.text = L10n.t("Коробка без этикетки") if _has_camera_upgrade() else L10n.t("Посетитель у входа")
 		delivery_button.disabled = true
-		delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
+		delivery_button.tooltip_text = L10n.t("Для получения заказа откройте наружную дверь.")
 	if waiting:
 		var caption := shop_account.order_caption(order.number)
 		if third == null:
-			delivery_hint.text = "%s у входа" % caption
+			delivery_hint.text = L10n.t("%s у входа") % caption
 		elif checked:
-			delivery_hint.text = "%s подтверждён" % caption
+			delivery_hint.text = L10n.t("%s подтверждён") % caption
 		else:
-			delivery_hint.text = ("На коробке этикетка %s" % caption) if _has_camera_upgrade() else "Посетитель у входа"
+			delivery_hint.text = (L10n.t("На коробке этикетка %s") % caption) if _has_camera_upgrade() else L10n.t("Посетитель у входа")
 		delivery_button.disabled = not _can_receive_order()
 		if third != null and third.intruder_in_corridor():
-			delivery_button.tooltip_text = "Пока в коридоре посторонний, держи дверь запертой."
+			delivery_button.tooltip_text = L10n.t("Пока в коридоре посторонний, держи дверь запертой.")
 		elif not _glitch_timer.is_stopped():
-			delivery_button.tooltip_text = "Подождите, пока восстановится изображение."
+			delivery_button.tooltip_text = L10n.t("Подождите, пока восстановится изображение.")
 		elif delivery_button.disabled:
-			delivery_button.tooltip_text = "Для получения заказа откройте наружную дверь."
+			delivery_button.tooltip_text = L10n.t("Для получения заказа откройте наружную дверь.")
 		else:
 			delivery_button.tooltip_text = ""
 

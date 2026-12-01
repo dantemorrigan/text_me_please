@@ -6,8 +6,14 @@ signal office_knocked
 const COURIER_MINUTE := 226
 const OUTAGE_APPROACH_MINUTES := 16
 const CAMERA_WARNING_MINUTES := 8
-const ENTRANCE_KNOCK := "Стук у входа"
-const ENTRANCE_VISITOR := "За дверью говорят: «Доставка»."
+const _ENTRANCE_KNOCK_RU := "Стук у входа"
+static var ENTRANCE_KNOCK: String:
+	get:
+		return L10n.data(&"night_three.ENTRANCE_KNOCK", _ENTRANCE_KNOCK_RU)
+const _ENTRANCE_VISITOR_RU := "За дверью говорят: «Доставка»."
+static var ENTRANCE_VISITOR: String:
+	get:
+		return L10n.data(&"night_three.ENTRANCE_VISITOR", _ENTRANCE_VISITOR_RU)
 const KNOCK_MINUTE := 272
 const VISIT_MINUTES := 24
 const OFFICE_MINUTES := 10
@@ -17,7 +23,7 @@ const PARTY := "n3-party"
 const BURNING := "n3-burning"
 enum Silhouette { ABSENT, WAITING, SEEN, GONE }
 
-const CALLS := [
+const _CALLS_RU := [
 	{"id": RED_LEAK, "minute": 61, "name": "Мартин Хейл", "avatar": "masculine", "address": "west-37",
 		"street": "Уэст-стрит, 37", "unit": "Квартира 8", "issue": "Красная жидкость с потолка",
 		"phone": true, "crew": "Plumbing 01", "police": true,
@@ -43,8 +49,11 @@ const CALLS := [
 		"text": "На Бёрч-стрит, 19, свет на площадке то загорается, то гаснет. В квартирах всё в порядке.",
 		"done": "Освещение починили. Больше не мигает."},
 ]
+static var CALLS: Array:
+	get:
+		return L10n.data(&"night_three.CALLS", _CALLS_RU)
 # Keep already registered cases from earlier builds playable in saved shifts.
-const LEGACY_CALLS := [
+const _LEGACY_CALLS_RU := [
 	{"id": "n3-dark-entry", "minute": 150, "name": "Оуэн Кларк", "avatar": "masculine", "address": "oak-42",
 		"street": "Оук-роуд, 42", "unit": "Подъезд", "issue": "Нет света у входа", "crew": "Electric 01",
 		"text": "На Оук-роуд, 42, не горит ничего у входа. В квартирах свет есть.",
@@ -56,7 +65,10 @@ const LEGACY_CALLS := [
 		"done": "Воду перекрыли. Сосед остался у двери, чтобы никто не пошёл вниз.",
 		"expiry": "Воду перекрыла городская аварийная бригада. Подвал затопило."},
 ]
-const QUESTIONS_NIGHT_THREE := {
+static var LEGACY_CALLS: Array:
+	get:
+		return L10n.data(&"night_three.LEGACY_CALLS", _LEGACY_CALLS_RU)
+const _QUESTIONS_NIGHT_THREE_RU := {
 	RED_LEAK: [
 		["Вода течёт постоянно?", "Капает с одного шва над раковиной. Вода в кране прозрачная.",
 			"Передать, откуда течёт", "Жидкость капает из шва над раковиной, водопроводная вода прозрачная.", true],
@@ -72,7 +84,10 @@ const QUESTIONS_NIGHT_THREE := {
 		["Отойдите от двери. Кто-нибудь отзывается?", "Я отошла на лестницу. За дверью никто не ответил."],
 	],
 }
-const SAFETY_BRIEF := [
+static var QUESTIONS_NIGHT_THREE: Dictionary:
+	get:
+		return L10n.data(&"night_three.QUESTIONS_NIGHT_THREE", _QUESTIONS_NIGHT_THREE_RU)
+const _SAFETY_BRIEF_RU := [
 	{"line": "Про замки. Электрозамок греется, пока заперт, а когда заявки висят без бригад, вдвое быстрее: та же старая проводка. Перегреется, сработает защита: дверь закроется, но будет не заперта, и может выбить питание. Отпирай, когда у двери никого нет.",
 		"app": "Monitoring", "label": "Нагрев замков", "steps": [
 			{"target": "desktop/monitoring", "tip": "В «Мониторинге» у каждого замка шкала нагрева. Черта на шкале — порог, после которого он начинает перегреваться."},
@@ -83,7 +98,9 @@ const SAFETY_BRIEF := [
 			{"target": "camera/1", "tip": "Вторая камера смотрит в коридор. Чтобы взяться за ручную защёлку, встань из-за стола и подойди к двери из каморки."},
 		]},
 ]
-
+static var SAFETY_BRIEF: Array:
+	get:
+		return L10n.data(&"night_three.SAFETY_BRIEF", _SAFETY_BRIEF_RU)
 var courier_until := -1
 var entrance_police_at := -1
 var courier_try_at := -1
@@ -120,7 +137,7 @@ func resident_questions(source_id: String) -> Array:
 
 
 func checkpoints() -> Dictionary:
-	return {courier_minute(): "Ложная доставка", knock_minute(): "Стук в дверь диспетчерской"}
+	return {courier_minute(): L10n.t("Ложная доставка"), knock_minute(): L10n.t("Стук в дверь диспетчерской")}
 
 
 func courier_minute() -> int:
@@ -195,7 +212,7 @@ func _scenario_tick(now: int) -> void:
 			if street == SurveillanceSystem.Door.CLOSED and _reinforced_lock("street") and not _courier_pried_street:
 				_courier_pried_street = true
 				courier_try_at = now + REINFORCED_DOOR_DELAY
-				session.notice.emit("Cameras", "channel/0", "Защёлка выдержала", "Человек дёрнул ручку и остался у входа.")
+				session.notice.emit("Cameras", "channel/0", L10n.t("Защёлка выдержала"), L10n.t("Человек дёрнул ручку и остался у входа."))
 			elif street != SurveillanceSystem.Door.LOCKED:
 				surveillance.force_door(0, SurveillanceSystem.Door.OPEN)
 				if courier_at_door():
@@ -205,11 +222,11 @@ func _scenario_tick(now: int) -> void:
 		if office == SurveillanceSystem.Door.LOCKED:
 			office_until = -1
 			visitor_changed.emit(1, false)
-			session.notice.emit("Cameras", "channel/1", "Шаги стихли", "Дверь диспетчерской выдержала. Человек уходит.")
+			session.notice.emit("Cameras", "channel/1", L10n.t("Шаги стихли"), L10n.t("Дверь диспетчерской выдержала. Человек уходит."))
 		elif office == SurveillanceSystem.Door.CLOSED and _reinforced_lock("office") and not _courier_pried_office:
 			_courier_pried_office = true
 			office_until = now + REINFORCED_DOOR_DELAY
-			session.notice.emit("Cameras", "channel/1", "Дверь выдержала удар", "Защёлка пока держит. Удерживай её изнутри.")
+			session.notice.emit("Cameras", "channel/1", L10n.t("Дверь выдержала удар"), L10n.t("Защёлка пока держит. Удерживай её изнутри."))
 		else:
 			_die()
 
@@ -225,7 +242,7 @@ func _start_silhouette() -> void:
 
 
 func _stairs_warning() -> void:
-	session.notice.emit("Cameras", "channel/2", "Движение на служебной лестнице", "Кто-то спускается к наружному входу. Проверь камеру 01.")
+	session.notice.emit("Cameras", "channel/2", L10n.t("Движение на служебной лестнице"), L10n.t("Кто-то спускается к наружному входу. Проверь камеру 01."))
 
 
 func can_start_false_delivery(now: int) -> bool:
@@ -270,19 +287,19 @@ func _dispatch_arrived(action: Dictionary) -> void:
 	if action.source_id == RED_LEAK:
 		if not police:
 			if action.responder == "Plumbing 01":
-				session.add_crew_message(action.responder, "Crew", "Нашли источник. Сосед сверху пролил красную краску. Протечку остановили.", action.case_id)
+				session.add_crew_message(action.responder, "Crew", L10n.t("Нашли источник. Сосед сверху пролил красную краску. Протечку остановили."), action.case_id)
 			super._dispatch_arrived(action)
 			return
-		_finish_police_visit(action, "Ложный вызов для патруля. Следов преступления нет. По поводу протечки направьте сантехников.")
+		_finish_police_visit(action, L10n.t("Ложный вызов для патруля. Следов преступления нет. По поводу протечки направьте сантехников."))
 		return
 	var text: String
 	if action.source_id == PARTY:
-		text = "Когда мы постучали, подростки вылезли через окно и разбежались. В квартире нашли пакетики и остатки наркотиков. Музыку выключили."
+		text = L10n.t("Когда мы постучали, подростки вылезли через окно и разбежались. В квартире нашли пакетики и остатки наркотиков. Музыку выключили.")
 	elif police or action.responder == "Electric 01":
-		text = "Жилец погиб в ванной. В воде нашли фен. Причина смерти — поражение током."
-		text += " Квартиру опечатали." if police else " Вызвали полицию."
+		text = L10n.t("Жилец погиб в ванной. В воде нашли фен. Причина смерти — поражение током.")
+		text += L10n.t(" Квартиру опечатали.") if police else L10n.t(" Вызвали полицию.")
 	else:
-		_fail_crew_dispatch(action, "Здесь нужна полиция или электрики. Запах идёт из квартиры, трубы в порядке. Возвращаемся.")
+		_fail_crew_dispatch(action, L10n.t("Здесь нужна полиция или электрики. Запах идёт из квартиры, трубы в порядке. Возвращаемся."))
 		return
 	outcomes[action.source_id] = true
 	if police:
@@ -311,24 +328,24 @@ func request_entrance_police() -> void:
 	if not can_call_entrance_patrol():
 		return
 	entrance_police_at = session.minute + DispatchSession.TRAVEL_MINUTES.police
-	var place := "в коридоре у диспетчерской посторонний" if intruder_in_corridor() else "у входа в диспетчерскую человек называет себя курьером"
-	session.add_police_message("Dispatcher", "Пришлите патруль: %s." % place)
+	var place := L10n.t("в коридоре у диспетчерской посторонний") if intruder_in_corridor() else L10n.t("у входа в диспетчерскую человек называет себя курьером")
+	session.add_police_message("Dispatcher", L10n.t("Пришлите патруль: %s.") % place)
 	presentation_changed.emit()
 	session.changed.emit()
 
 
 func _entrance_patrol_arrived() -> void:
 	entrance_police_at = -1
-	var text := "Патруль осмотрел вход и коридор. Посторонних нет."
+	var text := L10n.t("Патруль осмотрел вход и коридор. Посторонних нет.")
 	if intruder_in_corridor():
 		office_until = -1
 		visitor_changed.emit(1, false)
-		text = "Патруль вывел из коридора мужчину с пустой коробкой. Он не назвал ни имени, ни службы доставки."
+		text = L10n.t("Патруль вывел из коридора мужчину с пустой коробкой. Он не назвал ни имени, ни службы доставки.")
 	elif courier_at_door():
 		_clear_courier()
-		text = "У входа задержали мужчину с пустой коробкой. Накладной у него нет."
+		text = L10n.t("У входа задержали мужчину с пустой коробкой. Накладной у него нет.")
 	elif not shop.entrance_order().is_empty():
-		text = "У входа настоящий курьер, накладная в порядке. Патруль уехал."
+		text = L10n.t("У входа настоящий курьер, накладная в порядке. Патруль уехал.")
 	session.add_police_message("Police Desk", text)
 	presentation_changed.emit()
 	session.changed.emit()
@@ -338,8 +355,8 @@ func _entrance_patrol_arrived() -> void:
 func false_delivery_verdict() -> String:
 	for order in shop.orders:
 		if order.group == "supplies" and order.delivery_shift == shop.shift and order.status in ["placed", "transit", "delayed"]:
-			return "Не совпадает: %s ещё в пути" % shop.order_caption(int(order.number))
-	return "Заказов в пути нет"
+			return L10n.t("Не совпадает: %s ещё в пути") % shop.order_caption(int(order.number))
+	return L10n.t("Заказов в пути нет")
 
 
 func _start_courier(now: int, _test_appearance: String = "") -> void:
@@ -381,7 +398,7 @@ func _enter_corridor() -> void:
 	_clear_courier()
 	surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
 	visitor_changed.emit(1, true)
-	session.notice.emit("Cameras", "channel/1", "Шаги в коридоре", "Человек вошёл с улицы и идёт к диспетчерской. Запри внутреннюю дверь.")
+	session.notice.emit("Cameras", "channel/1", L10n.t("Шаги в коридоре"), L10n.t("Человек вошёл с улицы и идёт к диспетчерской. Запри внутреннюю дверь."))
 
 
 func _door_changed(door: StringName, state: SurveillanceSystem.Door) -> void:

@@ -80,18 +80,18 @@ func save_automatically() -> void:
 		_autosave_timer.stop()
 	var error := ShiftSaves.write(ShiftSaves.AUTO, save_data())
 	if error != OK:
-		push_warning("Не удалось создать автосохранение: " + error_string(error))
+		push_warning(L10n.t("Не удалось создать автосохранение: ") + error_string(error))
 
 
 func build_manual_save_dialog() -> void:
 	var d := _desktop
-	TerminalUI.label(d.modal_body, "Ночь %d · %s" % [d.shop_account.shift, d.session.time_label()], 17, true)
+	TerminalUI.label(d.modal_body, L10n.t("Ночь %d · %s") % [d.shop_account.shift, d.session.time_label()], 17, true)
 	if ShiftSaves.exists(ShiftSaves.MANUAL):
-		TerminalUI.muted(d.modal_body, "Это заменит предыдущее ручное сохранение.")
+		TerminalUI.muted(d.modal_body, L10n.t("Это заменит предыдущее ручное сохранение."))
 	var result := TerminalUI.label(d.modal_body, "", 14)
-	TerminalUI.emphasis(d._button(d.modal_buttons, "Сохранить", func() -> void:
+	TerminalUI.emphasis(d._button(d.modal_buttons, L10n.t("Сохранить"), func() -> void:
 		var error := ShiftSaves.write(ShiftSaves.MANUAL, save_data())
-		result.text = "Сохранено." if error == OK else "Не удалось сохранить смену."
+		result.text = L10n.t("Сохранено.") if error == OK else L10n.t("Не удалось сохранить смену.")
 		result.add_theme_color_override("font_color", TerminalUI.GREEN if error == OK else TerminalUI.AMBER)
 	))
-	d._button(d.modal_buttons, "Закрыть", d._close_dialog).grab_focus()
+	d._button(d.modal_buttons, L10n.t("Закрыть"), d._close_dialog).grab_focus()

@@ -19,28 +19,28 @@ const BUTTON_STYLES := ["normal", "hover", "pressed", "disabled"]
 static func case_priority(record: Dictionary) -> String:
 	match record.get("priority", ""):
 		"urgent":
-			return "Срочная"
+			return L10n.t("Срочная")
 		"routine":
-			return "Обычная"
+			return L10n.t("Обычная")
 		"shift":
-			return "На эту смену"
+			return L10n.t("На эту смену")
 	return ""
 
 
 static func case_marker(record: Dictionary) -> Array:
 	match record.get("resolution", ""):
 		"resolved":
-			return ["Выполнено", GREEN]
+			return [L10n.t("Выполнено"), GREEN]
 		"false_call_declined":
-			return ["Отклонён", RED]
+			return [L10n.t("Отклонён"), RED]
 		"wrong_crew", "failed":
-			return ["Провалена", RED]
+			return [L10n.t("Провалена"), RED]
 		"expired":
-			return ["Просрочена", RED]
+			return [L10n.t("Просрочена"), RED]
 		"handoff":
-			return ["Перенесена", BLUE]
+			return [L10n.t("Перенесена"), BLUE]
 		"missed":
-			return ["Не решена", AMBER]
+			return [L10n.t("Не решена"), AMBER]
 	var status: String = record.get("status", "")
 	if status == "Closed":
 		return [TranslationServer.translate(status), SOFT]
@@ -61,7 +61,7 @@ static func phone_entry(parent: Node, entry: Dictionary, party: String, address:
 	if entry.role == "Resident" and not party.is_empty():
 		role = party
 	elif not incoming:
-		role = "Вы · диспетчер"
+		role = L10n.t("Вы · диспетчер")
 	var accent := BLUE if incoming else GREEN
 	var card := panel(parent, "message_resident" if incoming else "message_dispatcher", 6, 4 if compact else 6)
 	var body := column(card, 3)

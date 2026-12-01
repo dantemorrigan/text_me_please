@@ -119,14 +119,14 @@ func _show_defeat() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	var content := TerminalUI.column(center, 13)
-	var caption := TerminalUI.label(content, "ДИСПЕТЧЕР ПОГИБ", 34, true)
+	var caption := TerminalUI.label(content, L10n.t("ДИСПЕТЧЕР ПОГИБ"), 34, true)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	caption.add_theme_color_override("font_color", Color("#e35455"))
 	var primary: Button
 	if preview:
-		primary = TerminalUI.button(content, "Вернуться в режим разработчика", _leave.bind(preview_closed.emit))
+		primary = TerminalUI.button(content, L10n.t("Вернуться в режим разработчика"), _leave.bind(preview_closed.emit))
 	else:
-		primary = TerminalUI.button(content, "Перезапустить ночь", _leave.bind(retry_requested.emit))
-		TerminalUI.button(content, "В главное меню", _leave.bind(title_requested.emit))
+		primary = TerminalUI.button(content, L10n.t("Перезапустить ночь"), _leave.bind(retry_requested.emit))
+		TerminalUI.button(content, L10n.t("В главное меню"), _leave.bind(title_requested.emit))
 	TerminalUI.emphasis(primary, TerminalUI.AMBER)
 	primary.grab_focus()

@@ -1,7 +1,10 @@
 class_name DeveloperLab
 extends Node
 
-const TABS := ["Смена", "Сцены", "Заявки", "События", "Оборудование", "Сценарий"]
+const _TABS_RU := ["Смена", "Сцены", "Заявки", "События", "Оборудование", "Сценарий"]
+static var TABS: Array:
+	get:
+		return L10n.data(&"developer_lab.TABS", _TABS_RU)
 const MAX_STEPS := 64
 const PRESETS := {
 	1: ["case/n1-cat", "call/connect", "time/15"],
@@ -9,20 +12,28 @@ const PRESETS := {
 	3: ["outage/generator", "courier/uniform", "time/15", "room/office_door"],
 	4: ["delivery/number", "intercom"],
 }
-const VIEWS := {
+const _VIEWS_RU := {
 	"room": "Каморка", "desk": "Стол сверху", "office_door": "Дверь диспетчерской",
 	"break_room": "Стойка припасов", "generator": "Генератор",
 }
-const APPS := {
+static var VIEWS: Dictionary:
+	get:
+		return L10n.data(&"developer_lab.VIEWS", _VIEWS_RU)
+const _APPS_RU := {
 	"Dispatch": "Диспетчерская", "Crews": "Бригады", "Police Line": "Полиция",
 	"Directory": "Справочник", "Shift Log": "Журнал", "Shop": "Магазин", "Monitoring": "Мониторинг",
 }
-const FATIGUE := {
+static var APPS: Dictionary:
+	get:
+		return L10n.data(&"developer_lab.APPS", _APPS_RU)
+const _FATIGUE_RU := {
 	"Стук": NightOne.FatigueCue.KNOCK, "Царапанье": NightOne.FatigueCue.SCRATCH,
 	"Хлопок": NightOne.FatigueCue.BANG, "Шёпот": NightOne.FatigueCue.WHISPER,
 	"Затопление и кит": NightOne.FatigueCue.FLOOD, "Зомби за дверью": NightOne.FatigueCue.ZOMBIE,
 }
-
+static var FATIGUE: Dictionary:
+	get:
+		return L10n.data(&"developer_lab.FATIGUE", _FATIGUE_RU)
 var desktop: DispatchDesktop
 var queues: Dictionary = {}
 var _tab := 0
@@ -74,7 +85,7 @@ func build(body: VBoxContainer, buttons: HBoxContainer) -> void:
 		_tab = index
 		_render()
 	)
-	desktop._button(buttons, "Закрыть", desktop._close_dialog).grab_focus()
+	desktop._button(buttons, L10n.t("Закрыть"), desktop._close_dialog).grab_focus()
 	_render()
 
 
@@ -95,13 +106,13 @@ func _build_shift_tab() -> void:
 	nights.name = "DeveloperNightChoice"
 	row.add_child(nights)
 	for shift in range(1, ShopAccount.LAST_CAMPAIGN_SHIFT + 1):
-		nights.add_item("Ночь %d" % shift, shift)
+		nights.add_item(L10n.t("Ночь %d") % shift, shift)
 	nights.select(nights.get_item_index(_night_choice))
 	nights.item_selected.connect(func(index: int) -> void: _night_choice = nights.get_item_id(index))
-	var launch := desktop._button(row, "Тестовая смена", _launch, "", "developer")
+	var launch := desktop._button(row, L10n.t("Тестовая смена"), _launch, "", "developer")
 	launch.name = "DeveloperLaunch"
 	var scheduled := CheckBox.new()
-	scheduled.text = "События по расписанию"
+	scheduled.text = L10n.t("События по расписанию")
 	scheduled.button_pressed = _automatic
 	scheduled.toggled.connect(func(value: bool) -> void: _automatic = value)
 	_content.add_child(scheduled)
@@ -114,7 +125,7 @@ func _launch() -> void:
 
 func _build_action_list() -> void:
 	var search := LineEdit.new()
-	search.placeholder_text = "Поиск по названию"
+	search.placeholder_text = L10n.t("Поиск по названию")
 	search.text = _query
 	_content.add_child(search)
 	var entries := TerminalUI.column(_content, 3)
@@ -141,10 +152,10 @@ func _fill_actions(entries: VBoxContainer, query: String) -> void:
 		run.disabled = not _sandbox() or _running
 		var add := desktop._button(row, "+", _add_step.bind(id), "", "", 29)
 		add.custom_minimum_size.x = 38
-		add.tooltip_text = "Добавить в сценарий"
+		add.tooltip_text = L10n.t("Добавить в сценарий")
 		add.disabled = _running
 	if entries.get_child_count() == 0:
-		TerminalUI.muted(entries, "Совпадений нет.")
+		TerminalUI.muted(entries, L10n.t("Совпадений нет."))
 
 
 func _add(id: String, tab: int, title: String) -> void:
@@ -155,83 +166,83 @@ func _build_catalog() -> void:
 	_actions.clear()
 	for view: String in VIEWS:
 		_add("room/" + view, 1, VIEWS[view])
-	_add("room/peephole", 1, "Посмотреть в глазок")
-	_add("room/cupboard", 1, "Шкафчик припасов")
-	_add("room/coffee", 1, "Налив кофе крупным планом")
-	_add("workspace", 1, "Рабочий стол")
-	_add("snake", 1, "Змейка")
-	_add("notifications", 1, "Центр уведомлений")
+	_add("room/peephole", 1, L10n.t("Посмотреть в глазок"))
+	_add("room/cupboard", 1, L10n.t("Шкафчик припасов"))
+	_add("room/coffee", 1, L10n.t("Налив кофе крупным планом"))
+	_add("workspace", 1, L10n.t("Рабочий стол"))
+	_add("snake", 1, L10n.t("Змейка"))
+	_add("notifications", 1, L10n.t("Центр уведомлений"))
 	for app: String in APPS:
 		_add("app/" + app, 1, APPS[app])
-	_add("personal", 1, "Личные сообщения")
-	_add("shop/equipment", 1, "Магазин · Оборудование")
-	_add("shop/orders", 1, "Магазин · Мои заказы")
+	_add("personal", 1, L10n.t("Личные сообщения"))
+	_add("shop/equipment", 1, L10n.t("Магазин · Оборудование"))
+	_add("shop/orders", 1, L10n.t("Магазин · Мои заказы"))
 	for channel in range(SurveillanceSystem.CHANNELS.size()):
-		_add("camera/%d" % channel, 1, "Камера %02d" % (channel + 1))
+		_add("camera/%d" % channel, 1, L10n.t("Камера %02d") % (channel + 1))
 		for state: String in ["offline", "online", "restart"]:
-			var caption: String = {"offline": "Потеря сигнала", "online": "Вернуть сигнал", "restart": "Перезагрузка"}[state]
-			_add("signal/%d/%s" % [channel, state], 3, "%s · Камера %02d" % [caption, channel + 1])
+			var caption: String = {"offline": L10n.t("Потеря сигнала"), "online": L10n.t("Вернуть сигнал"), "restart": L10n.t("Перезагрузка")}[state]
+			_add("signal/%d/%s" % [channel, state], 3, L10n.t("%s · Камера %02d") % [caption, channel + 1])
 	if desktop.night == null:
 		return
 	var night := desktop.night
 	for event: Dictionary in night.incidents():
-		_add("case/" + event.id, 2, "%s · %s · %s" % ["Звонок" if event.get("phone", false) else "Чат", event.name, event.issue])
+		_add("case/" + event.id, 2, "%s · %s · %s" % [L10n.t("Звонок") if event.get("phone", false) else L10n.t("Чат"), event.name, event.issue])
 		for crew: Dictionary in desktop.session.crews:
-			_add("assign/%s/%s" % [event.id, crew.id], 2, "Бригада · %s · %s" % [desktop.tr(crew.id), event.name])
-		_add("police/" + event.id, 2, "Отправить рапорт · " + str(event.name))
-		_add("reject/" + event.id, 2, "Закрыть заявку · " + str(event.name))
-	_add("call/connect", 2, "Ответить на текущий звонок")
-	_add("call/end", 2, "Завершить текущий звонок")
-	_add("case/reminder", 2, "Напоминание по ожидающему звонку или чату")
-	_add("boss/debrief", 3, "Начальник · заключительный звонок")
+			_add("assign/%s/%s" % [event.id, crew.id], 2, L10n.t("Бригада · %s · %s") % [desktop.tr(crew.id), event.name])
+		_add("police/" + event.id, 2, L10n.t("Отправить рапорт · ") + str(event.name))
+		_add("reject/" + event.id, 2, L10n.t("Закрыть заявку · ") + str(event.name))
+	_add("call/connect", 2, L10n.t("Ответить на текущий звонок"))
+	_add("call/end", 2, L10n.t("Завершить текущий звонок"))
+	_add("case/reminder", 2, L10n.t("Напоминание по ожидающему звонку или чату"))
+	_add("boss/debrief", 3, L10n.t("Начальник · заключительный звонок"))
 	for index in range(night.briefing().size()):
-		_add("boss/%d" % index, 3, "Начальник · %s" % night.briefing()[index].label)
+		_add("boss/%d" % index, 3, L10n.t("Начальник · %s") % night.briefing()[index].label)
 	for label: String in FATIGUE:
-		_add("vision/%d" % FATIGUE[label], 3, "Галлюцинация · " + label)
-	_add("sleep/light", 3, "Провал в сон · короткий")
-	_add("sleep/deep", 3, "Провал в сон · глубокий")
-	_add("reboot", 3, "Перезагрузка терминала")
-	_add("scare/courier", 3, "Предпросмотр скримера · курьер")
-	_add("scare/coat", 3, "Предпросмотр скримера · человек в плаще")
-	_add("finish", 3, "Завершение смены по текущим результатам")
+		_add("vision/%d" % FATIGUE[label], 3, L10n.t("Галлюцинация · ") + label)
+	_add("sleep/light", 3, L10n.t("Провал в сон · короткий"))
+	_add("sleep/deep", 3, L10n.t("Провал в сон · глубокий"))
+	_add("reboot", 3, L10n.t("Перезагрузка терминала"))
+	_add("scare/courier", 3, L10n.t("Предпросмотр скримера · курьер"))
+	_add("scare/coat", 3, L10n.t("Предпросмотр скримера · человек в плаще"))
+	_add("finish", 3, L10n.t("Завершение смены по текущим результатам"))
 	if desktop.shop_account.shift == 1:
-		_add("message/johnny", 3, "Сообщение Джонни")
-		_add("message/angry", 3, "Ответить Джонни «Да»")
-		_add("message/calm", 3, "Ответить Джонни «Нет»")
+		_add("message/johnny", 3, L10n.t("Сообщение Джонни"))
+		_add("message/angry", 3, L10n.t("Ответить Джонни «Да»"))
+		_add("message/calm", 3, L10n.t("Ответить Джонни «Нет»"))
 	if night is NightTwo:
-		_add("load/90", 3, "Стабильность генератора · нагрузка 90%")
-		_add("outage/generator", 3, "Отключение · сбой генератора")
-		_add("outage/queue", 3, "Отключение · перегрузка очереди")
-		_add("outage/lock", 3, "Отключение · защита замка")
-		_add("power/restore", 3, "Восстановить питание")
-		_add("door/0", 3, "Переключить электрозамок · наружная дверь")
-		_add("door/1", 3, "Переключить электрозамок · дверь диспетчерской")
+		_add("load/90", 3, L10n.t("Стабильность генератора · нагрузка 90%"))
+		_add("outage/generator", 3, L10n.t("Отключение · сбой генератора"))
+		_add("outage/queue", 3, L10n.t("Отключение · перегрузка очереди"))
+		_add("outage/lock", 3, L10n.t("Отключение · защита замка"))
+		_add("power/restore", 3, L10n.t("Восстановить питание"))
+		_add("door/0", 3, L10n.t("Переключить электрозамок · наружная дверь"))
+		_add("door/1", 3, L10n.t("Переключить электрозамок · дверь диспетчерской"))
 	if night is NightTwo and not night is NightThree:
-		_add("visitor/stranger", 3, "Незнакомец у наружной двери")
-		_add("visitor/sleeper", 3, "Спящий человек в коридоре")
-		_add("message/photo", 3, "Анонимное вложение")
+		_add("visitor/stranger", 3, L10n.t("Незнакомец у наружной двери"))
+		_add("visitor/sleeper", 3, L10n.t("Спящий человек в коридоре"))
+		_add("message/photo", 3, L10n.t("Анонимное вложение"))
 	if night is NightThree:
-		_add("visitor/silhouette", 3, "Стук и силуэт в глазке")
-		_add("visitor/stairs", 3, "Движение на лестнице · предупреждение камеры 03")
-		_add("courier/uniform", 3, "Ложный курьер")
-		_add("intruder/courier", 3, "Попытка взлома · курьер уже в коридоре")
-		_add("intruder/coat", 3, "Попытка взлома · человек в плаще уже в коридоре")
-		_add("death/courier", 3, "Гибель диспетчера · курьер")
-		_add("death/coat", 3, "Гибель диспетчера · человек в плаще")
+		_add("visitor/silhouette", 3, L10n.t("Стук и силуэт в глазке"))
+		_add("visitor/stairs", 3, L10n.t("Движение на лестнице · предупреждение камеры 03"))
+		_add("courier/uniform", 3, L10n.t("Ложный курьер"))
+		_add("intruder/courier", 3, L10n.t("Попытка взлома · курьер уже в коридоре"))
+		_add("intruder/coat", 3, L10n.t("Попытка взлома · человек в плаще уже в коридоре"))
+		_add("death/courier", 3, L10n.t("Гибель диспетчера · курьер"))
+		_add("death/coat", 3, L10n.t("Гибель диспетчера · человек в плаще"))
 	if night is NightThree and not night is NightFour:
-		_add("message/cat", 3, "Следующее сообщение Мистера Синего Кота")
+		_add("message/cat", 3, L10n.t("Следующее сообщение Мистера Синего Кота"))
 	if night is NightFour:
-		_add("courier/coat", 3, "Ложный курьер в плаще")
-		_add("message/final", 3, "Финальное сообщение Мистера Синего Кота")
-		_add("intercom", 1, "Домофон")
-	_add("delivery/exact", 3, "Настоящая доставка · верные данные")
+		_add("courier/coat", 3, L10n.t("Ложный курьер в плаще"))
+		_add("message/final", 3, L10n.t("Финальное сообщение Мистера Синего Кота"))
+		_add("intercom", 1, L10n.t("Домофон"))
+	_add("delivery/exact", 3, L10n.t("Настоящая доставка · верные данные"))
 	if night is NightFour:
-		_add("delivery/number", 3, "Настоящая доставка · неверный номер")
-		_add("delivery/contents", 3, "Настоящая доставка · неверный состав")
-	_add("time/1", 3, "Промотать 1 игровую минуту")
-	_add("time/15", 3, "Промотать 15 игровых минут")
-	_add("time/30", 3, "Промотать 30 игровых минут")
-	_add("gear/all", 4, "Установить весь комплект")
+		_add("delivery/number", 3, L10n.t("Настоящая доставка · неверный номер"))
+		_add("delivery/contents", 3, L10n.t("Настоящая доставка · неверный состав"))
+	_add("time/1", 3, L10n.t("Промотать 1 игровую минуту"))
+	_add("time/15", 3, L10n.t("Промотать 15 игровых минут"))
+	_add("time/30", 3, L10n.t("Промотать 30 игровых минут"))
+	_add("gear/all", 4, L10n.t("Установить весь комплект"))
 	for id: String in ShopAccount.PRODUCTS:
 		var item: Dictionary = ShopAccount.PRODUCTS[id]
 		if item.group == "equipment":
@@ -242,12 +253,12 @@ func _build_catalog() -> void:
 					title += " · " + targets[target]
 				_add("gear/%s/%s" % [id, target], 4, title)
 		else:
-			_add("stock/" + id, 4, "Пополнить · " + item.name)
-	_add("stock/all", 4, "Пополнить все запасы")
-	_add("stock/empty", 4, "Израсходовать все запасы")
-	_add("money", 4, "Пополнить баланс на $100")
-	_add("needs/full", 4, "Восстановить бодрость, сытость и жажду")
-	_add("needs/low", 4, "Снизить бодрость, сытость и жажду до 25%")
+			_add("stock/" + id, 4, L10n.t("Пополнить · ") + item.name)
+	_add("stock/all", 4, L10n.t("Пополнить все запасы"))
+	_add("stock/empty", 4, L10n.t("Израсходовать все запасы"))
+	_add("money", 4, L10n.t("Пополнить баланс на $100"))
+	_add("needs/full", 4, L10n.t("Восстановить бодрость, сытость и жажду"))
+	_add("needs/low", 4, L10n.t("Снизить бодрость, сытость и жажду до 25%"))
 
 
 func _sandbox() -> bool:
@@ -267,10 +278,10 @@ func _show_status() -> void:
 	if not _message.is_empty():
 		_status.text = _message
 	elif _sandbox():
-		var mode := "по расписанию" if desktop.night.automatic_story else "ручной запуск событий"
-		_status.text = "Тестовая ночь %d · %s" % [desktop.shop_account.shift, mode]
+		var mode := L10n.t("по расписанию") if desktop.night.automatic_story else L10n.t("ручной запуск событий")
+		_status.text = L10n.t("Тестовая ночь %d · %s") % [desktop.shop_account.shift, mode]
 	else:
-		_status.text = "Запустите тестовую ночь, чтобы воспроизводить сцены и события."
+		_status.text = L10n.t("Запустите тестовую ночь, чтобы воспроизводить сцены и события.")
 
 
 func _report(message: String) -> void:
@@ -281,18 +292,18 @@ func _report(message: String) -> void:
 func _add_step(id: String) -> void:
 	var steps := _steps()
 	if steps.size() >= MAX_STEPS:
-		_report("Достигнут предел в %d шагов." % MAX_STEPS)
+		_report(L10n.t("Достигнут предел в %d шагов.") % MAX_STEPS)
 		return
 	steps.append({"id": id, "delay": 0.0 if steps.is_empty() else 2.0})
-	_report("Добавлено в сценарий (%d шагов) · %s" % [steps.size(), _actions[id][1]])
+	_report(L10n.t("Добавлено в сценарий (%d шагов) · %s") % [steps.size(), _actions[id][1]])
 
 
 func _build_queue() -> void:
 	var transport := TerminalUI.row(_content, 4)
-	var play := desktop._button(transport, "Запустить", _play)
-	var next := desktop._button(transport, "Шаг", _step)
-	var stop := desktop._button(transport, "Стоп", _stop)
-	var rewind := desktop._button(transport, "К началу", _rewind)
+	var play := desktop._button(transport, L10n.t("Запустить"), _play)
+	var next := desktop._button(transport, L10n.t("Шаг"), _step)
+	var stop := desktop._button(transport, L10n.t("Стоп"), _stop)
+	var rewind := desktop._button(transport, L10n.t("К началу"), _rewind)
 	play.name = "DeveloperPlaySequence"
 	next.name = "DeveloperStepSequence"
 	play.disabled = not _sandbox() or _running or _steps().is_empty()
@@ -300,11 +311,11 @@ func _build_queue() -> void:
 	stop.disabled = not _running
 	rewind.disabled = _running or _next_step == 0
 	var edit := TerminalUI.row(_content, 4)
-	var preset := desktop._button(edit, "Добавить пример", _append_preset)
-	var clear := desktop._button(edit, "Очистить", _clear_sequence)
+	var preset := desktop._button(edit, L10n.t("Добавить пример"), _append_preset)
+	var clear := desktop._button(edit, L10n.t("Очистить"), _clear_sequence)
 	preset.disabled = _running or not PRESETS.has(desktop.shop_account.shift)
 	clear.disabled = _running or _steps().is_empty()
-	TerminalUI.muted(_content, "Секунды перед каждым шагом. «Шаг» выполняет его сразу. Для повторения одноразовых событий запустите ночь с начала.", 13)
+	TerminalUI.muted(_content, L10n.t("Секунды перед каждым шагом. «Шаг» выполняет его сразу. Для повторения одноразовых событий запустите ночь с начала."), 13)
 	for index in range(_steps().size()):
 		var step: Dictionary = _steps()[index]
 		var row := TerminalUI.row(_content, 3)
@@ -318,7 +329,7 @@ func _build_queue() -> void:
 		delay.min_value = 0
 		delay.max_value = 120
 		delay.step = 0.5
-		delay.suffix = "с"
+		delay.suffix = L10n.t("с")
 		delay.value = step.delay
 		delay.editable = not _running
 		row.add_child(delay)
@@ -370,14 +381,14 @@ func _play() -> void:
 func _stop() -> void:
 	_timer.stop()
 	_running = false
-	_report("Сценарий остановлен перед шагом %d." % (_next_step + 1))
+	_report(L10n.t("Сценарий остановлен перед шагом %d.") % (_next_step + 1))
 	_render()
 
 
 func _schedule_next() -> void:
 	if _next_step >= _steps().size():
 		_running = false
-		_report("Сценарий выполнен.")
+		_report(L10n.t("Сценарий выполнен."))
 		_refresh_queue()
 	else:
 		_timer.start(maxf(0.01, float(_steps()[_next_step].delay)))
@@ -412,10 +423,10 @@ func _execute_step() -> bool:
 	var id: String = steps[_next_step].id
 	var error := _perform(id)
 	if not error.is_empty():
-		_report("Шаг %d · %s" % [_next_step + 1, error])
+		_report(L10n.t("Шаг %d · %s") % [_next_step + 1, error])
 		return false
 	_next_step += 1
-	_report("Выполнено %d из %d шагов." % [_next_step, steps.size()])
+	_report(L10n.t("Выполнено %d из %d шагов.") % [_next_step, steps.size()])
 	return true
 
 
@@ -423,16 +434,16 @@ func _run_single(id: String) -> void:
 	if not _sandbox() or _running:
 		return
 	var error := _perform(id)
-	_report(error if not error.is_empty() else "Выполнено · " + str(_actions[id][1]))
+	_report(error if not error.is_empty() else L10n.t("Выполнено · ") + str(_actions[id][1]))
 
 
 func _perform(id: String) -> String:
 	var session := desktop.session
 	var night := desktop.night
 	if not _sandbox() or not _actions.has(id) or night == null or session.is_ended():
-		return "Действие недоступно в этой смене. Запустите тестовую ночь с начала."
+		return L10n.t("Действие недоступно в этой смене. Запустите тестовую ночь с начала.")
 	if desktop.rebooting or desktop.shutting_down or is_instance_valid(desktop._scare):
-		return "Дождитесь завершения текущей сцены."
+		return L10n.t("Дождитесь завершения текущей сцены.")
 	if desktop.modal_kind == "developer":
 		desktop._close_dialog(false)
 	var pieces := id.split("/")
@@ -455,13 +466,13 @@ func _perform(id: String) -> String:
 				return ""
 			for event: Dictionary in night.incidents():
 				if event.id == value and not night.developer_offer(event):
-					return "Заявка уже поступила или телефонная линия занята."
+					return L10n.t("Заявка уже поступила или телефонная линия занята.")
 		"assign", "police", "reject":
 			var crew_id := pieces[2] if pieces.size() > 2 else ""
 			return _case_action(pieces[0], value, crew_id)
 		"call":
 			if session.call.is_empty():
-				return "Телефонная линия свободна."
+				return L10n.t("Телефонная линия свободна.")
 			if value == "connect":
 				session.connect_call()
 			elif session.call.status == "Ringing":
@@ -470,18 +481,18 @@ func _perform(id: String) -> String:
 				session.end_call()
 		"boss":
 			if not session.call.is_empty():
-				return "Телефонная линия занята."
+				return L10n.t("Телефонная линия занята.")
 			night.developer_briefing(value.to_int(), value == "debrief")
 		"vision":
 			var cue: NightOne.FatigueCue = value.to_int() as NightOne.FatigueCue
 			if cue == NightOne.FatigueCue.FLOOD and desktop.modal_kind in DispatchDesktop.ROOM_VIEWS:
 				desktop._close_dialog(false)
 			if not desktop._can_show_fatigue_vision(cue):
-				return "Дождитесь, пока текущий эффект закончится, или отойдите от глазка."
+				return L10n.t("Дождитесь, пока текущий эффект закончится, или отойдите от глазка.")
 			desktop._play_misperception(cue)
 		"sleep":
 			if desktop._microsleep or desktop._fatigue_vision.active():
-				return "Эффект уже идёт."
+				return L10n.t("Эффект уже идёт.")
 			desktop._doze(value == "deep")
 		"reboot":
 			desktop._reboot_terminal()
@@ -493,32 +504,32 @@ func _perform(id: String) -> String:
 			return _personal_message(value, inbox)
 		"load":
 			if power.outage:
-				return "Сначала восстановите питание."
+				return L10n.t("Сначала восстановите питание.")
 			power.developer_set_generator_load(value.to_int())
 		"outage":
 			if power.outage:
-				return "Питание уже отключено."
+				return L10n.t("Питание уже отключено.")
 			power._start_outage(value)
 		"power":
 			if not power.outage:
-				return "Электричество уже работает."
+				return L10n.t("Электричество уже работает.")
 			power._restore_power()
 		"signal":
 			var index := value.to_int()
 			if pieces[2] == "restart":
 				if power != null and not power.can_restart_camera():
-					return "У камеры нет питания."
+					return L10n.t("У камеры нет питания.")
 				desktop._restart_camera(index)
 			else:
 				system.set_online(index, pieces[2] == "online")
 		"door":
 			var index := value.to_int()
 			if not system.can_control_door(index):
-				return "Управление дверью недоступно."
+				return L10n.t("Управление дверью недоступно.")
 			var before := system.door_state(index)
 			system.toggle_lock(index)
 			if system.door_state(index) == before:
-				return "Закройте дверь и дождитесь охлаждения замка."
+				return L10n.t("Закройте дверь и дождитесь охлаждения замка.")
 		"visitor":
 			match value:
 				"stranger": power._start_stranger(now)
@@ -582,9 +593,9 @@ func _show_room(view: String) -> String:
 
 func _show_desktop(id: String, value: String, fourth: NightFour) -> String:
 	if id == "intercom" and not fourth.intercom_available():
-		return "Домофон недоступен. Проверьте питание и наличие посетителя."
+		return L10n.t("Домофон недоступен. Проверьте питание и наличие посетителя.")
 	if id == "snake" and desktop._call_panel.visible:
-		return "Сверните окно звонка, чтобы открыть игру."
+		return L10n.t("Сверните окно звонка, чтобы открыть игру.")
 	desktop._close_dialog(false)
 	match id.get_slice("/", 0):
 		"workspace":
@@ -619,7 +630,7 @@ func _personal_message(value: String, inbox: PersonalInbox) -> String:
 		"photo": inbox.offer_crash_photo()
 		"cat": inbox.update_blue_cat(true)
 		"final": inbox.offer_final_blue_cat_message()
-	return "Сообщение уже показано или ожидается ответ." if before == inbox.messages.size() else ""
+	return L10n.t("Сообщение уже показано или ожидается ответ.") if before == inbox.messages.size() else ""
 
 
 func _case_action(action: String, source: String, crew_id: String) -> String:
@@ -627,19 +638,19 @@ func _case_action(action: String, source: String, crew_id: String) -> String:
 	var id: String = session.incoming.get(source, {}).get("case_id", "")
 	var record := session.case_by_id(id)
 	if record.is_empty():
-		return "Сначала запустите заявку."
+		return L10n.t("Сначала запустите заявку.")
 	match action:
 		"assign":
 			var refusal := session.crew_assignment_refusal(id, crew_id)
 			if not session.assign_crew(id, crew_id):
-				return refusal if not refusal.is_empty() else "Назначение недоступно. Проверьте статус заявки и бригады."
+				return refusal if not refusal.is_empty() else L10n.t("Назначение недоступно. Проверьте статус заявки и бригады.")
 		"police":
 			var priority := "Urgent" if record.get("priority") == "urgent" else "Routine"
 			if not session.send_police_report(record.address_id, desktop._referral_reason(id), priority, id):
-				return "Рапорт недоступен. Проверьте состояние линии и заявки."
+				return L10n.t("Рапорт недоступен. Проверьте состояние линии и заявки.")
 		"reject":
 			if record.status == "Closed" or not record.crew.is_empty():
-				return "Заявка уже закрыта или назначена бригаде."
+				return L10n.t("Заявка уже закрыта или назначена бригаде.")
 			session.close_case(id)
 	return ""
 
@@ -653,7 +664,7 @@ func _visitor_action(kind: String, value: String, visitors: NightThree, fourth: 
 		return ""
 	if kind == "intruder":
 		if visitors.intruder_in_corridor():
-			return "В коридоре уже есть посетитель."
+			return L10n.t("В коридоре уже есть посетитель.")
 		if fourth != null and fourth.delivery_at_entrance() and not visitors.courier_at_door():
 			fourth._send_real_delivery_away()
 		visitors._enter_corridor()
@@ -661,7 +672,7 @@ func _visitor_action(kind: String, value: String, visitors: NightThree, fourth: 
 		return ""
 	if (visitors != null and (visitors.courier_at_door() or visitors.intruder_in_corridor())) \
 			or not shop.entrance_order().is_empty():
-		return "Вход занят. Сначала разберитесь с текущим посетителем."
+		return L10n.t("Вход занят. Сначала разберитесь с текущим посетителем.")
 	if kind == "courier":
 		visitors._start_courier(session.minute, value)
 	else:

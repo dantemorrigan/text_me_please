@@ -12,7 +12,7 @@ const DELIVERY_MINUTES := 15
 const LIMIT := 99
 const LOCAL_PORTIONS := 3
 const LOCAL_SUPPLIES := {"coffee": ["machine", "beans"], "water": ["cooler", "jug"]}
-const PRODUCTS := {
+const _PRODUCTS_RU := {
 	"food": {
 		"name": "Сэндвич с индейкой", "price": 225, "group": "supplies",
 		"unit": "1 сэндвич", "description": "Сытный перекус, когда до конца смены ещё далеко.",
@@ -64,12 +64,17 @@ const PRODUCTS := {
 		"targets": {"cameras": "Видеонаблюдение", "doors": "Управление дверями", "terminal": "Диспетчерский терминал"},
 	},
 }
-const STATUS_LABELS := {
+static var PRODUCTS: Dictionary:
+	get:
+		return L10n.data(&"shop_account.PRODUCTS", _PRODUCTS_RU)
+const _STATUS_LABELS_RU := {
 	"placed": "Оформлен", "transit": "В пути", "arrived": "У входа", "received": "Получен",
 	"delayed": "Задерживается", "waiting": "Ожидает установки", "installed": "Установлено",
 	"returned": "Возвращён",
 }
-
+static var STATUS_LABELS: Dictionary:
+	get:
+		return L10n.data(&"shop_account.STATUS_LABELS", _STATUS_LABELS_RU)
 var balance := STARTING_BALANCE
 var inventory := {"food": 1, "water": 2, "coffee": 1, "beans": 0, "jug": 0}
 var local_used := {"coffee": 0, "water": 0}
@@ -179,7 +184,7 @@ func money(cents: int) -> String:
 
 
 func order_caption(number: int) -> String:
-	return "Заказ № %03d" % number
+	return L10n.t("Заказ № %03d") % number
 
 
 func time_label(minute: int) -> String:
@@ -188,9 +193,9 @@ func time_label(minute: int) -> String:
 
 func time_window(order: Dictionary) -> String:
 	if order.group == "refills":
-		return "Получен" if order.status == "received" else "К началу смены %d" % order.delivery_shift
+		return L10n.t("Получен") if order.status == "received" else L10n.t("К началу смены %d") % order.delivery_shift
 	if order.group == "equipment":
-		return "Уже установлено" if order.status == "installed" else "Между сменами"
+		return L10n.t("Уже установлено") if order.status == "installed" else L10n.t("Между сменами")
 	var estimate: int = order.get("quoted_arrival", order.arrival)
 	return "%s – %s" % [time_label(estimate), time_label(mini(estimate + 15, DispatchSession.SHIFT_END))]
 
@@ -260,16 +265,16 @@ func total() -> int:
 
 func checkout_problem(minute: int) -> String:
 	if cart.is_empty():
-		return "Корзина пуста."
+		return L10n.t("Корзина пуста.")
 	if minute >= DispatchSession.SHIFT_END and shift >= LAST_CAMPAIGN_SHIFT:
-		return "Смена завершена."
+		return L10n.t("Смена завершена.")
 	if total() > balance:
-		return "Не хватает %s." % money(total() - balance)
+		return L10n.t("Не хватает %s.") % money(total() - balance)
 	for line in cart.values():
 		if PRODUCTS[line.id].group == "supplies" and minute + DELIVERY_MINUTES >= DispatchSession.SHIFT_END:
-			return "Доставка на эту смену закрыта. Уберите из корзины еду, кофе и питьевую воду."
+			return L10n.t("Доставка на эту смену закрыта. Уберите из корзины еду, кофе и питьевую воду.")
 		if PRODUCTS[line.id].group == "refills" and shift >= LAST_CAMPAIGN_SHIFT:
-			return "Доставка к следующей смене недоступна. Уберите из корзины зёрна и бутыли."
+			return L10n.t("Доставка к следующей смене недоступна. Уберите из корзины зёрна и бутыли.")
 	return ""
 
 

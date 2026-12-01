@@ -129,7 +129,7 @@ func _show_view(previous: String = "") -> void:
 		"generator", "break_room":
 			_build_shift_activity(d.modal_kind)
 			if d.modal_kind == "break_room":
-				d._notifications.mark_read("Запасы")
+				d._notifications.mark_read(L10n.t("Запасы"))
 		"room", "desk":
 			var view := DispatchRoomView.new()
 			d._room_view = view
@@ -220,17 +220,17 @@ func refresh_power() -> void:
 	power_tint.visible = emergency
 	_power_panel.visible = emergency and d.active_app.is_empty()
 	d.audio.ceiling_light.stream_paused = emergency
-	var text := "АВАРИЙНЫЙ РЕЖИМ · Линия недоступна" if d.session.dispatch_suspended else "РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна"
+	var text := L10n.t("АВАРИЙНЫЙ РЕЖИМ · Линия недоступна") if d.session.dispatch_suspended else L10n.t("РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна")
 	var powered := second.powered_by_reserve()
 	if not powered.is_empty():
-		text += "\nНа резерве · " + powered
+		text += L10n.t("\nНа резерве · ") + powered
 	if emergency:
 		var cause: String = second.scene_events.get("outage_cause", "")
 		match cause:
-			"generator": text += "\nГенератор потерял стабильность."
-			"queue": text += "\nЛинию перегрузили заявки без исполнителя."
-			"lock": text += "\nСработала защита электрозамка."
-		text += "\nГенератор запускается…" if second.recovery_at != -1 else "\nГенератор внизу. Встань из-за стола."
+			"generator": text += L10n.t("\nГенератор потерял стабильность.")
+			"queue": text += L10n.t("\nЛинию перегрузили заявки без исполнителя.")
+			"lock": text += L10n.t("\nСработала защита электрозамка.")
+		text += L10n.t("\nГенератор запускается…") if second.recovery_at != -1 else L10n.t("\nГенератор внизу. Встань из-за стола.")
 	_power_text.text = text
 
 
@@ -296,7 +296,7 @@ func build_door_alarm() -> void:
 	d.add_child(door_alarm)
 	var contents := TerminalUI.column(door_alarm, 3)
 	contents.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_door_alarm_title = TerminalUI.wrapped(contents, "ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ", 15, true)
+	_door_alarm_title = TerminalUI.wrapped(contents, L10n.t("ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ"), 15, true)
 	door_alarm_hint = TerminalUI.wrapped(contents, "", 13)
 	door_alarm_progress = ProgressBar.new()
 	door_alarm_progress.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -325,18 +325,18 @@ func update_door_alarm() -> void:
 	_door_alarm_title.add_theme_color_override("font_color", accent)
 	_door_alarm_fill.bg_color = accent
 	if locked:
-		door_alarm_hint.text = "Дверь заперта. Держи её закрытой."
+		door_alarm_hint.text = L10n.t("Дверь заперта. Держи её закрытой.")
 	elif d.modal_kind == "office_door":
-		door_alarm_hint.text = "Закрой дверь и удерживай защёлку." if door == SurveillanceSystem.Door.OPEN else "Удерживай защёлку изнутри."
+		door_alarm_hint.text = L10n.t("Закрой дверь и удерживай защёлку.") if door == SurveillanceSystem.Door.OPEN else L10n.t("Удерживай защёлку изнутри.")
 	elif d.modal_kind in ROOM_VIEWS:
-		door_alarm_hint.text = "Подойди к двери и удерживай защёлку изнутри."
+		door_alarm_hint.text = L10n.t("Подойди к двери и удерживай защёлку изнутри.")
 	elif surveillance.can_control_door(1) and surveillance.can_engage_lock(1):
-		var action := "Закрой и запри" if door == SurveillanceSystem.Door.OPEN else "Запри"
-		door_alarm_hint.text = "%s дверь на камере 02 или удерживай защёлку изнутри." % action
+		var action := L10n.t("Закрой и запри") if door == SurveillanceSystem.Door.OPEN else L10n.t("Запри")
+		door_alarm_hint.text = L10n.t("%s дверь на камере 02 или удерживай защёлку изнутри.") % action
 	elif door == SurveillanceSystem.Door.OPEN:
-		door_alarm_hint.text = "Подойди к двери, закрой её и удерживай защёлку."
+		door_alarm_hint.text = L10n.t("Подойди к двери, закрой её и удерживай защёлку.")
 	else:
-		door_alarm_hint.text = "Подойди к двери и удерживай защёлку изнутри."
+		door_alarm_hint.text = L10n.t("Подойди к двери и удерживай защёлку изнутри.")
 	door_alarm_progress.value = third.office_until - d.session.minute
 	layout_door_alarm()
 

@@ -37,6 +37,7 @@ static func load_from(settings: ConfigFile) -> String:
 
 
 static func apply(code: String) -> void:
+	L10n._cache.clear()
 	TranslationServer.set_locale(code if code in codes() else DEFAULT)
 
 

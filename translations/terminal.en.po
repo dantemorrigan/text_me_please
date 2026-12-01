@@ -1,0 +1,3075 @@
+# English strings for the Russian source msgids (story and UI text).
+msgid ""
+msgstr ""
+"Project-Id-Version: Text Me Please\n"
+"Language: en\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+"Plural-Forms: nplurals=2; plural=(n != 1);\n"
+
+msgid "ДИСПЕТЧЕР ПОГИБ"
+msgstr "DISPATCHER KILLED"
+
+msgid "Вернуться в режим разработчика"
+msgstr "Back to Developer Mode"
+
+msgid "Перезапустить ночь"
+msgstr "Restart the night"
+
+msgid "В главное меню"
+msgstr "To the main menu"
+
+msgid "Получить заказ"
+msgstr "Collect the order"
+
+msgid "Сверить заказ"
+msgstr "Check the order"
+
+msgid "Посторонний"
+msgstr "Stranger"
+
+msgid "Патруль"
+msgstr "Patrol"
+
+msgid "Вызвать патруль в диспетчерскую."
+msgstr "Send a patrol to the dispatch room."
+
+msgid "Патруль в пути."
+msgstr "Patrol is on the way."
+
+msgid "Не уверен в курьере? Запри дверь и вызови патруль."
+msgstr "Not sure about the courier? Lock the door and call a patrol."
+
+msgid "Человек в длинном плаще"
+msgstr "Person in a long coat"
+
+msgid "Силуэт у входа"
+msgstr "Silhouette at the entrance"
+
+msgid "Спит у стены."
+msgstr "Asleep by the wall."
+
+msgid "Патруль в пути. Держи дверь запертой."
+msgstr "Patrol is on the way. Keep the door locked."
+
+msgid "Шаги за дверью. Заприте её, даже если нет изображения."
+msgstr "Footsteps outside the door. Lock it, even if there is no picture."
+
+msgid "Предпросмотр улучшения"
+msgstr "Upgrade preview"
+
+msgid "Улучшенная камера"
+msgstr "Upgraded camera"
+
+msgid "Базовая камера"
+msgstr "Basic camera"
+
+msgid "Открой наружную дверь, чтобы забрать доставку."
+msgstr "Open the outer door to collect the delivery."
+
+msgid "Домофон"
+msgstr "Intercom"
+
+msgid "Нет питания домофона."
+msgstr "No power to the intercom."
+
+msgid "Спросить номер и состав заказа."
+msgstr "Ask for the order number and contents."
+
+msgid "Посетитель у входа"
+msgstr "Visitor at the entrance"
+
+msgid "Коробка без этикетки"
+msgstr "Unlabeled box"
+
+msgid "Для получения заказа откройте наружную дверь."
+msgstr "Open the outer door to receive the order."
+
+msgid "%s у входа"
+msgstr "%s at the entrance"
+
+msgid "%s подтверждён"
+msgstr "%s confirmed"
+
+msgid "На коробке этикетка %s"
+msgstr "The box is labeled %s"
+
+msgid "Пока в коридоре посторонний, держи дверь запертой."
+msgstr "Keep the door locked while there is a stranger in the hallway."
+
+msgid "Подождите, пока восстановится изображение."
+msgstr "Wait for the picture to come back."
+
+msgid "Смена"
+msgstr "Shift"
+
+msgid "Сцены"
+msgstr "Scenes"
+
+msgid "Заявки"
+msgstr "Cases"
+
+msgid "События"
+msgstr "Events"
+
+msgid "Оборудование"
+msgstr "Equipment"
+
+msgid "Сценарий"
+msgstr "Script"
+
+msgid "Каморка"
+msgstr "Break room"
+
+msgid "Стол сверху"
+msgstr "Desk from above"
+
+msgid "Дверь диспетчерской"
+msgstr "Dispatch room door"
+
+msgid "Стойка припасов"
+msgstr "Supply counter"
+
+msgid "Генератор"
+msgstr "Generator"
+
+msgid "Диспетчерская"
+msgstr "Dispatch"
+
+msgid "Бригады"
+msgstr "Crews"
+
+msgid "Полиция"
+msgstr "Police Line"
+
+msgid "Справочник"
+msgstr "Directory"
+
+msgid "Журнал"
+msgstr "Shift Log"
+
+msgid "Магазин"
+msgstr "Shop"
+
+msgid "Мониторинг"
+msgstr "Monitoring"
+
+msgid "Стук"
+msgstr "Knock"
+
+msgid "Царапанье"
+msgstr "Scratching"
+
+msgid "Хлопок"
+msgstr "Bang"
+
+msgid "Шёпот"
+msgstr "Whisper"
+
+msgid "Затопление и кит"
+msgstr "Flood and whale"
+
+msgid "Зомби за дверью"
+msgstr "Zombie at the door"
+
+msgid "Закрыть"
+msgstr "Close"
+
+msgid "Ночь %d"
+msgstr "Night %d"
+
+msgid "Тестовая смена"
+msgstr "Test shift"
+
+msgid "События по расписанию"
+msgstr "Scheduled events"
+
+msgid "Поиск по названию"
+msgstr "Search by name"
+
+msgid "Добавить в сценарий"
+msgstr "Add to script"
+
+msgid "Совпадений нет."
+msgstr "No matches."
+
+msgid "Посмотреть в глазок"
+msgstr "Look through the peephole"
+
+msgid "Шкафчик припасов"
+msgstr "Supply cabinet"
+
+msgid "Налив кофе крупным планом"
+msgstr "Close-up of pouring coffee"
+
+msgid "Рабочий стол"
+msgstr "Desktop"
+
+msgid "Змейка"
+msgstr "Snake"
+
+msgid "Центр уведомлений"
+msgstr "Notification center"
+
+msgid "Личные сообщения"
+msgstr "Personal messages"
+
+msgid "Магазин · Оборудование"
+msgstr "Shop · Equipment"
+
+msgid "Магазин · Мои заказы"
+msgstr "Shop · My orders"
+
+msgid "Камера %02d"
+msgstr "Camera %02d"
+
+msgid "Потеря сигнала"
+msgstr "Signal loss"
+
+msgid "Вернуть сигнал"
+msgstr "Restore signal"
+
+msgid "Перезагрузка"
+msgstr "Restarting"
+
+msgid "%s · Камера %02d"
+msgstr "%s · Camera %02d"
+
+msgid "Звонок"
+msgstr "Call"
+
+msgid "Чат"
+msgstr "Chat"
+
+msgid "Бригада · %s · %s"
+msgstr "Crew · %s · %s"
+
+msgid "Отправить рапорт · "
+msgstr "Send report · "
+
+msgid "Закрыть заявку · "
+msgstr "Close case · "
+
+msgid "Ответить на текущий звонок"
+msgstr "Answer the current call"
+
+msgid "Завершить текущий звонок"
+msgstr "End the current call"
+
+msgid "Напоминание по ожидающему звонку или чату"
+msgstr "Reminder about a waiting call or chat"
+
+msgid "Начальник · заключительный звонок"
+msgstr "Boss · closing call"
+
+msgid "Начальник · %s"
+msgstr "Boss · %s"
+
+msgid "Галлюцинация · "
+msgstr "Hallucination · "
+
+msgid "Провал в сон · короткий"
+msgstr "Dozing off · short"
+
+msgid "Провал в сон · глубокий"
+msgstr "Dozing off · deep"
+
+msgid "Перезагрузка терминала"
+msgstr "Terminal reboot"
+
+msgid "Предпросмотр скримера · курьер"
+msgstr "Scare preview · courier"
+
+msgid "Предпросмотр скримера · человек в плаще"
+msgstr "Scare preview · person in a coat"
+
+msgid "Завершение смены по текущим результатам"
+msgstr "End the shift with current results"
+
+msgid "Сообщение Джонни"
+msgstr "Message from Johnny"
+
+msgid "Ответить Джонни «Да»"
+msgstr "Reply “Yes” to Johnny"
+
+msgid "Ответить Джонни «Нет»"
+msgstr "Reply “No” to Johnny"
+
+msgid "Стабильность генератора · нагрузка 90%"
+msgstr "Generator stability · 90% load"
+
+msgid "Отключение · сбой генератора"
+msgstr "Blackout · generator failure"
+
+msgid "Отключение · перегрузка очереди"
+msgstr "Blackout · queue overload"
+
+msgid "Отключение · защита замка"
+msgstr "Blackout · lock protection"
+
+msgid "Восстановить питание"
+msgstr "Restore power"
+
+msgid "Переключить электрозамок · наружная дверь"
+msgstr "Toggle the electric lock · outer door"
+
+msgid "Переключить электрозамок · дверь диспетчерской"
+msgstr "Toggle the electric lock · dispatch room door"
+
+msgid "Незнакомец у наружной двери"
+msgstr "Stranger at the outer door"
+
+msgid "Спящий человек в коридоре"
+msgstr "Sleeping person in the hallway"
+
+msgid "Анонимное вложение"
+msgstr "Anonymous attachment"
+
+msgid "Стук и силуэт в глазке"
+msgstr "Knock and a silhouette in the peephole"
+
+msgid "Движение на лестнице · предупреждение камеры 03"
+msgstr "Movement on the stairs · camera 03 warning"
+
+msgid "Ложный курьер"
+msgstr "False courier"
+
+msgid "Попытка взлома · курьер уже в коридоре"
+msgstr "Break-in attempt · courier already in the hallway"
+
+msgid "Попытка взлома · человек в плаще уже в коридоре"
+msgstr "Break-in attempt · person in a coat already in the hallway"
+
+msgid "Гибель диспетчера · курьер"
+msgstr "Dispatcher's death · courier"
+
+msgid "Гибель диспетчера · человек в плаще"
+msgstr "Dispatcher's death · person in a coat"
+
+msgid "Следующее сообщение Мистера Синего Кота"
+msgstr "Next message from Mister Blue Cat"
+
+msgid "Ложный курьер в плаще"
+msgstr "False courier in a coat"
+
+msgid "Финальное сообщение Мистера Синего Кота"
+msgstr "Final message from Mister Blue Cat"
+
+msgid "Настоящая доставка · верные данные"
+msgstr "Real delivery · correct details"
+
+msgid "Настоящая доставка · неверный номер"
+msgstr "Real delivery · wrong number"
+
+msgid "Настоящая доставка · неверный состав"
+msgstr "Real delivery · wrong contents"
+
+msgid "Промотать 1 игровую минуту"
+msgstr "Skip 1 game minute"
+
+msgid "Промотать 15 игровых минут"
+msgstr "Skip 15 game minutes"
+
+msgid "Промотать 30 игровых минут"
+msgstr "Skip 30 game minutes"
+
+msgid "Установить весь комплект"
+msgstr "Install the full set"
+
+msgid "Пополнить · "
+msgstr "Restock · "
+
+msgid "Пополнить все запасы"
+msgstr "Restock everything"
+
+msgid "Израсходовать все запасы"
+msgstr "Use up all supplies"
+
+msgid "Пополнить баланс на $100"
+msgstr "Add $100 to the balance"
+
+msgid "Восстановить бодрость, сытость и жажду"
+msgstr "Restore alertness, fullness and thirst"
+
+msgid "Снизить бодрость, сытость и жажду до 25%"
+msgstr "Lower alertness, fullness and thirst to 25%"
+
+msgid "по расписанию"
+msgstr "scheduled"
+
+msgid "ручной запуск событий"
+msgstr "manual events"
+
+msgid "Тестовая ночь %d · %s"
+msgstr "Test night %d · %s"
+
+msgid "Запустите тестовую ночь, чтобы воспроизводить сцены и события."
+msgstr "Start a test night to replay scenes and events."
+
+msgid "Достигнут предел в %d шагов."
+msgstr "Limit of %d steps reached."
+
+msgid "Добавлено в сценарий (%d шагов) · %s"
+msgstr "Added to the script (%d steps) · %s"
+
+msgid "Запустить"
+msgstr "Run"
+
+msgid "Шаг"
+msgstr "Step"
+
+msgid "Стоп"
+msgstr "Stop"
+
+msgid "К началу"
+msgstr "To the start"
+
+msgid "Добавить пример"
+msgstr "Add an example"
+
+msgid "Очистить"
+msgstr "Clear"
+
+msgid "Секунды перед каждым шагом. «Шаг» выполняет его сразу. Для повторения одноразовых событий запустите ночь с начала."
+msgstr "Seconds before each step. “Step” runs it right away. To repeat one-time events, start the night from the beginning."
+
+msgid "с"
+msgstr "s"
+
+msgid "Сценарий остановлен перед шагом %d."
+msgstr "The script stopped before step %d."
+
+msgid "Сценарий выполнен."
+msgstr "The script has finished."
+
+msgid "Шаг %d · %s"
+msgstr "Step %d · %s"
+
+msgid "Выполнено %d из %d шагов."
+msgstr "Completed %d of %d steps."
+
+msgid "Выполнено · "
+msgstr "Completed · "
+
+msgid "Действие недоступно в этой смене. Запустите тестовую ночь с начала."
+msgstr "This action is unavailable in this shift. Start the test night from the beginning."
+
+msgid "Дождитесь завершения текущей сцены."
+msgstr "Wait for the current scene to finish."
+
+msgid "Заявка уже поступила или телефонная линия занята."
+msgstr "The case has already come in or the phone line is busy."
+
+msgid "Телефонная линия свободна."
+msgstr "The phone line is free."
+
+msgid "Телефонная линия занята."
+msgstr "The phone line is busy."
+
+msgid "Дождитесь, пока текущий эффект закончится, или отойдите от глазка."
+msgstr "Wait for the current effect to end, or step back from the peephole."
+
+msgid "Эффект уже идёт."
+msgstr "The effect is already running."
+
+msgid "Сначала восстановите питание."
+msgstr "Restore power first."
+
+msgid "Питание уже отключено."
+msgstr "The power is already off."
+
+msgid "Электричество уже работает."
+msgstr "The power is already on."
+
+msgid "У камеры нет питания."
+msgstr "The camera has no power."
+
+msgid "Управление дверью недоступно."
+msgstr "Door control is unavailable."
+
+msgid "Закройте дверь и дождитесь охлаждения замка."
+msgstr "Close the door and wait for the lock to cool down."
+
+msgid "Домофон недоступен. Проверьте питание и наличие посетителя."
+msgstr "The intercom is unavailable. Check the power and whether there is a visitor."
+
+msgid "Сверните окно звонка, чтобы открыть игру."
+msgstr "Minimize the call window to open the game."
+
+msgid "Сообщение уже показано или ожидается ответ."
+msgstr "The message has already been shown or a reply is awaited."
+
+msgid "Сначала запустите заявку."
+msgstr "Start a case first."
+
+msgid "Назначение недоступно. Проверьте статус заявки и бригады."
+msgstr "Assignment unavailable. Check the case and crew status."
+
+msgid "Рапорт недоступен. Проверьте состояние линии и заявки."
+msgstr "The report is unavailable. Check the state of the line and the case."
+
+msgid "Заявка уже закрыта или назначена бригаде."
+msgstr "The case is already closed or assigned to a crew."
+
+msgid "В коридоре уже есть посетитель."
+msgstr "There is already a visitor in the hallway."
+
+msgid "Вход занят. Сначала разберитесь с текущим посетителем."
+msgstr "The entrance is occupied. Deal with the current visitor first."
+
+msgid "Улыбка"
+msgstr "Smile"
+
+msgid "Грусть"
+msgstr "Sad"
+
+msgid "Плач"
+msgstr "Crying"
+
+msgid "Личное"
+msgstr "Personal"
+
+msgid "Расшифровка"
+msgstr "Transcript"
+
+msgid "Адрес не указан"
+msgstr "No address given"
+
+msgid "до "
+msgstr "by "
+
+msgid "Расшифровка звонка"
+msgstr "Call transcript"
+
+msgid "На линии"
+msgstr "On the line"
+
+msgid "Запись звонка"
+msgstr "Call recording"
+
+msgid "Расшифровка появится после ответа на звонок."
+msgstr "The transcript appears once you answer the call."
+
+msgid "Вернуться к звонку"
+msgstr "Back to the call"
+
+msgid "Контакты"
+msgstr "Contacts"
+
+msgid "Нет личных сообщений."
+msgstr "No personal messages."
+
+msgid " печатает…"
+msgstr " is typing…"
+
+msgid "Да"
+msgstr "Yes"
+
+msgid "Нет"
+msgstr "No"
+
+msgid "Открыть фотографию"
+msgstr "Open photo"
+
+msgid "Добавился сам"
+msgstr "Added itself"
+
+msgid "Перезвонить начальнику"
+msgstr "Call the boss back"
+
+msgid "Уточнения для выезда"
+msgstr "Details for dispatch"
+
+msgid "Быстрые вопросы"
+msgstr "Quick questions"
+
+msgid "Можно передать утром"
+msgstr "Can wait until morning"
+
+msgid "До конца смены"
+msgstr "Until end of shift"
+
+msgid "Отреагировать до "
+msgstr "Respond by "
+
+msgid "Заметка диспетчера"
+msgstr "Dispatcher's note"
+
+msgid "Заметка"
+msgstr "Note"
+
+msgid "Служебная заявка"
+msgstr "Internal case"
+
+msgid "Источник"
+msgstr "Source"
+
+msgid "Бригада назначена"
+msgstr "Crew assigned"
+
+msgid "Чат бригады"
+msgstr "Crew chat"
+
+msgid "Адрес не сообщён. Отправить бригаду пока нельзя."
+msgstr "No address given. The crew cannot be sent yet."
+
+msgid "Позвонить дежурному"
+msgstr "Call the desk"
+
+msgid "Отклонить заявку"
+msgstr "Decline the case"
+
+msgid "Когда будете на месте?"
+msgstr "When will you be on site?"
+
+msgid "Какой у вас статус?"
+msgstr "What's your status?"
+
+msgid "Бригада занята. Повтори вопрос чуть позже."
+msgstr "The crew is busy. Ask again a little later."
+
+msgid "Адреса из заявок"
+msgstr "Addresses from cases"
+
+msgid "Адреса появятся по мере поступления обращений."
+msgstr "Addresses appear as requests come in."
+
+msgid "Заявка на проверку генератора"
+msgstr "Generator inspection case"
+
+msgid "Диспетчер погиб"
+msgstr "Dispatcher killed"
+
+msgid "Ночь %d завершена"
+msgstr "Night %d complete"
+
+msgid "Выплата за смену"
+msgstr "Shift pay"
+
+msgid "Проверка генератора · +%s"
+msgstr "Generator inspection · +%s"
+
+msgid "Выполнено заявок · %d из %d"
+msgstr "Cases completed · %d of %d"
+
+msgid "Не решена"
+msgstr "Unresolved"
+
+msgid "Не решена до 6:00 AM"
+msgstr "Unresolved by 6:00 AM"
+
+msgid "Неверная бригада"
+msgstr "Wrong crew"
+
+msgid "В следующую смену"
+msgstr "Next shift"
+
+msgid "Просрочена"
+msgstr "Overdue"
+
+msgid "Отклонён"
+msgstr "Declined"
+
+msgid "Выполнено"
+msgstr "Completed"
+
+msgid "Заявительница погибла"
+msgstr "Caller killed"
+
+msgid "Неудачный выезд"
+msgstr "Failed dispatch"
+
+msgid "Закрыто без результата"
+msgstr "Closed with no result"
+
+msgid "Открыть"
+msgstr "Open"
+
+msgid "Журнал смены"
+msgstr "Shift Log"
+
+msgid "Закупки к смене"
+msgstr "Shift supplies"
+
+msgid "Начать ночь %d"
+msgstr "Start night %d"
+
+msgid "Конец демо"
+msgstr "End of demo"
+
+msgid "Открыть заявку "
+msgstr "Open case "
+
+msgid "Входящий звонок"
+msgstr "Incoming call"
+
+msgid "Ответить"
+msgstr "Answer"
+
+msgid "Отклонить"
+msgstr "Decline"
+
+msgid "Уведомления"
+msgstr "Notifications"
+
+msgid "Закрыть уведомления"
+msgstr "Close notifications"
+
+msgid "Отметить все прочитанными"
+msgstr "Mark all as read"
+
+msgid "Абонент ждёт ответа"
+msgstr "The caller is waiting for an answer"
+
+msgid "Непрочитанные сообщения"
+msgstr "Unread messages"
+
+msgid "Уведомления · Непрочитанных: %d"
+msgstr "Notifications · Unread: %d"
+
+msgid "Нет непрочитанных уведомлений."
+msgstr "No unread notifications."
+
+msgid "Как запросить выезд?"
+msgstr "How do I request a dispatch?"
+
+msgid "Какой статус рапорта?"
+msgstr "What is the report status?"
+
+msgid "Дежурный Фоллсборо. Слушаю вас. Что случилось?"
+msgstr "Fallsboro duty desk. I'm listening. What happened?"
+
+msgid "Мы уже ответили. Дай нам немного времени, сами сообщим, если что-то изменится."
+msgstr "We've already answered. Give us some time, we'll tell you ourselves if anything changes."
+
+msgid "Начальник"
+msgstr "Boss"
+
+msgid "Приняли. Учтём на месте."
+msgstr "Understood. We'll take it into account on site."
+
+msgid "Приняли. Это по нашей части. Учтём детали на месте."
+msgstr "Understood. That's our department. We'll take the details into account on site."
+
+msgid "Разворачиваемся."
+msgstr "Turning around."
+
+msgid "Возвращаемся на базу."
+msgstr "Heading back to base."
+
+msgid "По уточнению вижу, что это не по нашей части. Нужна бригада «%s». %s"
+msgstr "From the update, I see this isn't our department. You need the “%s” crew. %s"
+
+msgid "Я у телефона. Нажми «Перезвонить начальнику», чтобы мы договорили."
+msgstr "I'm at the phone. Press “Call the boss back” so we can finish talking."
+
+msgid "Спасибо, что ответили. Я на связи."
+msgstr "Thanks for picking up. I'm on the line."
+
+msgid "Адрес: %s."
+msgstr "Address: %s."
+
+msgid "Я жду у указанного места. Напишите, если бригада не сможет меня найти."
+msgstr "I'm waiting at the place I gave. Write if the crew can't find me."
+
+msgid "Я пока никого не вижу. Скажите, когда отправите бригаду."
+msgstr "I don't see anyone yet. Tell me when you send the crew."
+
+msgid "жд"
+msgstr "wait"
+
+msgid "Хорошо, останусь на месте и встречу бригаду."
+msgstr "All right, I'll stay put and meet the crew."
+
+msgid "Свет пропал на площадке второго этажа. В квартирах он есть."
+msgstr "The light went out on the second-floor landing. The apartments have it."
+
+msgid "Мигает фонарь снаружи, у входа во второй подъезд."
+msgstr "The lamp outside is flickering, by the second entrance."
+
+msgid "Течёт из трубы под раковиной в прачечной. Пока подставила ведро."
+msgstr "It's leaking from the pipe under the sink in the laundry room. I've put a bucket under it for now."
+
+msgid "Горячая вода есть, холодной нет и у меня, и у соседки."
+msgstr "There's hot water but no cold, both at mine and at my neighbor's."
+
+msgid "Обогреватель отключил. Автомат больше не трогаю."
+msgstr "I switched the heater off. I'm not touching the breaker again."
+
+msgid "Здравствуйте. Я на связи. Что уточнить?"
+msgstr "Hello. I'm on the line. What should I clarify?"
+
+msgid "Я у лестницы, Плюша всё ещё под ней. Что вам уточнить?"
+msgstr "I'm at the stairs, Button is still under them. What should I clarify?"
+
+msgid "Я на связи. Можете спросить конкретнее про место или про саму неисправность?"
+msgstr "I'm on the line. Can you ask more specifically about the place or the fault itself?"
+
+msgid "Едем на %s. Осталось примерно %d мин."
+msgstr "On our way to %s. About %d min left."
+
+msgid "Едем по адресу %s."
+msgstr "On our way to %s."
+
+msgid "Приняли. Сейчас в пути, сообщим по прибытии."
+msgstr "Understood. On the road now, we'll report on arrival."
+
+msgid "Мы на месте, %s. Осматриваемся, результат сообщим в чат."
+msgstr "We're on site, %s. Looking around, we'll report the result in the chat."
+
+msgid "Возвращаемся на базу. Сообщим, когда освободимся."
+msgstr "Heading back to base. We'll tell you when we're free."
+
+msgid "Мы на базе и свободны. Если нужен выезд, назначьте заявку."
+msgstr "We're at base and free. If you need a dispatch, assign a case."
+
+msgid "Откройте «Передать вызов» на линии полиции. Выберите заявку с адресом и укажите срочность."
+msgstr "Open “Hand over the call” on the police line. Choose a case with an address and set the urgency."
+
+msgid "Заявка %s уже закрыта. Запрос на выезд по ней не принимаю."
+msgstr "Case %s is already closed. I'm not accepting a dispatch request for it."
+
+msgid "статус"
+msgstr "status"
+
+msgid "рапорт"
+msgstr "report"
+
+msgid "отмен"
+msgstr "cancel"
+
+msgid "где патруль"
+msgstr "where is the patrol"
+
+msgid "По заявке %s рапорта ещё нет."
+msgstr "There's no report for case %s yet."
+
+msgid "Рапорт %s. Статус: %s."
+msgstr "Report %s. Status: %s."
+
+msgid "На линии пока нет рапортов."
+msgstr "There are no reports on the line yet."
+
+msgid "Понял, есть угроза. Назовите улицу, номер дома и где именно это происходит."
+msgstr "Understood, there's a threat. Give me the street, the house number and where exactly it's happening."
+
+msgid "Адрес есть. Передайте срочный рапорт с адресом и что происходит, чтобы я мог направить патруль."
+msgstr "I have the address. Send an urgent report with the address and what's happening so I can dispatch a patrol."
+
+msgid "Номер дома записал. Укажите улицу и детали в срочном рапорте, чтобы направить патруль."
+msgstr "House number noted. Give the street and details in an urgent report so I can dispatch a patrol."
+
+msgid "Принято. Дежурный на связи."
+msgstr "Received. The duty officer is on the line."
+
+msgid "Слушаю вас. Что нужно передать дежурному?"
+msgstr "I'm listening. What should I pass to the duty officer?"
+
+msgid "Дежурный Фоллсборо. Назовите адрес и объясните, что произошло и нужна ли помощь полиции."
+msgstr "Fallsboro duty desk. Give the address and explain what happened and whether police help is needed."
+
+msgid "лена"
+msgstr "lena"
+
+msgid "лены"
+msgstr "lena's"
+
+msgid "лене"
+msgstr "lena"
+
+msgid "лену"
+msgstr "lena"
+
+msgid "леной"
+msgstr "lena"
+
+msgid "Отойти от стола"
+msgstr "Step away from the desk"
+
+msgid "Сесть за компьютер"
+msgstr "Sit down at the computer"
+
+msgid "Спуститься к генератору"
+msgstr "Go down to the generator"
+
+msgid "Осмотреть стол"
+msgstr "Look at the desk"
+
+msgid "К двери"
+msgstr "To the door"
+
+msgid "К запасам"
+msgstr "To supplies"
+
+msgid "Шаги у двери диспетчерской."
+msgstr "Footsteps outside the dispatch room door."
+
+msgid "Звонит телефон."
+msgstr "The phone is ringing."
+
+msgid "Питание отключилось. Генератор внизу."
+msgstr "The power went out. The generator is downstairs."
+
+msgid "Стук у двери диспетчерской."
+msgstr "Knocking at the dispatch room door."
+
+msgid "Генератор под нагрузкой · %d%%."
+msgstr "Generator under load · %d%%."
+
+msgid "Из прошлой смены"
+msgstr "From the previous shift"
+
+msgid "Входящее сообщение"
+msgstr "Incoming message"
+
+msgid "Рапорт PL-"
+msgstr "Report PL-"
+
+msgid "Рапорт "
+msgstr "Report "
+
+msgid "Заявка зачтена в режиме разработчика."
+msgstr "Case credited in Developer Mode."
+
+msgid "Зачтено в режиме разработчика"
+msgstr "Credited in Developer Mode"
+
+msgid "%s · Заявка %s закрыта. Запрос на выезд отменён."
+msgstr "%s · Case %s closed. Dispatch request cancelled."
+
+msgid "Выезд полиции отменён"
+msgstr "Police dispatch cancelled"
+
+msgid "Уточнение. %s"
+msgstr "Update. %s"
+
+msgid "Передал рапорт %s по линии полиции."
+msgstr "Report %s sent over the police line."
+
+msgid "Рапорт принят. Патруль направлен по адресу %s."
+msgstr "Report received. A patrol is heading to %s."
+
+msgid "Ответ полиции"
+msgstr "Police reply"
+
+msgid "На базе. Готовы к следующему выезду."
+msgstr "At base. Ready for the next call."
+
+msgid "Бригада вернулась на базу."
+msgstr "The crew is back at base."
+
+msgid "%s. По этому адресу вызов не подтвердился."
+msgstr "%s. The call at this address was not confirmed."
+
+msgid "Прибыли по адресу %s."
+msgstr "Arrived at %s."
+
+msgid "Работа завершена. Возвращаемся на базу."
+msgstr "Work complete. Returning to base."
+
+msgid "Сообщение из полиции"
+msgstr "Message from the police"
+
+msgid "Алло? Вы ещё на линии?"
+msgstr "Hello? Are you still on the line?"
+
+msgid "Заявку принял. Спасибо, что позвонили."
+msgstr "Got your case. Thank you for calling."
+
+msgid "Не смог дозвониться. Можно продолжить здесь?"
+msgstr "Couldn't get through. Can I continue here?"
+
+msgid "%s печатает"
+msgstr "%s is typing"
+
+msgid "Джулия Кент"
+msgstr "Julia Kent"
+
+msgid "Сидар-стрит, 43"
+msgstr "43 Cedar Street"
+
+msgid "Второй подъезд"
+msgstr "Second entrance"
+
+msgid "Нет света у входа"
+msgstr "No light at the entrance"
+
+msgid "Сидар-стрит, 43, второй подъезд. Фонарь над дверью погас, а ступеньки обледенели. В самом подъезде свет есть."
+msgstr "43 Cedar Street, second entrance. The lamp over the door went out and the steps are icy. There's light inside the building."
+
+msgid "Фонарь снова горит. Теперь со двора видно, где начинаются ступеньки."
+msgstr "The lamp is lit again. Now you can see from the yard where the steps begin."
+
+msgid "Айрин Уэллс"
+msgstr "Irene Wells"
+
+msgid "Парк-авеню, 31"
+msgstr "31 Park Avenue"
+
+msgid "Квартира 6"
+msgstr "Apartment 6"
+
+msgid "Нет горячей воды"
+msgstr "No hot water"
+
+msgid "Парк-авеню, 31, шестая квартира. Горячая вода утром ещё была, а теперь из крана идёт только холодная. У соседей снизу то же самое."
+msgstr "31 Park Avenue, apartment six. There was still hot water this morning, but now only cold comes out of the tap. The neighbors downstairs have the same problem."
+
+msgid "Сантехники проверили стояк. Горячая вода снова пошла."
+msgstr "The plumbers checked the riser. The hot water is back."
+
+msgid "Роберт Грин"
+msgstr "Robert Green"
+
+msgid "Милл-стрит, 17"
+msgstr "17 Mill Street"
+
+msgid "Подвал"
+msgstr "Basement"
+
+msgid "Вода поднимается в подвале"
+msgstr "Water rising in the basement"
+
+msgid "У нас на Милл-стрит, 17, течёт перед счётчиком в подвале. Вода уже у ножек стеллажа. Ключ от подвала у меня."
+msgstr "At 17 Mill Street it's leaking in front of the meter in the basement. The water is already at the legs of the shelving. I have the basement key."
+
+msgid "Протечку перекрыли до того, как вода дошла до лестницы."
+msgstr "The leak was shut off before the water reached the stairs."
+
+msgid "Аварийная служба здания перекрыла воду. Подвал успело затопить."
+msgstr "The building's emergency service shut off the water. The basement had already flooded."
+
+msgid "Луис Морган"
+msgstr "Louis Morgan"
+
+msgid "Гроув-стрит, 29"
+msgstr "29 Grove Street"
+
+msgid "Подъезд"
+msgstr "Stairwell"
+
+msgid "Мигает свет в подъезде"
+msgstr "Flickering light in the stairwell"
+
+msgid "Гроув-стрит, 29. На первом этаже гаснут лампы, хотя в квартирах свет есть. Запаха гари нет."
+msgstr "29 Grove Street. The lamps on the first floor keep going out, though the apartments have light. No smell of burning."
+
+msgid "Электрики нашли неисправность в линии подъезда. Свет больше не гаснет."
+msgstr "The electricians found a fault in the stairwell line. The light no longer goes out."
+
+msgid "Ночной сторож"
+msgstr "Night Watchman"
+
+msgid "Лейк-роуд, 58"
+msgstr "58 Lake Road"
+
+msgid "Поворот за остановкой"
+msgstr "The bend past the bus stop"
+
+msgid "Фары светят из кювета"
+msgstr "Headlights shining from the ditch"
+
+msgid "Лейк-роуд, 58, за остановкой. Из кювета светят фары. С дороги машины не видно. Мне спуститься посмотреть?"
+msgstr "58 Lake Road, past the bus stop. There are headlights shining from the ditch. You can't see the car from the road. Should I go down and look?"
+
+msgid "Сторож вызвал патруль напрямую. Ждать бригаду он больше не будет."
+msgstr "The watchman called a patrol directly. He won't wait for a crew anymore."
+
+msgid "Что ещё перестало работать?"
+msgstr "What else stopped working?"
+
+msgid "Только наружный фонарь. Домофон и лампы внутри работают."
+msgstr "Only the outside lamp. The intercom and the lights inside work."
+
+msgid "Передать, какой свет пропал"
+msgstr "Pass on which light went out"
+
+msgid "Погас наружный фонарь. Домофон и лампы внутри работают."
+msgstr "The outside lamp went out. The intercom and the lights inside work."
+
+msgid "Горячая вода пропала во всём доме?"
+msgstr "Is the hot water out in the whole building?"
+
+msgid "Знаю только про наш стояк. У соседки с другой стороны горячая есть."
+msgstr "I only know about our riser. The neighbor on the other side has hot water."
+
+msgid "Передать сведения о стояке"
+msgstr "Pass on the riser information"
+
+msgid "Горячей воды нет на одном стояке. Холодная есть."
+msgstr "No hot water on one riser. Cold water is fine."
+
+msgid "Кто встретит бригаду?"
+msgstr "Who will meet the crew?"
+
+msgid "Я спущусь в холл. На мне синий халат."
+msgstr "I'll come down to the lobby. I'm wearing a blue robe."
+
+msgid "Где именно течёт?"
+msgstr "Where exactly is it leaking?"
+
+msgid "Из трубы до счётчика. Я вышел из подвала и закрыл дверь."
+msgstr "From the pipe before the meter. I came out of the basement and closed the door."
+
+msgid "Передать место протечки"
+msgstr "Pass on the leak location"
+
+msgid "Течёт труба до счётчика в подвале. Ключ у жильца."
+msgstr "The pipe before the meter in the basement is leaking. The resident has the key."
+
+msgid "В квартирах тоже мигает?"
+msgstr "Is it flickering in the apartments too?"
+
+msgid "Нет. У меня работает всё, даже обогреватель."
+msgstr "No. Everything works for me, even the heater."
+
+msgid "Передать, где мигает свет"
+msgstr "Pass on where the light flickers"
+
+msgid "Лампы гаснут только на первом этаже подъезда."
+msgstr "The lamps go out only on the first floor of the stairwell."
+
+msgid "Оставайтесь на дороге. Кто-нибудь отзывается?"
+msgstr "Stay on the road. Is anyone answering?"
+
+msgid "Никто. Только одна фара мигает. Вторая всё время горит."
+msgstr "Nobody. Only one headlight is flashing. The other stays on all the time."
+
+msgid "Вы видели, как машина съехала?"
+msgstr "Did you see the car go off the road?"
+
+msgid "Нет. Я вышел на крыльцо, когда услышал, как кто-то позвал. Имени я не разобрал."
+msgstr "No. I stepped onto the porch when I heard someone call out. I couldn't make out the name."
+
+msgid "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок."
+msgstr "Hi. If cases come in all at once, start with the ones that have a deadline."
+
+msgid "Очередь заявок"
+msgstr "Case queue"
+
+msgid "У срочных заявок указан срок. Если помощь нужна сразу, разбери их в первую очередь."
+msgstr "Urgent cases show a deadline. If help is needed right away, handle them first."
+
+msgid "Курьеров теперь можно проверить через домофон на первой камере. Спроси номер и состав, потом сверь их в магазине. Настоящий заказ там будет со статусом «У входа». Курьеры иногда путаются в мелочах, но не во всём сразу. Дверь запирай, пока кто-то у входа. Утром заберу журнал."
+msgstr "You can now check couriers through the intercom on the first camera. Ask for the number and contents, then check them in the shop. A real order will show the status “At the entrance”. Couriers sometimes get small details wrong, but not everything at once. Keep the door locked while someone is at the entrance. I'll collect the log in the morning."
+
+msgid "Когда у входа кто-то есть, здесь появится «Домофон». Ответы сверяй в «Моих заказах». Если сомневаешься, вызови патруль."
+msgstr "When someone is at the entrance, “Intercom” appears here. Check the answers in “My orders”. If in doubt, call a patrol."
+
+msgid "Сбой питания"
+msgstr "Power failure"
+
+msgid "Сообщение Мистера Синего Кота"
+msgstr "Message from Mister Blue Cat"
+
+msgid "По адресу машины нет. Нашли старое ограждение и отражатель. Сторож говорит, что вы попросили его вернуться к дороге. Он уверен, что с вами уже говорил прошлой зимой."
+msgstr "No car at that address. We found an old barrier and a reflector. The watchman says you asked him to go back to the road. He's sure he already spoke with you last winter."
+
+msgid "Мы не видим машину с дороги. Если там пострадавшие, нужен патруль. Возвращаемся."
+msgstr "We can't see a car from the road. If there are injured people, a patrol is needed. Heading back."
+
+msgid "Лена Уолш"
+msgstr "Lena Walsh"
+
+msgid "Мейпл-стрит, 14"
+msgstr "14 Maple Street"
+
+msgid "Первый этаж"
+msgstr "First floor"
+
+msgid "Кошка под лестницей"
+msgstr "Cat under the stairs"
+
+msgid "Здравствуйте. Моя кошка выскочила из квартиры и забилась под лестницу на первом этаже. Она шипит и меня не подпускает. Мейпл-стрит, 14. Можете помочь?"
+msgstr "Hello. My cat bolted out of the apartment and hid under the stairs on the first floor. She's hissing and won't let me near her. 14 Maple Street. Can you help?"
+
+msgid "Гарольд Прайс"
+msgstr "Harold Price"
+
+msgid "Эш-авеню, 6"
+msgstr "6 Ash Avenue"
+
+msgid "Квартиры 2–4"
+msgstr "Apartments 2–4"
+
+msgid "Нет света на этаже"
+msgstr "No light on the floor"
+
+msgid "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно, это может плохо закончиться."
+msgstr "On Ash Avenue, 6, the light went out on the second floor. Everything works inside the apartments. We have elderly neighbors, you can't see the stairs at all, this could end badly."
+
+msgid "Свет на площадке снова горит. Спасибо, теперь можно спуститься."
+msgstr "The light in the hallway is back on. Thank you, we can get downstairs now."
+
+msgid "Марта Кинг"
+msgstr "Martha King"
+
+msgid "Эш-авеню, 27"
+msgstr "27 Ash Avenue"
+
+msgid "Квартира 3"
+msgstr "Apartment 3"
+
+msgid "Нет холодной воды"
+msgstr "No cold water"
+
+msgid "Эш-авеню, 27, третья квартира. Из холодного крана вода не идет, а горячая есть. Поможете?"
+msgstr "27 Ash Avenue, apartment three. No water from the cold tap, but the hot one works. Can you help?"
+
+msgid "Холодная вода пошла. Спасибо вам!"
+msgstr "The cold water is back. Thank you!"
+
+msgid "Доброй ночи. Ну что, выпросил спокойную работу? Поздравляю! Теперь у тебя самые спокойные часы – до 6 утра. Заявки приходят сюда, адрес уже в обращении. Если дом звонил раньше, его прошлые заявки будут в «Справочнике»."
+msgstr "Good evening. So, you talked your way into a quiet job? Congratulations! Now you've got the calmest hours there are, until 6 AM. Cases come in here, the address is already in the report. If the building has called before, its old cases will be in the Directory."
+
+msgid "Здесь появляются заявки из звонков и чатов. Цифра на строке — непрочитанные сообщения."
+msgstr "Cases from calls and chats show up here. The number on a row is unread messages."
+
+msgid "Когда поступит заявка, открой её слева. Здесь можно читать чат и задавать вопросы."
+msgstr "When a case comes in, open it on the left. Here you can read the chat and ask questions."
+
+msgid "Справа адрес и контакты. Здесь же твоя заметка и кнопка отправки бригады."
+msgstr "The address and contacts are on the right. Your note and the button to send a crew are here too."
+
+msgid "У нас дежурят электрики и сантехники. Бригады сами добираются до адреса и возвращаются на базу. Уточнения от жильцов передавай им в чат."
+msgstr "We've got electricians and plumbers on duty. Crews get to the address on their own and return to base. Pass any updates from residents to them in the chat."
+
+msgid "Слева список бригад и их статусы. Выбери «Сантехники 01», чтобы открыть карточку бригады."
+msgstr "The list of crews and their statuses is on the left. Pick “Plumbing 01” to open the crew's card."
+
+msgid "Справа заявка и чат. Здесь спрашивай о выезде и передавай детали, которые сообщил жилец."
+msgstr "The case and chat are on the right. Ask about the dispatch here and pass on the details the resident gave you."
+
+msgid "Теперь камеры. Первая смотрит на улицу, вторая в коридор. Прежде чем открыть дверь, проверь, кто за ней."
+msgstr "Now the cameras. The first one watches the street, the second one the hallway. Before you open the door, check who is behind it."
+
+msgid "Камеры"
+msgstr "Cameras"
+
+msgid "Вкладки переключают изображение и управление. Нажми «Камера 02», чтобы посмотреть коридор."
+msgstr "The tabs switch the picture and the controls. Click “Camera 02” to look at the hallway."
+
+msgid "Здесь статус выбранной камеры. Если пропал сигнал, ниже есть кнопка её перезагрузки."
+msgstr "This is the status of the selected camera. If the signal drops, there is a restart button below."
+
+msgid "Этот блок открывает и запирает дверь выбранного канала. Наружная дверь — на камере 01."
+msgstr "This block opens and locks the door of the selected channel. The outer door is on camera 01."
+
+msgid "И последнее. Смена длинная, следи за собой: вода, еда и сон. В каморке есть немного запасов, на эту ночь хватит. Магазин с доставкой подключу тебе завтра."
+msgstr "One last thing. It's a long shift, look after yourself: water, food and sleep. There are some supplies in the back room, enough for tonight. I'll hook you up with the delivery shop tomorrow."
+
+msgid "Потребности"
+msgstr "Needs"
+
+msgid "Три значка внизу: жажда, голод и сон. Когда шкала краснеет, пора сделать перерыв."
+msgstr "Three icons at the bottom: thirst, hunger and sleep. When a bar turns red, it's time for a break."
+
+msgid "Нажми «Встать из-за стола» и в каморке подойди к запасам. Там можно выпить кофе, воды или перекусить."
+msgstr "Click “Get up from the desk” and walk to the supplies in the back room. You can have coffee, water or a snack there."
+
+msgid "Как выглядит кошка?"
+msgstr "What does the cat look like?"
+
+msgid "Чёрная, на груди белое пятнышко. Зовут Плюша. На голос отзывается, если тихо позвать."
+msgstr "Black, with a small white spot on her chest. Her name is Button. She comes if you call her quietly."
+
+msgid "Передать приметы кошки"
+msgstr "Pass on the cat's description"
+
+msgid "Кошка чёрная с белым пятном на груди. Тихо позовите её по кличке Плюша."
+msgstr "The cat is black with a white spot on her chest. Call her quietly by the name Button."
+
+msgid "Останьтесь у лестницы до приезда бригады."
+msgstr "Wait by the stairs until the crew arrives."
+
+msgid "Хорошо, я подожду на первом этаже. Возьму её переноску и не буду лезть под лестницу."
+msgstr "All right, I'll wait on the first floor. I'll get her carrier and I won't go crawling under the stairs."
+
+msgid "Передать, где ждёт Лена"
+msgstr "Pass on where Lena is waiting"
+
+msgid "Лена ждёт у лестницы на первом этаже. У неё переноска."
+msgstr "Lena is waiting by the stairs on the first floor. She has a carrier."
+
+msgid "Где именно темно?"
+msgstr "Where exactly is it dark?"
+
+msgid "На площадке второго этажа. В квартирах свет есть."
+msgstr "On the second-floor landing. The apartments have light."
+
+msgid "Передать, где пропал свет"
+msgstr "Pass on where the light is out"
+
+msgid "Света нет на площадке второго этажа. В квартирах электропитание есть."
+msgstr "No light on the second-floor landing. The apartments have power."
+
+msgid "Можете встретить электриков?"
+msgstr "Can you meet the electricians?"
+
+msgid "Да, подожду бригаду у входа с фонариком."
+msgstr "Yes, I'll wait for the crew at the entrance with a flashlight."
+
+msgid "Передать, где ждёт Гарольд"
+msgstr "Pass on where Harold is waiting"
+
+msgid "Гарольд ждёт у входа с фонариком."
+msgstr "Harold is waiting at the entrance with a flashlight."
+
+msgid "У соседей тоже нет воды?"
+msgstr "Do the neighbors have no water too?"
+
+msgid "У соседки на площадке тоже. Горячая у обеих идёт как обычно."
+msgstr "The neighbor across the landing doesn't either. Hot water works normally for both of us."
+
+msgid "Передать, где нет воды"
+msgstr "Pass on where the water is out"
+
+msgid "Холодной воды нет в двух квартирах на площадке. Горячая идёт как обычно."
+msgstr "No cold water in two apartments on the landing. Hot water works normally."
+
+msgid "Можете встретить сантехников?"
+msgstr "Can you meet the plumbers?"
+
+msgid "Могу. Спущусь к двери и покажу, где моя квартира."
+msgstr "I can. I'll come down to the door and show where my apartment is."
+
+msgid "Передать, где ждёт Марта"
+msgstr "Pass on where Martha is waiting"
+
+msgid "Марта встретит вас у двери и покажет, где её квартира."
+msgstr "Martha will meet you at the door and show you which apartment is hers."
+
+msgid "Хочется пить"
+msgstr "Thirsty"
+
+msgid "Сильная жажда"
+msgstr "Very thirsty"
+
+msgid "Пересохло горло. В «Запасах» можно выпить воды."
+msgstr "Your throat is dry. You can drink some water in the Supplies."
+
+msgid "Голод"
+msgstr "Hungry"
+
+msgid "Сильный голод"
+msgstr "Very hungry"
+
+msgid "Пора перекусить. Проверь еду в «Запасах»."
+msgstr "Time for a bite. Check the food in the Supplies."
+
+msgid "Клонит в сон"
+msgstr "Drowsy"
+
+msgid "Почти засыпаешь"
+msgstr "Nearly asleep"
+
+msgid "Тяжелеют веки. Кофе из «Запасов» поможет взбодриться."
+msgstr "Your eyelids are heavy. Coffee from the Supplies will help you perk up."
+
+msgid "Выпить воду"
+msgstr "Drink water"
+
+msgid "Выпить кофе"
+msgstr "Drink coffee"
+
+msgid "Съесть сэндвич"
+msgstr "Eat a sandwich"
+
+msgid "Поломка камеры 02"
+msgstr "Camera 02 fault"
+
+msgid "Не дозвонился. Если нужны подсказки, перезвони до первого обращения."
+msgstr "Couldn't get through. If you need hints, call back before the first case."
+
+msgid "Не дозвонился. Можешь перезвонить, а в шесть откроются итоги смены."
+msgstr "Couldn't get through. You can call back, and at six the shift summary opens."
+
+msgid "Хорошая работа. К этому часу ты обработал все заявки."
+msgstr "Good work. By this hour you've handled all the cases."
+
+msgid "К этому часу успешно отработано %d из %d вызовов. Оставшиеся заявки попадут в журнал."
+msgstr "By this hour %d of %d calls have been handled successfully. The remaining cases go to the log."
+
+msgid " Дорабатывай до шести. Итоги и выплата откроются автоматически."
+msgstr " Keep at it until six. The summary and pay open automatically."
+
+msgid "Обращение жильца"
+msgstr "Resident's report"
+
+msgid "По уточнению это не по нашей части. Мы остаёмся на базе. Назначьте бригаду «%s»."
+msgstr "From the update, this isn't our department. We're staying at base. Assign the “%s” crew."
+
+msgid "Это не по нашей части. Сюда нужна бригада «%s». Возвращаемся на базу."
+msgstr "This isn't our department. This needs the “%s” crew. We're heading back to base."
+
+msgid "По этому адресу вызов не подтвердился. Возвращаемся."
+msgstr "The call at this address was not confirmed. Heading back."
+
+msgid "Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке."
+msgstr "Found Button by the white spot, put her in the carrier and handed her to her owner."
+
+msgid "Плюша со мной! Спасибо вам огромное."
+msgstr "I've got Button! Thank you so much."
+
+msgid "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно."
+msgstr "The cat scratched one of us across the face and bolted out the open door. She's nowhere to be seen outside."
+
+msgid "Плюша убежала на улицу…"
+msgstr "Button ran off into the street…"
+
+msgid "Есть уточнения по заявке? Если узнали что-то ещё, передайте нам."
+msgstr "Any updates on the case? If you learned anything else, pass it on to us."
+
+msgid "Уточните, кто займётся этой заявкой. Мы уже освободили площадку."
+msgstr "Tell us who is taking this case. We've already cleared the landing."
+
+msgid "Вы ещё на связи? Мне ждать?"
+msgstr "Are you still there? Should I wait?"
+
+msgid "Стук у входа"
+msgstr "Knocking at the entrance"
+
+msgid "За дверью говорят: «Доставка»."
+msgstr "Someone behind the door says: “Delivery.”"
+
+msgid "Мартин Хейл"
+msgstr "Martin Hale"
+
+msgid "Уэст-стрит, 37"
+msgstr "37 West Street"
+
+msgid "Квартира 8"
+msgstr "Apartment 8"
+
+msgid "Красная жидкость с потолка"
+msgstr "Red liquid from the ceiling"
+
+msgid "Уэст-стрит, 37, восьмая квартира. В ванной с потолка капает что-то красное. Прямо в раковину. Сверху никого не слышно."
+msgstr "37 West Street, apartment eight. Something red is dripping from the bathroom ceiling. Right into the sink. I can't hear anyone upstairs."
+
+msgid "Пятно перестало расти. Сантехники сказали, что наверху опрокинули банку краски. Спасибо, что прислали их."
+msgstr "The stain stopped growing. The plumbers said someone upstairs knocked over a can of paint. Thank you for sending them."
+
+msgid "Дана Брукс"
+msgstr "Dana Brooks"
+
+msgid "Уэст-стрит, 14"
+msgstr "14 West Street"
+
+msgid "Квартира 5"
+msgstr "Apartment 5"
+
+msgid "Батареи остыли"
+msgstr "Radiators gone cold"
+
+msgid "На Уэст-стрит, 14, батареи ледяные. У соседей снизу то же самое."
+msgstr "At 14 West Street the radiators are ice cold. The neighbors downstairs have the same problem."
+
+msgid "Тепло вернулось. Спасибо, что прислали людей."
+msgstr "The heat is back. Thank you for sending people."
+
+msgid "Лорен Прайс"
+msgstr "Lauren Price"
+
+msgid "Оук-роуд, 25"
+msgstr "25 Oak Road"
+
+msgid "Квартира 12"
+msgstr "Apartment 12"
+
+msgid "Шумная вечеринка"
+msgstr "Noisy party"
+
+msgid "Оук-роуд, 25, музыка из двенадцатой. Компания подростков, орут уже второй час. Они утром разойдутся, а мне через два часа вставать."
+msgstr "25 Oak Road, music from twelve. A bunch of teenagers, yelling for the second hour now. They'll leave in the morning, but I have to get up in two hours."
+
+msgid "Музыка стихла. Жительница говорит, что подростки разбежались ещё до приезда помощи."
+msgstr "The music stopped. The resident says the teenagers scattered before help arrived."
+
+msgid "Мэй Фишер"
+msgstr "May Fisher"
+
+msgid "Парк-авеню, 8"
+msgstr "8 Park Avenue"
+
+msgid "Квартира 4"
+msgstr "Apartment 4"
+
+msgid "Запах гари из квартиры"
+msgstr "Smell of burning from an apartment"
+
+msgid "Парк-авеню, 8. От четвёртой квартиры несёт гарью. Похоже на жжёную кожу. Я стучала. Он обычно открывает сразу."
+msgstr "8 Park Avenue. There's a burning smell from apartment four. It smells like burnt leather. I knocked. He usually opens right away."
+
+msgid "Соседи дозвонились в экстренную службу сами. Мужчину нашли погибшим в ванной."
+msgstr "The neighbors reached the emergency service themselves. The man was found dead in the bathroom."
+
+msgid "Нил Беннет"
+msgstr "Neil Bennett"
+
+msgid "Бёрч-стрит, 19"
+msgstr "19 Birch Street"
+
+msgid "Второй этаж"
+msgstr "Second floor"
+
+msgid "Выбивает свет на площадке"
+msgstr "Lights cutting out on the landing"
+
+msgid "На Бёрч-стрит, 19, свет на площадке то загорается, то гаснет. В квартирах всё в порядке."
+msgstr "At 19 Birch Street the landing light keeps flickering on and off. Everything is fine in the apartments."
+
+msgid "Освещение починили. Больше не мигает."
+msgstr "The lighting was repaired. It no longer flickers."
+
+msgid "Оуэн Кларк"
+msgstr "Owen Clark"
+
+msgid "Оук-роуд, 42"
+msgstr "42 Oak Road"
+
+msgid "На Оук-роуд, 42, не горит ничего у входа. В квартирах свет есть."
+msgstr "At 42 Oak Road nothing is lit by the entrance. The apartments have light."
+
+msgid "У входа снова светло. Теперь видно ступеньки."
+msgstr "It's bright at the entrance again. Now we can see the steps."
+
+msgid "Вода льётся в подвале"
+msgstr "Water pouring in the basement"
+
+msgid "На Парк-авеню, 8, под дверью подвала течёт вода. Она уже дошла до первой ступеньки."
+msgstr "At 8 Park Avenue water is running from under the basement door. It has reached the first step."
+
+msgid "Воду перекрыли. Сосед остался у двери, чтобы никто не пошёл вниз."
+msgstr "The water was shut off. A neighbor stayed by the door so no one goes down."
+
+msgid "Воду перекрыла городская аварийная бригада. Подвал затопило."
+msgstr "The city emergency crew shut off the water. The basement is flooded."
+
+msgid "Вода течёт постоянно?"
+msgstr "Is the water running constantly?"
+
+msgid "Капает с одного шва над раковиной. Вода в кране прозрачная."
+msgstr "It drips from one seam above the sink. The tap water is clear."
+
+msgid "Передать, откуда течёт"
+msgstr "Pass on where it is leaking from"
+
+msgid "Жидкость капает из шва над раковиной, водопроводная вода прозрачная."
+msgstr "The liquid drips from a seam above the sink, the tap water is clear."
+
+msgid "Что-то слышно у соседей сверху?"
+msgstr "Can you hear anything from the neighbors upstairs?"
+
+msgid "Нет. У них недавно был ремонт. Я не знаю, дома ли они."
+msgstr "No. They had renovations recently. I don't know if they're home."
+
+msgid "Есть пострадавшие?"
+msgstr "Is anyone hurt?"
+
+msgid "Я не видела. В подъезд вышел парень, его шатало. Друзья затащили его обратно."
+msgstr "I didn't see anyone. A guy came out into the stairwell, he was staggering. His friends pulled him back inside."
+
+msgid "Откуда точно идёт шум?"
+msgstr "Where exactly is the noise coming from?"
+
+msgid "Из двенадцатой. Дверь напротив лестницы."
+msgstr "From twelve. The door across from the stairs."
+
+msgid "Видны дым или огонь?"
+msgstr "Do you see smoke or fire?"
+
+msgid "Дыма нет. Из-под двери свет. В ванной слышна вода."
+msgstr "No smoke. There's light under the door. I can hear water running in the bathroom."
+
+msgid "Передать, что слышно из квартиры"
+msgstr "Pass on what you can hear from the apartment"
+
+msgid "Дыма не видно, в квартире горит свет и слышна вода."
+msgstr "No smoke visible, the light is on in the apartment and water can be heard."
+
+msgid "Отойдите от двери. Кто-нибудь отзывается?"
+msgstr "Step away from the door. Is anyone answering?"
+
+msgid "Я отошла на лестницу. За дверью никто не ответил."
+msgstr "I moved back to the stairs. Nobody answered behind the door."
+
+msgid "Про замки. Электрозамок греется, пока заперт, а когда заявки висят без бригад, вдвое быстрее: та же старая проводка. Перегреется, сработает защита: дверь закроется, но будет не заперта, и может выбить питание. Отпирай, когда у двери никого нет."
+msgstr "About the locks. An electric lock heats up while locked, and twice as fast when cases sit without crews: same old wiring. If it overheats, the protection trips: the door closes but stays unlocked, and the power may go out. Unlock when nobody is at the door."
+
+msgid "Нагрев замков"
+msgstr "Lock heating"
+
+msgid "В «Мониторинге» у каждого замка шкала нагрева. Черта на шкале — порог, после которого он начинает перегреваться."
+msgstr "In “Monitoring” each lock has a heat gauge. The mark on the gauge is the threshold after which it starts to overheat."
+
+msgid "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, держи защёлку изнутри. Она работает даже без света."
+msgstr "One more thing about deliveries. Yesterday someone walked around the district with a box, posing as a courier. Check the order before you open up. You can't chase them off yourself: lock the door and call a patrol, or wait until they leave. If they're already in the hallway, hold the latch from inside. It works even without power."
+
+msgid "Проверка доставки"
+msgstr "Delivery check"
+
+msgid "Первая камера смотрит на наружную дверь. «Сверить заказ» проверит любого курьера по «Моим заказам»."
+msgstr "The first camera watches the outer door. “Check the order” will verify any courier against “My orders”."
+
+msgid "Вторая камера смотрит в коридор. Чтобы взяться за ручную защёлку, встань из-за стола и подойди к двери из каморки."
+msgstr "The second camera watches the hallway. To take the manual latch, get up from the desk and go to the door from the back room."
+
+msgid "Ложная доставка"
+msgstr "False delivery"
+
+msgid "Стук в дверь диспетчерской"
+msgstr "Knocking at the dispatch room door"
+
+msgid "Защёлка выдержала"
+msgstr "The latch held"
+
+msgid "Человек дёрнул ручку и остался у входа."
+msgstr "The person yanked the handle and stayed at the entrance."
+
+msgid "Шаги стихли"
+msgstr "The footsteps died down"
+
+msgid "Дверь диспетчерской выдержала. Человек уходит."
+msgstr "The dispatch room door held. The person is leaving."
+
+msgid "Дверь выдержала удар"
+msgstr "The door withstood the blow"
+
+msgid "Защёлка пока держит. Удерживай её изнутри."
+msgstr "The latch is holding for now. Hold it from inside."
+
+msgid "Движение на служебной лестнице"
+msgstr "Movement on the service stairs"
+
+msgid "Кто-то спускается к наружному входу. Проверь камеру 01."
+msgstr "Someone is coming down to the outer entrance. Check camera 01."
+
+msgid "Нашли источник. Сосед сверху пролил красную краску. Протечку остановили."
+msgstr "Found the source. The neighbor upstairs spilled red paint. The leak was stopped."
+
+msgid "Ложный вызов для патруля. Следов преступления нет. По поводу протечки направьте сантехников."
+msgstr "False call for a patrol. No signs of a crime. For the leak, send the plumbers."
+
+msgid "Когда мы постучали, подростки вылезли через окно и разбежались. В квартире нашли пакетики и остатки наркотиков. Музыку выключили."
+msgstr "When we knocked, the teenagers climbed out the window and scattered. We found baggies and drug residue in the apartment. The music was turned off."
+
+msgid "Жилец погиб в ванной. В воде нашли фен. Причина смерти — поражение током."
+msgstr "The resident died in the bathroom. A hair dryer was found in the water. Cause of death: electrocution."
+
+msgid " Квартиру опечатали."
+msgstr " The apartment was sealed."
+
+msgid " Вызвали полицию."
+msgstr "The police were called."
+
+msgid "Здесь нужна полиция или электрики. Запах идёт из квартиры, трубы в порядке. Возвращаемся."
+msgstr "This needs the police or electricians. The smell comes from the apartment, the pipes are fine. Heading back."
+
+msgid "в коридоре у диспетчерской посторонний"
+msgstr "a stranger in the hallway by the dispatch room"
+
+msgid "у входа в диспетчерскую человек называет себя курьером"
+msgstr "a man at the dispatch room entrance calls himself a courier"
+
+msgid "Пришлите патруль: %s."
+msgstr "Send a patrol: %s."
+
+msgid "Патруль осмотрел вход и коридор. Посторонних нет."
+msgstr "The patrol checked the entrance and hallway. No strangers."
+
+msgid "Патруль вывел из коридора мужчину с пустой коробкой. Он не назвал ни имени, ни службы доставки."
+msgstr "The patrol led a man with an empty box out of the hallway. He gave neither a name nor a delivery company."
+
+msgid "У входа задержали мужчину с пустой коробкой. Накладной у него нет."
+msgstr "A man with an empty box was detained at the entrance. He has no invoice."
+
+msgid "У входа настоящий курьер, накладная в порядке. Патруль уехал."
+msgstr "There's a real courier at the entrance, the invoice is in order. The patrol left."
+
+msgid "Не совпадает: %s ещё в пути"
+msgstr "Doesn't match: %s is still on the way"
+
+msgid "Заказов в пути нет"
+msgstr "No orders on the way"
+
+msgid "Шаги в коридоре"
+msgstr "Footsteps in the hallway"
+
+msgid "Человек вошёл с улицы и идёт к диспетчерской. Запри внутреннюю дверь."
+msgstr "A person came in from the street and is heading for the dispatch room. Lock the inner door."
+
+msgid "Эмили жива. Патруль вывел её из квартиры и передал медикам. Мужчина задержан."
+msgstr "Emily is alive. The patrol led her out of the apartment and handed her to the medics. The man is in custody."
+
+msgid "Сидар-стрит, 18. Наряд выехал после звонка соседей. Эмили Рид погибла. Нам понадобится запись разговора."
+msgstr "18 Cedar Street. A unit responded after the neighbors called. Emily Reed is dead. We'll need the call recording."
+
+msgid "Рэй Купер в безопасности. Площадка свободна. Направьте электриков проверить генератор на Бёрч-стрит, 24."
+msgstr "Ray Cooper is safe. The yard is clear. Send the electricians to check the generator at 24 Birch Street."
+
+msgid "Проверка генератора после выезда полиции"
+msgstr "Generator check after the police dispatch"
+
+msgid "Рэй Купер в безопасности. Проверьте оборудование после инцидента. Для этого обращения направьте электриков."
+msgstr "Ray Cooper is safe. Check the equipment after the incident. Send the electricians for this case."
+
+msgid "Эмили Рид"
+msgstr "Emily Reed"
+
+msgid "Сидар-стрит, 18"
+msgstr "18 Cedar Street"
+
+msgid "Квартира 2Б"
+msgstr "Apartment 2B"
+
+msgid "Странный заказ пиццы"
+msgstr "Strange pizza order"
+
+msgid "Здравствуйте. Мне большую пепперони, пожалуйста. Сидар-стрит, 18, квартира 2Б. И побыстрее, если можно."
+msgstr "Hello. A large pepperoni, please. 18 Cedar Street, apartment 2B. And quickly, if you can."
+
+msgid "Фрэнк Миллер"
+msgstr "Frank Miller"
+
+msgid "Милл-стрит, 9"
+msgstr "9 Mill Street"
+
+msgid "Верхний этаж"
+msgstr "Top floor"
+
+msgid "Протекает крыша"
+msgstr "Leaking roof"
+
+msgid "Милл-стрит, 9. С потолка на лестнице капает. Поставил ведро, но это надолго не поможет, ведь так?"
+msgstr "9 Mill Street. Water is dripping from the ceiling on the stairs. I put a bucket under it, but that won't help for long, will it?"
+
+msgid "Рэй Купер"
+msgstr "Ray Cooper"
+
+msgid "Бёрч-стрит, 24"
+msgstr "24 Birch Street"
+
+msgid "Будка за домом"
+msgstr "Shed behind the building"
+
+msgid "Человек в генераторной будке"
+msgstr "Person in the generator shed"
+
+msgid "На Бёрч-стрит, 24, за нашим домом мигает свет. Дверь генераторной распахнута. Там женщина. Я заглянул, а она кинулась на меня. Я отошёл к подъезду."
+msgstr "At 24 Birch Street, a light is flickering behind our building. The generator shed door is wide open. There's a woman in there. I looked in and she lunged at me. I backed off to the entrance."
+
+msgid "Тед Уокер"
+msgstr "Ted Walker"
+
+msgid "Лейк-роуд, 31"
+msgstr "31 Lake Road"
+
+msgid "Квартира 1"
+msgstr "Apartment 1"
+
+msgid "Запрос доставки алкоголя"
+msgstr "Liquor delivery request"
+
+msgid "Диспетчер? Мне две бутылки виски на Лейк-роуд, 31. Запишите на счёт города. Я тут постоянный клиент."
+msgstr "Dispatcher? Two bottles of whiskey to 31 Lake Road. Put it on the city's tab. I'm a regular here."
+
+msgid "Нора Белл"
+msgstr "Nora Bell"
+
+msgid "Гроув-стрит, 12"
+msgstr "12 Grove Street"
+
+msgid "Тамбур у входа"
+msgstr "Entry vestibule"
+
+msgid "Щиток искрит в тамбуре"
+msgstr "Panel sparking in the vestibule"
+
+msgid "Гроув-стрит, 12. В тамбуре искрит щиток. Я стою снаружи, в холле ещё кто-то есть. Запах гари уже дошел до улицы."
+msgstr "12 Grove Street. The panel in the vestibule is sparking. I'm standing outside, there's still someone in the lobby. The smell of burning has reached the street."
+
+msgid "Искры прекратились. Электрики проверили тамбур. Из холла все вышли."
+msgstr "The sparks stopped. The electricians checked the vestibule. Everyone has left the lobby."
+
+msgid "Дежурный здания вывел жильцов и закрыл вход. Аварийный выезд по этой заявке уже не нужен."
+msgstr "The building supervisor got the residents out and locked the entrance. An emergency dispatch for this case is no longer needed."
+
+msgid "Вы видите дым или огонь?"
+msgstr "Do you see smoke or fire?"
+
+msgid "Огня нет. Пахнет горелым, искрит только в тамбуре."
+msgstr "No fire. It smells burnt, only the vestibule is sparking."
+
+msgid "Передать обстановку у щитка"
+msgstr "Pass on the situation at the panel"
+
+msgid "Открытого огня не видно, искрит щиток у входа."
+msgstr "No open flame visible, the panel by the entrance is sparking."
+
+msgid "Оставайтесь снаружи. Кто ещё в здании?"
+msgstr "Stay outside. Who else is in the building?"
+
+msgid "Я на улице. Позвонила соседям, они уже выходят через второй вход."
+msgstr "I'm outside. I called the neighbors, they're coming out through the second entrance."
+
+msgid "Передать, где жильцы"
+msgstr "Pass on where the residents are"
+
+msgid "Заявительница снаружи, соседи выходят через второй вход."
+msgstr "The caller is outside, the neighbors are coming out through the second entrance."
+
+msgid "Вы понимаете, куда позвонили?"
+msgstr "Do you understand who you've called?"
+
+msgid "Да. Большую пепперони, пожалуйста. Одну."
+msgstr "Yes. A large pepperoni, please. Just one."
+
+msgid "Рядом с вами кто-нибудь есть?"
+msgstr "Is anyone near you?"
+
+msgid "Пицца на двоих, но заказ заберу я."
+msgstr "The pizza is for two, but I'll be the one picking it up."
+
+msgid "Вам нужна помощь прямо сейчас?"
+msgstr "Do you need help right now?"
+
+msgid "А сколько ехать? Если можно, поставьте мой заказ первым. ОЧЕНЬ нужна пицца."
+msgstr "How long will it take? If you can, put my order first. I REALLY need the pizza."
+
+msgid "Она всё ещё внутри?"
+msgstr "Is she still inside?"
+
+msgid "Да. Дверь открыта, но к будке я больше не подхожу."
+msgstr "Yes. The door is open, but I'm not going near the shed again."
+
+msgid "Кто-нибудь пострадал?"
+msgstr "Is anyone hurt?"
+
+msgid "Я успел отойти. Других рядом не вижу."
+msgstr "I got away in time. I don't see anyone else around."
+
+msgid "Откуда капает вода?"
+msgstr "Where is the water coming from?"
+
+msgid "С потолка у выхода на технический этаж. Капает прямо на лестницу."
+msgstr "From the ceiling by the exit to the utility floor. It drips right onto the stairs."
+
+msgid "Передать, откуда течёт вода"
+msgstr "Pass on where the water is leaking from"
+
+msgid "Вода капает с потолка у выхода на технический этаж."
+msgstr "Water is dripping from the ceiling by the exit to the utility floor."
+
+msgid "Сможете встретить бригаду?"
+msgstr "Can you meet the crew?"
+
+msgid "Я подожду у подъезда. Покажу, где выход на технический этаж."
+msgstr "I'll wait at the entrance. I'll show them where the exit to the utility floor is."
+
+msgid "Передать, где ждёт Фрэнк"
+msgstr "Pass on where Frank is waiting"
+
+msgid "Фрэнк ждёт у подъезда и покажет выход на технический этаж."
+msgstr "Frank is waiting at the entrance and will show the exit to the utility floor."
+
+msgid "У вас авария или кому-то нужна помощь?"
+msgstr "Is this an emergency, or does someone need help?"
+
+msgid "Нет. Я просто хочу виски. Ну так что?"
+msgstr "No. I just want whiskey. So, what about it?"
+
+msgid "И снова привет. Сегодня у тебя ещё и линия полиции. Если есть угроза людям, связывайся с ними: укажи адрес и объясни, что происходит."
+msgstr "Hello again. Tonight you've got the police line too. If there's a threat to people, contact them: give the address and explain what is going on."
+
+msgid "Линия полиции"
+msgstr "Police Line"
+
+msgid "Здесь переписка с дежурным. Он ответит на вопросы и скажет, какие детали нужны."
+msgstr "This is the correspondence with the duty officer. He'll answer questions and tell you which details are needed."
+
+msgid "Справа звонок дежурному, отправка рапорта и статус последнего запроса."
+msgstr "On the right: the call to the duty officer, sending a report and the status of the last request."
+
+msgid "По ночам всякие идиоты бродят и дёргают ручки. Им всё равно, в какую каморку вломиться. Проверяй, кто пришёл, и запирай двери, пока кто-то у входа."
+msgstr "All kinds of idiots wander around at night rattling handles. They don't care which back room they break into. Check who's come, and keep the doors locked while someone is at the entrance."
+
+msgid "Камера 01 смотрит на наружную дверь."
+msgstr "Camera 01 watches the outer door."
+
+msgid "Нажми «Запереть». Отпирай, когда у входа никого не останется."
+msgstr "Click “Lock”. Unlock when there's nobody left at the entrance."
+
+msgid "Магазин я тебе открыл. Вода, еда и кофе с доставкой, курьера встречаешь через первую камеру. Там же оборудование: камера получше, усиленный замок, резервный генератор, кофемашина и кулер."
+msgstr "I've opened the shop for you. Water, food and coffee with delivery, you meet the courier through the first camera. Equipment is there too: a better camera, a reinforced lock, a backup generator, a coffee machine and a cooler."
+
+msgid "В «Расходниках» еда и напитки. Сумма рядом с корзиной — деньги, которые у тебя есть."
+msgstr "“Supplies” has food and drinks. The amount next to the cart is the money you have."
+
+msgid "В корзине меняешь количество и видишь итог. Деньги спишутся после подтверждения заказа."
+msgstr "In the cart you change quantities and see the total. The money is charged once you confirm the order."
+
+msgid "«Мои заказы» показывают, что в пути и что уже ждёт у двери. Когда курьер у входа, открой наружную дверь и забери заказ."
+msgstr "“My orders” shows what is on the way and what is already waiting at the door. When the courier is at the entrance, open the outer door and take the order."
+
+msgid "Открой «Оборудование». Покупка для упражнения не нужна."
+msgstr "Open “Equipment”. You don't need to buy anything for the exercise."
+
+msgid "У камеры, замка и резервного генератора можно выбрать канал, дверь или систему."
+msgstr "For the camera, lock and backup generator you can choose the channel, door or system."
+
+msgid "Коммутатор и генератор у нас сидят на одной линии. Это старая ошибка проводки, район про неё давно знает и не чинит. Пока заявки висят без бригад, генератор тянет сильнее. Следи за ним в «Мониторинге»."
+msgstr "The switchboard and the generator share one line. It's an old wiring fault, the district has known about it for ages and won't fix it. While cases sit without crews, the generator draws harder. Keep an eye on it in “Monitoring”."
+
+msgid "Значок молнии внизу открывает «Мониторинг». Жёлтый — внимание, красный — пора действовать."
+msgstr "The lightning icon at the bottom opens “Monitoring”. Yellow means attention, red means it's time to act."
+
+msgid "На перегруженной линии иногда выбивает питание. От девяноста процентов можно спуститься к генератору и вручную сбросить нагрузку. Если заявок всё ещё много, разбери очередь, пока нагрузка снова не выросла. Когда питание уже выбило, запускай генератор на месте. Резервный генератор держит одну систему, которую ты сам выберешь в магазине."
+msgstr "An overloaded line sometimes knocks the power out. From ninety percent you can go down to the generator and shed the load by hand. If there are still many cases, clear the queue before the load climbs again. When the power is already out, start the generator on site. The backup generator keeps one system running, which you choose yourself in the shop."
+
+msgid "Спустись к генератору и попробуй сброс нагрузки и ручной запуск."
+msgstr "Go down to the generator and try the load reset and the manual start."
+
+msgid "Звонок в аварийную службу с заказом пиццы. Заявительница просит как можно скорее приехать к её квартире."
+msgstr "A call to the emergency service with a pizza order. The caller asks for a crew at her apartment as soon as possible."
+
+msgid "Посторонний в работающей генераторной будке. Свидетель сообщает о попытке нападения."
+msgstr "A stranger in the running generator shed. A witness reports an attempted attack."
+
+msgid "Стук в наружную дверь"
+msgstr "Knock on the outer door"
+
+msgid "Человек в коридоре"
+msgstr "Person in the hallway"
+
+msgid "Личное вложение"
+msgstr "Personal attachment"
+
+msgid "Мне надо положить трубку. Адрес вы записали?"
+msgstr "I have to hang up. Did you get the address down?"
+
+msgid "Я обошла дом и постучала соседям в окна. Они выходят через задний подъезд. У главного всё ещё искрит."
+msgstr "I went around the building and knocked on the neighbors' windows. They're coming out through the back entrance. The main one is still sparking."
+
+msgid "Замок выдержал"
+msgstr "The lock held"
+
+msgid "Усиленная защёлка удержала наружную дверь. Лучше запереться."
+msgstr "The reinforced latch held the outer door. Better to stay locked in."
+
+msgid "Патруль разбудил мужчину и предложил отвезти его в ночлежку. Коридор свободен."
+msgstr "The patrol woke the man and offered to drive him to a shelter. The hallway is clear."
+
+msgid "Патруль осмотрел коридор. К нашему приезду он уже был пуст."
+msgstr "The patrol checked the hallway. By the time we arrived it was already empty."
+
+msgid "Человек в коридоре ушёл."
+msgstr "The person in the hallway left."
+
+msgid "Кто-то стоит у наружной двери. Проверь камеру 01 и замок."
+msgstr "Someone is standing at the outer door. Check camera 01 and the lock."
+
+msgid "Движение в коридоре"
+msgstr "Movement in the hallway"
+
+msgid "На камере 02."
+msgstr "On camera 02."
+
+msgid "Генератор теряет стабильность"
+msgstr "The generator is losing stability"
+
+msgid "Нагрузка достигла 90% при свободной линии. Сброс доступен внизу."
+msgstr "Load reached 90% with the line free. A reset is available downstairs."
+
+msgid "Линия перегружена"
+msgstr "The line is overloaded"
+
+msgid "Две заявки ждут назначения. Разбери очередь или сбрось нагрузку у генератора."
+msgstr "Two cases are waiting for crews. Clear the queue or shed the load at the generator."
+
+msgid "Наружная дверь"
+msgstr "Outer door"
+
+msgid "Сработала защита замка"
+msgstr "Lock protection tripped"
+
+msgid " теперь закрыта, но не заперта."
+msgstr " is now closed but not locked."
+
+msgid "Замок перегревается"
+msgstr "The lock is overheating"
+
+msgid " может отпереться. Сними блокировку, когда будет безопасно."
+msgstr " may unlock. Remove the block when it is safe."
+
+msgid "Звонок прерван из-за сбоя питания."
+msgstr "The call was interrupted by a power failure."
+
+msgid "Рывок у двери"
+msgstr "A tug at the door"
+
+msgid "Дверь захлопнулась. Снаружи на лестнице чьи-то шаги."
+msgstr "The door slammed shut. There are footsteps on the stairs outside."
+
+msgid "У диспетчерской в коридоре спит человек. Можете прислать патруль?"
+msgstr "There's a person asleep in the hallway by the dispatch room. Can you send a patrol?"
+
+msgid "Ты разбудил его и проводил до выхода. Коридор свободен."
+msgstr "You woke him and walked him to the exit. The hallway is clear."
+
+msgid "Коридор свободен"
+msgstr "Hallway clear"
+
+msgid "Дверь открыл мужчина и сказал, что всё нормально. Девушку мы не видели. Тут нужен патруль. Возвращаемся."
+msgstr "A man opened the door and said everything is fine. We didn't see the girl. This needs a patrol. We're heading back."
+
+msgid "Женщина набросилась на нас. Один из наших пострадал. Уходим с площадки, нужен патруль."
+msgstr "The woman lunged at us. One of ours is hurt. We're leaving the site, a patrol is needed."
+
+msgid "У будки агрессивный человек. Сначала нужен патруль."
+msgstr "There's an aggressive person at the shed. A patrol is needed first."
+
+msgid "Будку проверили. Генератор в порядке."
+msgstr "The shed was checked. The generator is fine."
+
+msgid "Площадка свободна. Для проверки генератора нужны электрики. Возвращаемся на базу."
+msgstr "The yard is clear. The electricians are needed for the generator check. Heading back to base."
+
+msgid "Течь перекрыли на техническом этаже. Ведро больше не наполняется. Спасибо."
+msgstr "The leak was stopped on the utility floor. The bucket isn't filling anymore. Thank you."
+
+msgid "Свет работает. Протечка на техническом этаже, сюда нужны сантехники. Возвращаемся на базу."
+msgstr "The lights work. It's a leak on the utility floor, plumbers are needed here. Heading back to base."
+
+msgid "Аварии нет. Заявитель требует привезти алкоголь. Бригада на этот вызов не нужна."
+msgstr "No emergency. The caller demands alcohol delivery. No crew is needed for this call."
+
+msgid "Служебная проверка"
+msgstr "Internal check"
+
+msgid "Удерживать защёлку"
+msgstr "Hold the latch"
+
+msgid "Вызвать патруль"
+msgstr "Call a patrol"
+
+msgid "Выйти в коридор"
+msgstr "Step into the hallway"
+
+msgid "Уйдёт 38 пунктов бодрости."
+msgstr "Costs 38 alertness points."
+
+msgid "В каморку"
+msgstr "To the back room"
+
+msgid "Отойти от глазка"
+msgstr "Step back from the peephole"
+
+msgid "Закрыть дверь"
+msgstr "Close the door"
+
+msgid "Отпустить защёлку"
+msgstr "Release the latch"
+
+msgid "Отпереть изнутри"
+msgstr "Unlock from inside"
+
+msgid "Ручная защёлка работает без света, пока ты остаёшься у двери."
+msgstr "The manual latch works without power while you stay at the door."
+
+msgid "Шаги прямо за дверью."
+msgstr "Footsteps right outside the door."
+
+msgid "У стены кто-то лежит."
+msgstr "Someone is lying by the wall."
+
+msgid "Если отойти, защёлка откроется."
+msgstr "If you step away, the latch will open."
+
+msgid "Джонни"
+msgstr "Johnny"
+
+msgid "Неизвестный контакт"
+msgstr "Unknown contact"
+
+msgid "Мистер Синий Кот"
+msgstr "Mister Blue Cat"
+
+msgid "Кто ты?"
+msgstr "Who are you?"
+
+msgid "Подумай, может вспомнишь. Или захочешь вспомнить."
+msgstr "Think about it, maybe you'll remember. Or you'll want to remember."
+
+msgid "В чём же я запутался?"
+msgstr "What exactly am I confused about?"
+
+msgid "В том, что было сначала. И в том, что ты рассказывал потом."
+msgstr "About what happened first. And about what you said afterwards."
+
+msgid "Откуда ты меня знаешь?"
+msgstr "How do you know me?"
+
+msgid "Если я назову место, ты скажешь, что никогда там не был."
+msgstr "If I name the place, you'll say you've never been there."
+
+msgid "Я не понимаю, о чём ты."
+msgstr "I don't understand what you're talking about."
+
+msgid "Я знаю. Ты уже так говорил."
+msgstr "I know. You've said that before."
+
+msgid "Ты на меня злишься?"
+msgstr "Are you angry with me?"
+
+msgid "1 вложение"
+msgstr "1 attachment"
+
+msgid "Ты запутался. Это бывает, когда слишком долго повторяешь одну и ту же версию у себя в голове."
+msgstr "You're confused. It happens when you repeat the same version in your head for too long."
+
+msgid "Страшно, наверное, жить, когда в голове сплошной туман, не так ли?"
+msgstr "It must be frightening to live with nothing but fog in your head, isn't it?"
+
+msgid "Не пропадаю :)"
+msgstr "Not going anywhere :)"
+
+msgid "Можешь не отвечать. Я ещё напишу."
+msgstr "You don't have to answer. I'll write again."
+
+msgid "Ты тут?"
+msgstr "Are you there?"
+
+msgid "Ты ещё здесь?"
+msgstr "Are you still here?"
+
+msgid "Спрошу теперь я. На том повороте ты выключил радио. Зачем?"
+msgstr "My turn to ask. At that turn, you switched off the radio. Why?"
+
+msgid "Я до сих пор жду, когда ты скажешь зачем ты это сделал."
+msgstr "I'm still waiting for you to say why you did it."
+
+msgid "хорошо"
+msgstr "okay"
+
+msgid "К термосу"
+msgstr "To the thermos"
+
+msgid "К кофемашине"
+msgstr "To the coffee machine"
+
+msgid "Налить из кулера"
+msgstr "Pour from the cooler"
+
+msgid "Перекусить"
+msgstr "Grab a snack"
+
+msgid "Открыть шкафчик"
+msgstr "Open the cabinet"
+
+msgid "Выпить готовый кофе"
+msgstr "Drink the finished coffee"
+
+msgid "Заменить бутыль"
+msgstr "Replace the bottle"
+
+msgid "Засыпать зёрна"
+msgstr "Load the beans"
+
+msgid "Сбросить нагрузку"
+msgstr "Shed the load"
+
+msgid "НАГРУЗКА %d%%"
+msgstr "LOAD %d%%"
+
+msgid "Сброс принят. Теперь попробуй запуск после сбоя."
+msgstr "Reset accepted. Now try a restart after the fault."
+
+msgid "Учебный режим. Попробуй сброс при 93%."
+msgstr "Training mode. Try a reset at 93%."
+
+msgid "Питание восстанавливается."
+msgstr "Power is being restored."
+
+msgid "Защита сработала. Нужен перезапуск."
+msgstr "Protection tripped. A restart is needed."
+
+msgid "Нагрузка сброшена. Стабилизация: %d мин."
+msgstr "Load shed. Stabilizing: %d min."
+
+msgid "Сброс доступен."
+msgstr "Reset available."
+
+msgid "Разбери очередь заявок, чтобы снова разрешить сброс."
+msgstr "Clear the case queue to allow a reset again."
+
+msgid "Ручной сброс от %d%%."
+msgstr "Manual reset from %d%%."
+
+msgid "Выпить воду · %d"
+msgstr "Drink water · %d"
+
+msgid "Вода из кулера · %d"
+msgstr "Cooler water · %d"
+
+msgid "К кофемашине · %d"
+msgstr "To the coffee machine · %d"
+
+msgid "Перекусить · %d"
+msgstr "Grab a snack · %d"
+
+msgid "Закрыть шкафчик"
+msgstr "Close the cabinet"
+
+msgid "Отойти от кружки"
+msgstr "Step back from the mug"
+
+msgid "Подняться в каморку"
+msgstr "Go up to the back room"
+
+msgid "Бутыли · %d     Зёрна · %d"
+msgstr "Bottles · %d     Beans · %d"
+
+msgid "Бодрость %d%% · Сытость %d%% · Жажда %d%%"
+msgstr "Alertness %d%% · Fullness %d%% · Thirst %d%%"
+
+msgid "В кулере · %d порц."
+msgstr "In the cooler · %d serv."
+
+msgid "В кофемашине · %d порц."
+msgstr "In the coffee machine · %d serv."
+
+msgid "В шкафчике нет запасных бутылей."
+msgstr "No spare bottles in the cabinet."
+
+msgid "В шкафчике нет зёрен."
+msgstr "No beans in the cabinet."
+
+msgid "Установлена новая бутыль."
+msgstr "New bottle installed."
+
+msgid "Зёрна засыпаны в кофемашину."
+msgstr "Beans loaded into the coffee machine."
+
+msgid "Сначала потренируйся сбрасывать нагрузку."
+msgstr "Practice shedding the load first."
+
+msgid "Генератор запускается. Питание восстанавливается."
+msgstr "The generator is starting. Power is being restored."
+
+msgid "Генератор в норме."
+msgstr "Generator normal."
+
+msgid "Отключи нагрузку перед запуском."
+msgstr "Disconnect the load before starting."
+
+msgid "Отключить нагрузку"
+msgstr "Disconnect the load"
+
+msgid "Зафиксируй обороты в отмеченной зоне."
+msgstr "Lock the RPM in the marked zone."
+
+msgid "Раскрути стартер."
+msgstr "Spin up the starter."
+
+msgid "Зафиксировать обороты"
+msgstr "Lock the RPM"
+
+msgid "Запустить стартер"
+msgstr "Crank the starter"
+
+msgid "Обороты стабилизировались."
+msgstr "RPM stabilized."
+
+msgid "Вернуть нагрузку"
+msgstr "Reconnect the load"
+
+msgid "Глоток горячего кофе."
+msgstr "A sip of hot coffee."
+
+msgid "Кофемашина без питания."
+msgstr "The coffee machine has no power."
+
+msgid "Кофе закончился."
+msgstr "The coffee is gone."
+
+msgid "Ты пока не хочешь кофе."
+msgstr "You don't want coffee right now."
+
+msgid "Кофемашина приготовила три порции за смену."
+msgstr "The coffee machine made three servings this shift."
+
+msgid "Засыпь зёрна из шкафчика припасов."
+msgstr "Load beans from the supply cabinet."
+
+msgid "Кофемашина варит кофе…"
+msgstr "The coffee machine is brewing…"
+
+msgid "Кофе готов. Наливаю в кружку…"
+msgstr "Coffee is ready. Pouring into the mug…"
+
+msgid "Останови струю, когда уровень войдёт в отмеченную зону."
+msgstr "Stop the stream when the level reaches the marked zone."
+
+msgid "Кофе пролился. Вытри стол и попробуй снова."
+msgstr "Coffee spilled. Wipe the table and try again."
+
+msgid "Кружка слишком полная. Вылей кофе и попробуй снова."
+msgstr "The mug is too full. Pour it out and try again."
+
+msgid "Кофе готов."
+msgstr "Coffee is ready."
+
+msgid "Включи кофемашину."
+msgstr "Switch on the coffee machine."
+
+msgid "Налей кофе до отметки."
+msgstr "Pour coffee up to the mark."
+
+msgid "Сварить кофе"
+msgstr "Brew coffee"
+
+msgid "Налить кофе"
+msgstr "Pour coffee"
+
+msgid "Вытереть стол"
+msgstr "Wipe the table"
+
+msgid "Вылить кофе"
+msgstr "Pour out the coffee"
+
+msgid "Варится…"
+msgstr "Brewing…"
+
+msgid "Наливает…"
+msgstr "Pouring…"
+
+msgid "Остановить струю"
+msgstr "Stop the stream"
+
+msgid "Кофе налит"
+msgstr "Coffee poured"
+
+msgid "Обороты вне отмеченной зоны. Запусти стартер ещё раз."
+msgstr "RPM outside the marked zone. Crank the starter again."
+
+msgid "Глоток воды."
+msgstr "A sip of water."
+
+msgid "Быстрый перекус."
+msgstr "A quick bite."
+
+msgid "Сэндвич с индейкой"
+msgstr "Turkey sandwich"
+
+msgid "1 сэндвич"
+msgstr "1 sandwich"
+
+msgid "Сытный перекус, когда до конца смены ещё далеко."
+msgstr "A hearty snack for when the shift is still far from over."
+
+msgid "Питьевая вода"
+msgstr "Drinking water"
+
+msgid "1 бутылка · 500 мл"
+msgstr "1 bottle · 16 oz"
+
+msgid "Вода на долгую ночную смену."
+msgstr "Water for a long night shift."
+
+msgid "Крепкий кофе"
+msgstr "Strong coffee"
+
+msgid "1 стакан · 300 мл"
+msgstr "1 cup · 10 oz"
+
+msgid "Горячий чёрный кофе. Помогает быстро взбодриться."
+msgstr "Hot black coffee. Helps you perk up fast."
+
+msgid "Пачка зёрен"
+msgstr "Bag of beans"
+
+msgid "3 чашки"
+msgstr "3 cups"
+
+msgid "Для кофемашины. Доставим к началу следующей смены."
+msgstr "For the coffee machine. Delivered by the start of the next shift."
+
+msgid "Бутыль для кулера"
+msgstr "Cooler bottle"
+
+msgid "3 порции"
+msgstr "3 servings"
+
+msgid "Для кулера. Доставим к началу следующей смены."
+msgstr "For the water cooler. Delivered by the start of the next shift."
+
+msgid "Улучшает видимость в темноте на выбранном канале."
+msgstr "Improves visibility in the dark on the chosen channel."
+
+msgid "Дополнительные расходники не нужны."
+msgstr "No extra supplies needed."
+
+msgid "Камера 01 · Главный вход"
+msgstr "Camera 01 · Main entrance"
+
+msgid "Камера 02 · Коридор"
+msgstr "Camera 02 · Hallway"
+
+msgid "Камера 03 · Служебная лестница"
+msgstr "Camera 03 · Service stairwell"
+
+msgid "Усиленный замок"
+msgstr "Reinforced lock"
+
+msgid "Заменяет штатный замок на выбранной двери."
+msgstr "Replaces the standard lock on the chosen door."
+
+msgid "Крепёж входит в комплект."
+msgstr "Mounting hardware included."
+
+msgid "Наружная дверь · Вход с улицы"
+msgstr "Outer door · Street entrance"
+
+msgid "Внутренняя дверь · Диспетчерская"
+msgstr "Inner door · Dispatch room"
+
+msgid "Кулер для питьевой воды"
+msgstr "Drinking water cooler"
+
+msgid "До трёх порций воды за смену прямо в диспетчерской."
+msgstr "Up to three servings of water per shift right in the dispatch room."
+
+msgid "Первая бутыль в шкафчике. Сменные бутыли доставят к следующей смене."
+msgstr "The first bottle is in the cabinet. Replacement bottles arrive next shift."
+
+msgid "Кофемашина"
+msgstr "Coffee machine"
+
+msgid "До трёх чашек за смену без курьера и ручного налива."
+msgstr "Up to three cups per shift with no courier and no pouring by hand."
+
+msgid "Первая пачка в шкафчике. Новые зёрна доставят к следующей смене."
+msgstr "The first bag is in the cabinet. New beans arrive next shift."
+
+msgid "Резервный генератор"
+msgstr "Backup generator"
+
+msgid "При отключении света питает одну выбранную систему."
+msgstr "In a blackout, powers one chosen system."
+
+msgid "Сокращает время перезапуска основного генератора."
+msgstr "Shortens the restart time of the main generator."
+
+msgid "Видеонаблюдение"
+msgstr "Video surveillance"
+
+msgid "Управление дверями"
+msgstr "Door control"
+
+msgid "Диспетчерский терминал"
+msgstr "Dispatch terminal"
+
+msgid "Оформлен"
+msgstr "Placed"
+
+msgid "В пути"
+msgstr "On the way"
+
+msgid "У входа"
+msgstr "At the entrance"
+
+msgid "Получен"
+msgstr "Received"
+
+msgid "Задерживается"
+msgstr "Delayed"
+
+msgid "Ожидает установки"
+msgstr "Awaiting installation"
+
+msgid "Установлено"
+msgstr "Installed"
+
+msgid "Возвращён"
+msgstr "Returned"
+
+msgid "Заказ № %03d"
+msgstr "Order No. %03d"
+
+msgid "К началу смены %d"
+msgstr "By the start of shift %d"
+
+msgid "Уже установлено"
+msgstr "Already installed"
+
+msgid "Между сменами"
+msgstr "Between shifts"
+
+msgid "Корзина пуста."
+msgstr "The cart is empty."
+
+msgid "Смена завершена."
+msgstr "The shift is over."
+
+msgid "Не хватает %s."
+msgstr "Not enough %s."
+
+msgid "Доставка на эту смену закрыта. Уберите из корзины еду, кофе и питьевую воду."
+msgstr "Delivery for this shift is closed. Remove food, coffee and drinking water from the cart."
+
+msgid "Доставка к следующей смене недоступна. Уберите из корзины зёрна и бутыли."
+msgstr "Delivery for the next shift is unavailable. Remove beans and bottles from the cart."
+
+msgid "Расходники"
+msgstr "Supplies"
+
+msgid "Мои заказы"
+msgstr "My orders"
+
+msgid "Доставка этой ночью"
+msgstr "Delivery tonight"
+
+msgid "К началу следующей смены"
+msgstr "By the start of the next shift"
+
+msgid "Установка между сменами"
+msgstr "Installation between shifts"
+
+msgid "Заказ оформлен"
+msgstr "Order placed"
+
+msgid "Баланс"
+msgstr "Balance"
+
+msgid "Корзина · %d"
+msgstr "Cart · %d"
+
+msgid "Карточка товара"
+msgstr "Product card"
+
+msgid "Порций в запасе"
+msgstr "Servings in stock"
+
+msgid "У героя"
+msgstr "You have"
+
+msgid "Упаковка: "
+msgstr "Package: "
+
+msgid "Место установки"
+msgstr "Install location"
+
+msgid "Предупреждает о движении на лестнице до стука у входа."
+msgstr "Warns of movement on the stairs before the knock at the entrance."
+
+msgid "Уже в корзине. Чтобы изменить место установки, удалите позицию."
+msgstr "Already in the cart. To change the install location, remove the item."
+
+msgid "В корзину"
+msgstr "Add to cart"
+
+msgid "Доставка к следующей смене недоступна"
+msgstr "Delivery for the next shift is unavailable"
+
+msgid "Корзина"
+msgstr "Cart"
+
+msgid "Удалить"
+msgstr "Remove"
+
+msgid "Итого"
+msgstr "Total"
+
+msgid "К подтверждению"
+msgstr "To confirmation"
+
+msgid "К покупкам"
+msgstr "Back to shopping"
+
+msgid "Сравнить изображение"
+msgstr "Compare picture"
+
+msgid "К оплате"
+msgstr "To payment"
+
+msgid "Текущий баланс"
+msgstr "Current balance"
+
+msgid "Баланс после покупки"
+msgstr "Balance after purchase"
+
+msgid "Деньги спишутся при оформлении заказа."
+msgstr "The money is charged when the order is placed."
+
+msgid "История заказов"
+msgstr "Order history"
+
+msgid "Детали заказа"
+msgstr "Order details"
+
+msgid "Заказов пока нет."
+msgstr "No orders yet."
+
+msgid "Смена %d · оформлен в %s"
+msgstr "Shift %d · placed at %s"
+
+msgid "Состав"
+msgstr "Contents"
+
+msgid "Сверь номер и состав заказа через домофон."
+msgstr "Check the order number and contents over the intercom."
+
+msgid "Заказ ждёт у главного входа."
+msgstr "The order is waiting at the main entrance."
+
+msgid "Открыть камеры"
+msgstr "Open cameras"
+
+msgid "Доставка ожидается"
+msgstr "Delivery expected"
+
+msgid "Уменьшить количество"
+msgstr "Decrease quantity"
+
+msgid "Увеличить количество"
+msgstr "Increase quantity"
+
+msgid "Установка сразу после покупки"
+msgstr "Installed right after purchase"
+
+msgid "Добавлено в корзину"
+msgstr "Added to the cart"
+
+msgid "Сначала"
+msgstr "Restart"
+
+msgid "Вверх"
+msgstr "Up"
+
+msgid "Вправо"
+msgstr "Right"
+
+msgid "Вниз"
+msgstr "Down"
+
+msgid "Влево"
+msgstr "Left"
+
+msgid "Счёт %d"
+msgstr "Score %d"
+
+msgid "Рекорд %d"
+msgstr "Best %d"
+
+msgid "Стрелки, WASD или свайпы по полю. Собирай жёлтые метки."
+msgstr "Arrow keys, WASD or swipes on the field. Collect the yellow marks."
+
+msgid "Играть"
+msgstr "Play"
+
+msgid "Жёлтая метка даёт 10 очков."
+msgstr "A yellow mark is worth 10 points."
+
+msgid "Пауза"
+msgstr "Pause"
+
+msgid "Партия на паузе."
+msgstr "Game paused."
+
+msgid "Продолжить"
+msgstr "Resume"
+
+msgid "Столкновение. Партия окончена."
+msgstr "Collision. Game over."
+
+msgid "Играть снова"
+msgstr "Play again"
+
+msgid "Поле заполнено. Победа!"
+msgstr "The field is full. You win!"
+
+msgid "Срочная"
+msgstr "Urgent"
+
+msgid "Обычная"
+msgstr "Routine"
+
+msgid "На эту смену"
+msgstr "For this shift"
+
+msgid "Провалена"
+msgstr "Failed"
+
+msgid "Перенесена"
+msgstr "Carried over"
+
+msgid "Вы · диспетчер"
+msgstr "You · dispatcher"
+
+msgid "На связи"
+msgstr "Connected"
+
+msgid "Свернуть звонок"
+msgstr "Minimize call"
+
+msgid "Срочная · до "
+msgstr "Urgent · by "
+
+msgid "Ожидаем собеседника…"
+msgstr "Waiting for the other party…"
+
+msgid "Принять заявку"
+msgstr "Take the case"
+
+msgid "Объяснить ситуацию и запросить патруль"
+msgstr "Explain the situation and request a patrol"
+
+msgid "●  Входящий"
+msgstr "●  Incoming"
+
+msgid "●  На связи"
+msgstr "●  Connected"
+
+msgid "Итоги смены"
+msgstr "Shift summary"
+
+msgid "Инструктаж"
+msgstr "Briefing"
+
+msgid "Соединение…"
+msgstr "Connecting…"
+
+msgid "Скрыть"
+msgstr "Hide"
+
+msgid "История"
+msgstr "History"
+
+msgid "Скрыть историю звонка"
+msgstr "Hide call history"
+
+msgid "История звонка"
+msgstr "Call history"
+
+msgid "Пропустить обучение"
+msgstr "Skip the tutorial"
+
+msgid "Прими звонок начальника."
+msgstr "Answer the boss's call."
+
+msgid "Завершить"
+msgstr "End"
+
+msgid "Закончить разговор"
+msgstr "End the conversation"
+
+msgid "В шесть утра итоги откроются сами."
+msgstr "At six in the morning the summary opens by itself."
+
+msgid "К упражнению"
+msgstr "To the exercise"
+
+msgid "Вернись к подсказке в приложении."
+msgstr "Go back to the hint in the app."
+
+msgid "Открыть «%s»"
+msgstr "Open “%s”"
+
+msgid "Открой приложение, о котором говорит начальник."
+msgstr "Open the app the boss is talking about."
+
+msgid "Свернуть"
+msgstr "Minimize"
+
+msgid "Причина вызова"
+msgstr "Reason for the call"
+
+msgid "Нужно уточнить причину"
+msgstr "The reason needs clarifying"
+
+msgid "Без заметки"
+msgstr "No note"
+
+msgid "Сохранить заметку"
+msgstr "Save note"
+
+msgid "Заявка с адресом"
+msgstr "Case with an address"
+
+msgid "Нет свободных заявок с адресом"
+msgstr "No free cases with an address"
+
+msgid "Выехать до %s. Работы закончатся около %s."
+msgstr "Dispatch before %s. Work will end around %s."
+
+msgid "Для завершения заявки нужно было выехать до %s."
+msgstr "To complete the case, a crew had to be dispatched before %s."
+
+msgid "Открытая заявка"
+msgstr "Open case"
+
+msgid "Нет открытых заявок с адресом."
+msgstr "No open cases with an address."
+
+msgid "Нет связи, заявка закрыта или рапорт по ней уже отправлен."
+msgstr "No connection, the case is closed, or its report has already been sent."
+
+msgid "Закрыть чат с начальником и пропустить инструктаж?"
+msgstr "Close the chat with the boss and skip the briefing?"
+
+msgid "Завершить ночь со всеми заявками"
+msgstr "Finish the night with all cases"
+
+msgid "Сразу зачтёт все заявки и откроет итоги с максимальной выплатой."
+msgstr "Instantly credits all cases and opens the summary with the maximum payout."
+
+msgid "Ход смены"
+msgstr "Shift progress"
+
+msgid "Звонок начальника перед концом смены"
+msgstr "Boss's call before the end of the shift"
+
+msgid "Смена завершена"
+msgstr "Shift complete"
+
+msgid "Перейти"
+msgstr "Go"
+
+msgid "+15 мин"
+msgstr "+15 min"
+
+msgid "Предпросмотр улучшенной камеры"
+msgstr "Upgraded camera preview"
+
+msgid "Посетитель в плаще"
+msgstr "Visitor in a coat"
+
+msgid "Проверить скример"
+msgstr "Test the scare"
+
+msgid "Домофон · наружная дверь"
+msgstr "Intercom · outer door"
+
+msgid "Режим разработчика"
+msgstr "Developer Mode"
+
+msgid "Ручное сохранение"
+msgstr "Manual save"
+
+msgid "Тестовая смена завершится."
+msgstr "The test shift will end."
+
+msgid "Смена сохранится. Продолжить можно из главного меню."
+msgstr "The shift will be saved. You can continue from the main menu."
+
+msgid "К работе"
+msgstr "Back to work"
+
+msgid "К оплате: "
+msgstr "To pay: "
+
+msgid "Баланс после покупки: "
+msgstr "Balance after purchase: "
+
+msgid "Оформить заказ"
+msgstr "Place order"
+
+msgid "Спросить номер"
+msgstr "Ask for the number"
+
+msgid "Спросить состав заказа"
+msgstr "Ask what is in the order"
+
+msgid "Прогнать"
+msgstr "Run it through"
+
+msgid "К камере"
+msgstr "To the camera"
+
+msgid "Посетитель у входа. Сверь его ответы с заказом в магазине."
+msgstr "A visitor at the entrance. Check their answers against the order in the shop."
+
+msgid "Связь с посетителем прервалась."
+msgstr "The connection with the visitor was lost."
+
+msgid "«Я никуда не уйду. Велели отдать лично в руки». Он остаётся у двери."
+msgstr ""I'm not going anywhere. I was told to hand it over in person." He stays at the door."
+
+msgid "Дальше"
+msgstr "Next"
+
+msgid "Инструктаж · %s · %d/%d"
+msgstr "Briefing · %s · %d/%d"
+
+msgid "Тяжелеют веки. Встань из-за стола и подойди к запасам."
+msgstr "Your eyelids are heavy. Get up from the desk and go to the supplies."
+
+msgid "Встань из-за стола, чтобы попить воды или перекусить."
+msgstr "Get up from the desk to drink some water or have a snack."
+
+msgid "Камера без сигнала: %s. Выберите канал и перезагрузите его."
+msgstr "Camera has no signal: %s. Select the channel and restart it."
+
+msgid "Стук в дверь диспетчерской."
+msgstr "Knocking at the dispatch room door."
+
+msgid "Спустись к генератору, чтобы восстановить питание."
+msgstr "Go down to the generator to restore power."
+
+msgid "Нажми на лестницу, чтобы спуститься к генератору."
+msgstr "Click the stairs to go down to the generator."
+
+msgid "Сбрось нагрузку на учебной панели."
+msgstr "Shed the load on the training panel."
+
+msgid "Выбери причину вызова из списка и сохрани заметку."
+msgstr "Pick the reason for the call from the list and save the note."
+
+msgid "Открой список и выбери бригаду сантехников."
+msgstr "Open the list and choose the plumbing crew."
+
+msgid "Отправь бригаду на адрес."
+msgstr "Send the crew to the address."
+
+msgid "Открой звонок начальника."
+msgstr "Open the boss's call."
+
+msgid "Вернись в «%s», чтобы продолжить."
+msgstr "Go back to “%s” to continue."
+
+msgid "Встань из-за стола и спустись к генератору."
+msgstr "Get up from the desk and go down to the generator."
+
+msgid "Открой чат бригады, чтобы передать ответы Лены."
+msgstr "Open the crew chat to pass on Lena's answers."
+
+msgid "Передай бригаде то, что узнал у Лены."
+msgstr "Pass on to the crew what you learned from Lena."
+
+msgid "Вернись в диспетчерскую к заявке Лены."
+msgstr "Go back to the dispatch room, to Lena's case."
+
+msgid "Открой вкладку «Заявки»."
+msgstr "Open the “Cases” tab."
+
+msgid "Открой заявку о кошке."
+msgstr "Open the case about the cat."
+
+msgid "Можно уточнить детали у Лены перед выездом."
+msgstr "You can ask Lena for details before dispatch."
+
+msgid "Отправь сантехников на вызов."
+msgstr "Send the plumbers to the call."
+
+msgid "Отправлен смайлик"
+msgstr "Emoji sent"
+
+msgid "Запасы"
+msgstr "Supplies"
+
+msgid "Личное сообщение"
+msgstr "Personal message"
+
+msgid "Камера %02d без сигнала"
+msgstr "Camera %02d has no signal"
+
+msgid "Открой канал и перезагрузи камеру."
+msgstr "Open the channel and restart the camera."
+
+msgid " у входа"
+msgstr " at the entrance"
+
+msgid "Курьер ждёт у наружной двери."
+msgstr "The courier is waiting at the outer door."
+
+msgid "АВАРИЙНЫЙ РЕЖИМ · Линия недоступна"
+msgstr "EMERGENCY MODE · Line unavailable"
+
+msgid "РЕЗЕРВНОЕ ПИТАНИЕ · Линия доступна"
+msgstr "BACKUP POWER · Line available"
+
+msgid "\nНа резерве · "
+msgstr "\nOn backup · "
+
+msgid "\nГенератор потерял стабильность."
+msgstr "\nThe generator lost stability."
+
+msgid "\nЛинию перегрузили заявки без исполнителя."
+msgstr "\nUnassigned cases overloaded the line."
+
+msgid "\nСработала защита электрозамка."
+msgstr "\nThe electric lock protection tripped."
+
+msgid "\nГенератор запускается…"
+msgstr "\nThe generator is starting…"
+
+msgid "\nГенератор внизу. Встань из-за стола."
+msgstr "\nThe generator is downstairs. Get up from the desk."
+
+msgid "ЛОМЯТСЯ В ДВЕРЬ ДИСПЕТЧЕРСКОЙ"
+msgstr "SOMEONE IS BREAKING INTO THE DISPATCH ROOM"
+
+msgid "Дверь заперта. Держи её закрытой."
+msgstr "The door is locked. Keep it shut."
+
+msgid "Закрой дверь и удерживай защёлку."
+msgstr "Close the door and hold the latch."
+
+msgid "Удерживай защёлку изнутри."
+msgstr "Hold the latch from inside."
+
+msgid "Подойди к двери и удерживай защёлку изнутри."
+msgstr "Go to the door and hold the latch from inside."
+
+msgid "Закрой и запри"
+msgstr "Close and lock"
+
+msgid "Запри"
+msgstr "Lock"
+
+msgid "%s дверь на камере 02 или удерживай защёлку изнутри."
+msgstr "%s the door on camera 02 or hold the latch from inside."
+
+msgid "Подойди к двери, закрой её и удерживай защёлку."
+msgstr "Go to the door, close it and hold the latch."
+
+msgid "Не удалось создать автосохранение: "
+msgstr "Could not create the autosave: "
+
+msgid "Ночь %d · %s"
+msgstr "Night %d · %s"
+
+msgid "Это заменит предыдущее ручное сохранение."
+msgstr "This will replace the previous manual save."
+
+msgid "Сохранить"
+msgstr "Save"
+
+msgid "Сохранено."
+msgstr "Saved."
+
+msgid "Не удалось сохранить смену."
+msgstr "Could not save the shift."
+
+msgid "СЕАНС ЗАКРЫТ · 06:00 AM · СМЕНА 4 ИЗ 4"
+msgstr "SESSION CLOSED · 06:00 AM · SHIFT 4 OF 4"
+
+msgid "Вы дошли до конца, но впереди еще много тяжелых смен. Ждите указаний. И спасибо!"
+msgstr "You made it to the end, but there are still many hard shifts ahead. Await instructions. And thank you!"
+
+msgid "ВОССТАНОВЛЕНИЕ СЕАНСА…"
+msgstr "RESTORING SESSION…"
+
+msgid "АВАРИЙНЫЙ РЕЖИМ"
+msgstr "EMERGENCY MODE"
+
+msgid "Оснований для выезда патруля нет. Проверьте назначение заявки."
+msgstr "No grounds for a patrol dispatch. Check how the case was assigned."
+
+msgid "Кошка под лестницей — не повод вызывать патруль. Разберитесь своими силами. Не занимайте линию такими вызовами."
+msgstr "A cat under the stairs is no reason to send a patrol. Sort it out yourselves. Don't tie up the line with calls like this."
+
+msgid "Это коммунальная заявка. Направьте дежурную бригаду. Патруль не высылаю."
+msgstr "This is a utilities case. Send the duty crew. I'm not sending a patrol."

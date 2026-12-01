@@ -168,7 +168,7 @@ func _build_taskbar() -> void:
 		d._stand_button = d._button(d.base, d.tr("Get up from the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
 		d._stand_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		d._stand_button.tooltip_text = d.tr("Get up from the desk and look around the room")
-		d._notifications.add_badge(d._stand_button, "Запасы")
+		d._notifications.add_badge(d._stand_button, L10n.t("Запасы"))
 		d._stand_button.set_meta("guide_target", "desktop/stand")
 		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
 		needs_tray.set_meta("guide_target", "desktop/needs")

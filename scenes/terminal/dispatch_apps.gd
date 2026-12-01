@@ -11,11 +11,14 @@ var night: NightOne
 var notifications: DispatchNotifications
 var replies: DispatchReplies
 var personal_inbox: PersonalInbox
-const EMOTES := {
+const _EMOTES_RU := {
 	":smile:": [preload("res://assets/terminal/emotes/smile.png"), "Улыбка"],
 	":sad:": [preload("res://assets/terminal/emotes/sad.png"), "Грусть"],
 	":cry:": [preload("res://assets/terminal/emotes/cry.png"), "Плач"],
 }
+static var EMOTES: Dictionary:
+	get:
+		return L10n.data(&"dispatch_apps.EMOTES", _EMOTES_RU)
 const PERSONAL_MESSAGE_WIDTH := 344.0
 const CALLER_AVATARS := {
 	"feminine": preload("res://assets/terminal/icons/caller_feminine_24.png"),
@@ -83,9 +86,9 @@ func _dispatch() -> void:
 	var layout := TerminalUI.column(_page, 6)
 	if personal_inbox != null:
 		var tabs := TerminalUI.row(layout, 4)
-		var work := TerminalUI.button(tabs, "Заявки", _switch_dispatch_tab.bind(false), "TabButton", "log", 28)
+		var work := TerminalUI.button(tabs, L10n.t("Заявки"), _switch_dispatch_tab.bind(false), "TabButton", "log", 28)
 		work.set_meta("guide_target", "dispatch/work")
-		var personal := TerminalUI.button(tabs, "Личное", _switch_dispatch_tab.bind(true), "TabButton", "chat", 28)
+		var personal := TerminalUI.button(tabs, L10n.t("Личное"), _switch_dispatch_tab.bind(true), "TabButton", "chat", 28)
 		TerminalUI.select(personal if showing_personal else work, "tab")
 		if notifications != null:
 			notifications.add_badge(work, "Dispatch", "", false)
@@ -104,7 +107,7 @@ func _dispatch_cases(parent: Node) -> void:
 	row.resized.connect(func() -> void:
 		queue_panel.custom_minimum_size.x = clampf(row.size.x * 0.21, 190.0, 235.0)
 	)
-	var heading := "Расшифровка" if not transcript_case.is_empty() and transcript_case == selected_case else tr("Conversation")
+	var heading := L10n.t("Расшифровка") if not transcript_case.is_empty() and transcript_case == selected_case else tr("Conversation")
 	var conversation := _section(row, heading, 0, "dispatch/chat")
 	var card := _section(row, tr("Applicant Record"), 208, "dispatch/card")
 	var queue_list := TerminalUI.scrolling(queue)
@@ -115,7 +118,7 @@ func _dispatch_cases(parent: Node) -> void:
 		var name := _caller(record)
 		var subject: String = record.issue if not str(record.issue).is_empty() else record.address
 		if subject.is_empty():
-			subject = "Адрес не указан"
+			subject = L10n.t("Адрес не указан")
 		var marker := TerminalUI.case_marker(record)
 		var caption := "%s, %s, %s, %s" % [name, subject, marker[0], record.time]
 		var item := TerminalUI.button(queue_list, "", _select_case.bind(case_id), "QueueButton", "", 76)
@@ -133,7 +136,7 @@ func _dispatch_cases(parent: Node) -> void:
 		issue.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		issue.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		if session.incoming.get(record.source_id, {}).get("channel") == "call":
-			var phone_tag := TerminalUI.label(subject_row, "Звонок", 12, true)
+			var phone_tag := TerminalUI.label(subject_row, L10n.t("Звонок"), 12, true)
 			phone_tag.add_theme_color_override("font_color", TerminalUI.BLUE)
 		var metadata := TerminalUI.row(lines)
 		metadata.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -144,7 +147,7 @@ func _dispatch_cases(parent: Node) -> void:
 		var deadline := int(record.get("deadline", 0))
 		var stamp := record.time as String
 		if deadline > 0 and record.status != "Closed":
-			stamp = "до " + DispatchSession.format_time(deadline)
+			stamp = L10n.t("до ") + DispatchSession.format_time(deadline)
 		TerminalUI.timestamp(metadata, stamp)
 		item.set_meta("focus_key", "case/" + case_id)
 		item.set_meta("guide_target", "case/" + case_id)
@@ -162,8 +165,8 @@ func _dispatch_cases(parent: Node) -> void:
 	var showing_transcript: bool = from_call and transcript_case == record.id
 	if from_call:
 		var tabs := TerminalUI.row(conversation, 5)
-		var transcript := TerminalUI.button(tabs, "Расшифровка звонка", _switch_case_channel.bind(record.id, true), "TabButton", "phone")
-		var chat := TerminalUI.button(tabs, "Чат", _switch_case_channel.bind(record.id, false), "TabButton", "chat")
+		var transcript := TerminalUI.button(tabs, L10n.t("Расшифровка звонка"), _switch_case_channel.bind(record.id, true), "TabButton", "phone")
+		var chat := TerminalUI.button(tabs, L10n.t("Чат"), _switch_case_channel.bind(record.id, false), "TabButton", "chat")
 		if notifications != null:
 			notifications.add_badge(chat, "Dispatch", "case/" + record.id)
 		TerminalUI.select(transcript if showing_transcript else chat, "tab")
@@ -173,12 +176,12 @@ func _dispatch_cases(parent: Node) -> void:
 		context_name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		context_name.add_theme_color_override("font_color", TerminalUI.BLUE)
 		var source_status := TerminalUI.label(context,
-			"На линии" if session.call.get("source_id") == record.source_id else "Запись звонка", 12)
+			L10n.t("На линии") if session.call.get("source_id") == record.source_id else L10n.t("Запись звонка"), 12)
 		source_status.add_theme_color_override("font_color", TerminalUI.SOFT)
 		_messages(conversation, "transcript/" + record.id, record.call_transcript,
-			"Расшифровка появится после ответа на звонок.", record, true)
+			L10n.t("Расшифровка появится после ответа на звонок."), record, true)
 		if session.call.get("source_id") == record.source_id:
-			TerminalUI.button(conversation, "Вернуться к звонку", _modal.bind("call", {}), "", "phone")
+			TerminalUI.button(conversation, L10n.t("Вернуться к звонку"), _modal.bind("call", {}), "", "phone")
 	else:
 		_case_chat(conversation, record, editable)
 	_case_card(card, record, source, editable)
@@ -190,13 +193,13 @@ func _personal(parent: Node) -> void:
 	var sidebar := _personal_panel(row, Color("#242535"))
 	sidebar.custom_minimum_size.x = 160
 	var contacts := TerminalUI.column(sidebar, 7)
-	var heading := TerminalUI.label(contacts, "Контакты", 13, true)
+	var heading := TerminalUI.label(contacts, L10n.t("Контакты"), 13, true)
 	heading.add_theme_color_override("font_color", Color("#b9acd4"))
 	var thread := _personal_panel(row, Color("#171925"))
 	thread.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var chat := TerminalUI.column(thread, 5)
 	if personal_inbox.messages.is_empty():
-		TerminalUI.muted(chat, "Нет личных сообщений.")
+		TerminalUI.muted(chat, L10n.t("Нет личных сообщений."))
 		return
 	if personal_inbox.is_blue_cat():
 		_blue_cat_card(contacts)
@@ -230,7 +233,7 @@ func _update_personal_thread() -> bool:
 	_personal_state = state
 	TerminalUI.clear(_personal_controls)
 	if personal_inbox.typing:
-		TerminalUI.muted(_personal_controls, personal_inbox.contact_name() + " печатает…", 13)
+		TerminalUI.muted(_personal_controls, personal_inbox.contact_name() + L10n.t(" печатает…"), 13)
 	if not choices.is_empty():
 		var options := HFlowContainer.new()
 		options.add_theme_constant_override("h_separation", 5)
@@ -243,7 +246,7 @@ func _update_personal_thread() -> bool:
 	if personal_inbox.waiting_for_reply:
 		var answers := TerminalUI.row(_personal_controls)
 		for angry in [true, false]:
-			var answer := TerminalUI.button(answers, "Да" if angry else "Нет", personal_inbox.answer.bind(angry), "TabButton")
+			var answer := TerminalUI.button(answers, L10n.t("Да") if angry else L10n.t("Нет"), personal_inbox.answer.bind(angry), "TabButton")
 			answer.custom_minimum_size.x = 88
 	if follow and not _personal_follow_pending:
 		_follow_personal_tail(scroll)
@@ -263,7 +266,7 @@ func _personal_entry(entry: Dictionary) -> void:
 			photo.custom_minimum_size = Vector2(PERSONAL_MESSAGE_WIDTH, 216)
 			body.add_child(photo)
 		else:
-			TerminalUI.emphasis(TerminalUI.button(body, "Открыть фотографию", personal_inbox.open_photo), TerminalUI.BLUE)
+			TerminalUI.emphasis(TerminalUI.button(body, L10n.t("Открыть фотографию"), personal_inbox.open_photo), TerminalUI.BLUE)
 	else:
 		_message_body(body, entry.text)
 	TerminalUI.timestamp(body, entry.time)
@@ -291,7 +294,7 @@ func _blue_cat_card(parent: Node) -> void:
 	card.add_child(portrait)
 	var name := TerminalUI.wrapped(card, PersonalInbox.BLUE_CAT, 15, true)
 	name.add_theme_color_override("font_color", DispatchNotifications.PERSONAL_COLOR)
-	TerminalUI.muted(card, "Добавился сам", 12)
+	TerminalUI.muted(card, L10n.t("Добавился сам"), 12)
 
 
 func _personal_panel(parent: Node, color: Color, inset: int = 10, border: Color = Color("#5a506c")) -> PanelContainer:
@@ -314,12 +317,12 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 		label.add_theme_color_override("font_color", TerminalUI.BLUE)
 	_messages(conversation, "case/" + record.id, record.messages, tr("No messages"), record)
 	if night != null and night.can_call_boss(record.id):
-		TerminalUI.emphasis(TerminalUI.button(conversation, "Перезвонить начальнику", night.call_boss, "", "phone"))
+		TerminalUI.emphasis(TerminalUI.button(conversation, L10n.t("Перезвонить начальнику"), night.call_boss, "", "phone"))
 	if night != null and editable:
 		var options := night.questions(record.id)
 		if not options.is_empty():
 			var prompts := TerminalUI.column(conversation, 3)
-			TerminalUI.muted(prompts, "Уточнения для выезда", 12)
+			TerminalUI.muted(prompts, L10n.t("Уточнения для выезда"), 12)
 			for key in options:
 				var prompt := TerminalUI.button(prompts, options[key][0], night.ask_cat.bind(record.id, key), "", "", 30)
 				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -327,7 +330,7 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 		var resident_prompts := night.resident_prompts(record.id)
 		if not resident_prompts.is_empty():
 			var prompts := TerminalUI.column(conversation, 3)
-			TerminalUI.muted(prompts, "Быстрые вопросы", 12)
+			TerminalUI.muted(prompts, L10n.t("Быстрые вопросы"), 12)
 			for text in resident_prompts:
 				var prompt := TerminalUI.button(prompts, text, night.ask_resident.bind(record.id, text), "", "", 29)
 				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -347,35 +350,35 @@ func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, edi
 	var priority := TerminalUI.case_priority(record)
 	if not priority.is_empty():
 		var deadline := int(record.get("deadline", 0))
-		var timing := "Можно передать утром" if record.priority == "routine" else "До конца смены"
+		var timing := L10n.t("Можно передать утром") if record.priority == "routine" else L10n.t("До конца смены")
 		if deadline > 0:
-			timing = "Отреагировать до " + DispatchSession.format_time(deadline)
+			timing = L10n.t("Отреагировать до ") + DispatchSession.format_time(deadline)
 		_field(fields, priority, timing, "Urgent" if record.priority == "urgent" else "Open")
-	_field(fields, "Заметка диспетчера", record.issue)
-	var note := TerminalUI.button(card, "Заметка", _modal.bind("note", {"id": record.id}), "", "log", 30)
+	_field(fields, L10n.t("Заметка диспетчера"), record.issue)
+	var note := TerminalUI.button(card, L10n.t("Заметка"), _modal.bind("note", {"id": record.id}), "", "log", 30)
 	note.disabled = session.is_ended()
 	note.set_meta("guide_target", "write_note")
 	_field(fields, tr("Case ID / Received"), "%s · %s" % [record.id, record.time])
 	if not source.is_empty():
-		var channel: String = {"call": "Звонок", "service": "Служебная заявка"}.get(source.channel, "Чат")
-		_field(fields, "Источник", "%s · %s" % [channel, source.time])
+		var channel: String = {"call": L10n.t("Звонок"), "service": L10n.t("Служебная заявка")}.get(source.channel, L10n.t("Чат"))
+		_field(fields, L10n.t("Источник"), "%s · %s" % [channel, source.time])
 	var marker := TerminalUI.case_marker(record) if record.status == "Closed" else [tr(record.status), TerminalUI.status_color(record.status)]
 	var status := TerminalUI.column(fields, 2)
 	TerminalUI.muted(status, tr("Case status"), 13)
 	TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
 	_field(fields, tr("Assigned crew"), tr(record.crew) if not record.crew.is_empty() else tr("Unassigned"))
 	var assigned: bool = not str(record.crew).is_empty()
-	var assign := TerminalUI.button(card, "Бригада назначена" if assigned else tr("Send Crew"),
+	var assign := TerminalUI.button(card, L10n.t("Бригада назначена") if assigned else tr("Send Crew"),
 		_modal.bind("assign", {"id": record.id}))
 	assign.set_meta("guide_target", "assign")
 	assign.disabled = not session.can_assign_case(record)
 	if not assign.disabled:
 		TerminalUI.emphasis(assign)
 	if editable and assigned:
-		var crew_chat := TerminalUI.button(card, "Чат бригады", _open_crew_chat.bind(record.crew), "", "chat")
+		var crew_chat := TerminalUI.button(card, L10n.t("Чат бригады"), _open_crew_chat.bind(record.crew), "", "chat")
 		crew_chat.set_meta("guide_target", "crew_chat")
 	if editable and record.address_id.is_empty():
-		var hint := TerminalUI.muted(card, "Адрес не сообщён. Отправить бригаду пока нельзя.", 12)
+		var hint := TerminalUI.muted(card, L10n.t("Адрес не сообщён. Отправить бригаду пока нельзя."), 12)
 		hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 	# The police line is introduced on night two; night one cases are handled by crews alone.
 	if night == null or night is NightTwo or not night.automatic_story:
@@ -383,9 +386,9 @@ func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, edi
 		TerminalUI.emphasis(police, TerminalUI.BLUE)
 		police.disabled = session.dispatch_suspended or not editable
 	if night is NightTwo and editable and not str(record.address_id).is_empty():
-		var call := TerminalUI.button(card, "Позвонить дежурному", _call_about_case.bind(record.id), "", "phone", 30)
+		var call := TerminalUI.button(card, L10n.t("Позвонить дежурному"), _call_about_case.bind(record.id), "", "phone", 30)
 		call.disabled = session.dispatch_suspended or not session.call.is_empty()
-	var closed_label := "Отклонить заявку" if night is NightTwo else tr("Close Case")
+	var closed_label := L10n.t("Отклонить заявку") if night is NightTwo else tr("Close Case")
 	var close := TerminalUI.button(card, closed_label, _modal.bind("close_case", {"id": record.id}))
 	close.disabled = not editable or not str(record.crew).is_empty()
 
@@ -422,11 +425,11 @@ func _crews() -> void:
 			forward.set_meta("guide_target", "crew/forward")
 	var controls := TerminalUI.row(detail)
 	if not session.is_ended() and replies != null:
-		var prompt := "Когда будете на месте?" if crew.status == "En Route" else "Какой у вас статус?"
+		var prompt := L10n.t("Когда будете на месте?") if crew.status == "En Route" else L10n.t("Какой у вас статус?")
 		var question := TerminalUI.button(controls, prompt, replies.ask_crew_question.bind(crew.id, prompt))
 		question.disabled = replies.crew_question_locked(crew.id, prompt)
 		if question.disabled:
-			question.tooltip_text = "Бригада занята. Повтори вопрос чуть позже."
+			question.tooltip_text = L10n.t("Бригада занята. Повтори вопрос чуть позже.")
 	var assign := TerminalUI.button(controls, tr("Assign"), _modal.bind("assign", {"crew": crew.id}))
 	TerminalUI.emphasis(assign)
 	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)
@@ -456,7 +459,7 @@ func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool =
 
 func _directory() -> void:
 	var results := TerminalUI.row(_page)
-	var matches := _section(results, "Адреса из заявок", 280, "directory/addresses")
+	var matches := _section(results, L10n.t("Адреса из заявок"), 280, "directory/addresses")
 	var result_list := TerminalUI.scrolling(matches)
 	var history := _section(results, tr("Address History"), 0, "directory/history")
 	var history_list := TerminalUI.scrolling(history)
@@ -470,7 +473,7 @@ func _directory() -> void:
 		button.set_meta("focus_key", "address/" + id)
 		_selected(button, "queue_row", id == selected_address)
 	if shown.is_empty():
-		TerminalUI.muted(result_list, "Адреса появятся по мере поступления обращений.")
+		TerminalUI.muted(result_list, L10n.t("Адреса появятся по мере поступления обращений."))
 	if selected_address not in shown:
 		selected_address = ""
 	_address_history(history_list)
@@ -558,7 +561,7 @@ func _police() -> void:
 		_field(line, tr("Incident address"), str(latest.address))
 	var follow_up := session.case_by_id(session.incoming.get(NightTwo.SUBSTATION_CHECK, {}).get("case_id", ""))
 	if follow_up.get("status") == "Open":
-		TerminalUI.emphasis(TerminalUI.button(line, "Заявка на проверку генератора", _open_case.bind(follow_up.id)), TerminalUI.BLUE)
+		TerminalUI.emphasis(TerminalUI.button(line, L10n.t("Заявка на проверку генератора"), _open_case.bind(follow_up.id)), TerminalUI.BLUE)
 
 
 func _end_of_shift() -> void:
@@ -569,43 +572,43 @@ func _end_of_shift() -> void:
 		heading.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		var third := night as NightThree
 		var interrupted := third != null and third.death_minute != -1
-		var title := "Диспетчер погиб" if interrupted else "Ночь %d завершена" % night.shop.shift
+		var title := L10n.t("Диспетчер погиб") if interrupted else L10n.t("Ночь %d завершена") % night.shop.shift
 		var end_time := DispatchSession.format_time(third.death_minute) if interrupted else "06:00 AM"
 		TerminalUI.label(heading, title, 28, true)
 		TerminalUI.muted(heading, session.date + "   12:00 AM – " + end_time, 13)
 		var pay := TerminalUI.column(summary, 3)
-		TerminalUI.label(pay, "Выплата за смену", 14, true)
+		TerminalUI.label(pay, L10n.t("Выплата за смену"), 14, true)
 		var wage := TerminalUI.status_label(pay, night.shop.money(night.summary_wage),
 			"Verified" if night.summary_wage > 0 else "Closed", 24)
 		wage.autowrap_mode = TextServer.AUTOWRAP_OFF
 		if night is NightTwo and (night as NightTwo).service_bonus() > 0:
-			TerminalUI.muted(pay, "Проверка генератора · +%s" % night.shop.money((night as NightTwo).service_bonus()), 12)
-		TerminalUI.label(layout, "Выполнено заявок · %d из %d" % [night.score, night.incidents().size()], 17, true)
+			TerminalUI.muted(pay, L10n.t("Проверка генератора · +%s") % night.shop.money((night as NightTwo).service_bonus()), 12)
+		TerminalUI.label(layout, L10n.t("Выполнено заявок · %d из %d") % [night.score, night.incidents().size()], 17, true)
 		var report := TerminalUI.column(layout, 4)
 		for event: Dictionary in night.incidents():
 			var completed: bool = night.outcomes.get(event.id, false)
 			var case_id: String = session.incoming.get(event.id, {}).get("case_id", "")
 			var record := session.case_by_id(case_id)
-			var result := "Не решена" if interrupted else "Не решена до 6:00 AM"
+			var result := L10n.t("Не решена") if interrupted else L10n.t("Не решена до 6:00 AM")
 			var color := "Unverified"
 			if record.get("resolution") == "wrong_crew":
-				result = "Неверная бригада"
+				result = L10n.t("Неверная бригада")
 				color = "Declined"
 			elif record.get("resolution") == "handoff":
-				result = "В следующую смену"
+				result = L10n.t("В следующую смену")
 				color = "Connected"
 			elif record.get("resolution") == "expired":
-				result = "Просрочена"
+				result = L10n.t("Просрочена")
 				color = "Declined"
 			if completed:
-				result = "Отклонён" if event.id == NightTwo.FALSE_CALL else "Выполнено"
+				result = L10n.t("Отклонён") if event.id == NightTwo.FALSE_CALL else L10n.t("Выполнено")
 				color = "Declined" if event.id == NightTwo.FALSE_CALL else "Verified"
 			elif night.outcomes.has(event.id) and record.get("resolution") != "wrong_crew" \
 					and (record.get("resolution") != "expired" or event.id == NightTwo.PIZZA):
-				result = "Заявительница погибла" if event.id == NightTwo.PIZZA else "Неудачный выезд"
+				result = L10n.t("Заявительница погибла") if event.id == NightTwo.PIZZA else L10n.t("Неудачный выезд")
 				color = "Declined"
 			elif record.get("status") == "Closed" and not record.has("resolution"):
-				result = "Закрыто без результата"
+				result = L10n.t("Закрыто без результата")
 				color = "Closed"
 			var line := TerminalUI.row(TerminalUI.panel(report, "status_bar", 5, 5), 12)
 			var issue := TerminalUI.label(line, event.issue, 15, true)
@@ -613,7 +616,7 @@ func _end_of_shift() -> void:
 			var status := TerminalUI.status_label(line, result, color, 14)
 			status.autowrap_mode = TextServer.AUTOWRAP_OFF
 			status.custom_minimum_size.x = 245
-			var open := TerminalUI.button(line, "Открыть", _open_case.bind(case_id), "", "", 27)
+			var open := TerminalUI.button(line, L10n.t("Открыть"), _open_case.bind(case_id), "", "", 27)
 			open.custom_minimum_size.x = 92
 			open.disabled = case_id.is_empty()
 		var actions := TerminalUI.row(layout, 8)
@@ -623,21 +626,21 @@ func _end_of_shift() -> void:
 		secondary.add_theme_constant_override("h_separation", 8)
 		actions.add_child(secondary)
 		var has_next_night := not interrupted and night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT
-		TerminalUI.button(secondary, "Журнал смены", _open_app.bind("Shift Log"), "", "log")
+		TerminalUI.button(secondary, L10n.t("Журнал смены"), _open_app.bind("Shift Log"), "", "log")
 		if has_next_night:
-			TerminalUI.button(secondary, "Закупки к смене", _open_app.bind("Shop"), "", "cart")
+			TerminalUI.button(secondary, L10n.t("Закупки к смене"), _open_app.bind("Shop"), "", "cart")
 		if personal_inbox != null and not personal_inbox.messages.is_empty():
-			TerminalUI.emphasis(TerminalUI.button(secondary, "Личные сообщения", _open_personal), TerminalUI.BLUE)
-		TerminalUI.button(secondary, "В главное меню", _modal.bind("night_return", {}))
+			TerminalUI.emphasis(TerminalUI.button(secondary, L10n.t("Личные сообщения"), _open_personal), TerminalUI.BLUE)
+		TerminalUI.button(secondary, L10n.t("В главное меню"), _modal.bind("night_return", {}))
 		if has_next_night:
-			var next := TerminalUI.button(actions, "Начать ночь %d" % (night.shop.shift + 1),
+			var next := TerminalUI.button(actions, L10n.t("Начать ночь %d") % (night.shop.shift + 1),
 				_modal.bind("next_night", {}), "TabButton", "", 48)
 			next.custom_minimum_size.x = 216
 			next.add_theme_font_size_override("font_size", 17)
 			next.set_meta("focus_key", "next_night")
 			TerminalUI.select(next, "tab", TerminalUI.GREEN)
 		elif not interrupted:
-			var finale := TerminalUI.button(actions, "Конец демо", _modal.bind("demo_end", {}), "TabButton", "", 48)
+			var finale := TerminalUI.button(actions, L10n.t("Конец демо"), _modal.bind("demo_end", {}), "TabButton", "", 48)
 			finale.custom_minimum_size.x = 216
 			finale.add_theme_font_size_override("font_size", 17)
 			finale.set_meta("focus_key", "demo_end")
@@ -704,7 +707,7 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		if (channel == "police" or channel.begins_with("crew/")) and not session.case_by_id(linked_case).is_empty():
 			var link := LinkButton.new()
 			link.text = linked_case
-			link.tooltip_text = "Открыть заявку " + linked_case
+			link.tooltip_text = L10n.t("Открыть заявку ") + linked_case
 			link.focus_mode = Control.FOCUS_ALL
 			link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			link.add_theme_font_override("font", TerminalUI.BOLD)

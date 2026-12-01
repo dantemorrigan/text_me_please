@@ -11,7 +11,7 @@ const DITCH_MINUTE := 273
 const DELIVERY_WAIT_MINUTES := 44
 const ENTRANCE_GRACE_MINUTES := 8
 
-const REQUESTS := [
+const _REQUESTS_RU := [
 	{"id": "n4-entrance", "minute": FIRST_REQUEST, "name": "Джулия Кент", "avatar": "feminine", "address": "cedar-43",
 		"street": "Сидар-стрит, 43", "unit": "Второй подъезд", "issue": "Нет света у входа",
 		"crew": "Electric 01",
@@ -39,8 +39,10 @@ const REQUESTS := [
 		"text": "Лейк-роуд, 58, за остановкой. Из кювета светят фары. С дороги машины не видно. Мне спуститься посмотреть?",
 		"expiry": "Сторож вызвал патруль напрямую. Ждать бригаду он больше не будет."},
 ]
-
-const REQUEST_QUESTIONS := {
+static var REQUESTS: Array:
+	get:
+		return L10n.data(&"night_four.REQUESTS", _REQUESTS_RU)
+const _REQUEST_QUESTIONS_RU := {
 	"n4-entrance": [
 		["Что ещё перестало работать?", "Только наружный фонарь. Домофон и лампы внутри работают.",
 			"Передать, какой свет пропал", "Погас наружный фонарь. Домофон и лампы внутри работают.", true],
@@ -63,8 +65,10 @@ const REQUEST_QUESTIONS := {
 		["Вы видели, как машина съехала?", "Нет. Я вышел на крыльцо, когда услышал, как кто-то позвал. Имени я не разобрал."],
 	],
 }
-
-const FOURTH_BRIEF := [
+static var REQUEST_QUESTIONS: Dictionary:
+	get:
+		return L10n.data(&"night_four.REQUEST_QUESTIONS", _REQUEST_QUESTIONS_RU)
+const _FOURTH_BRIEF_RU := [
 	{"line": "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок.",
 		"app": "Dispatch", "label": "Очередь заявок", "steps": [
 			{"target": "dispatch/queue", "tip": "У срочных заявок указан срок. Если помощь нужна сразу, разбери их в первую очередь."},
@@ -74,6 +78,9 @@ const FOURTH_BRIEF := [
 			{"target": "camera/0", "tip": "Когда у входа кто-то есть, здесь появится «Домофон». Ответы сверяй в «Моих заказах». Если сомневаешься, вызови патруль."},
 		]},
 ]
+static var FOURTH_BRIEF: Array:
+	get:
+		return L10n.data(&"night_four.FOURTH_BRIEF", _FOURTH_BRIEF_RU)
 var _entry_visit: Dictionary = {}
 
 
@@ -95,8 +102,8 @@ func resident_questions(source_id: String) -> Array:
 
 func checkpoints() -> Dictionary:
 	var points := super.checkpoints()
-	points[SCHEDULED_OUTAGE_MINUTE] = "Сбой питания"
-	points[FINAL_MESSAGE_MINUTE] = "Сообщение Мистера Синего Кота"
+	points[SCHEDULED_OUTAGE_MINUTE] = L10n.t("Сбой питания")
+	points[FINAL_MESSAGE_MINUTE] = L10n.t("Сообщение Мистера Синего Кота")
 	return points
 
 
@@ -301,7 +308,7 @@ func _dispatch_arrived(action: Dictionary) -> void:
 		return
 	if action.service == "police":
 		outcomes[DITCH] = true
-		_finish_police_visit(action, "По адресу машины нет. Нашли старое ограждение и отражатель. Сторож говорит, что вы попросили его вернуться к дороге. Он уверен, что с вами уже говорил прошлой зимой.")
+		_finish_police_visit(action, L10n.t("По адресу машины нет. Нашли старое ограждение и отражатель. Сторож говорит, что вы попросили его вернуться к дороге. Он уверен, что с вами уже говорил прошлой зимой."))
 		session.settle_case(action.case_id, "resolved")
 	else:
-		_fail_crew_dispatch(action, "Мы не видим машину с дороги. Если там пострадавшие, нужен патруль. Возвращаемся.")
+		_fail_crew_dispatch(action, L10n.t("Мы не видим машину с дороги. Если там пострадавшие, нужен патруль. Возвращаемся."))

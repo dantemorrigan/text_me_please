@@ -5,7 +5,10 @@ signal typing_changed(thread: String, speaker: String)
 signal crew_question_unlocked(crew_id: String)
 
 const POLICE_TAG := "police-desk"
-const POLICE_PROMPTS := ["Как запросить выезд?", "Какой статус рапорта?"]
+const _POLICE_PROMPTS_RU := ["Как запросить выезд?", "Какой статус рапорта?"]
+static var POLICE_PROMPTS: Array:
+	get:
+		return L10n.data(&"dispatch_replies.POLICE_PROMPTS", _POLICE_PROMPTS_RU)
 const CREW_REPEAT_WINDOW_MS := 10_000
 const CREW_REPEAT_LIMIT := 3
 const CREW_QUESTION_COOLDOWN := 12.0
@@ -104,7 +107,7 @@ func _on_call() -> void:
 		return
 	_police_needs_location.erase("phone")
 	session.connect_call()
-	_queue_police_phone_reply(str(serial), "Дежурный Фоллсборо. Слушаю вас. Что случилось?")
+	_queue_police_phone_reply(str(serial), L10n.t("Дежурный Фоллсборо. Слушаю вас. Что случилось?"))
 
 
 func _on_message(channel: String, target: String, text: String) -> void:
@@ -113,7 +116,7 @@ func _on_message(channel: String, target: String, text: String) -> void:
 		"case":
 			_reply_to_case(target, line)
 		"crew":
-			var reply := "Мы уже ответили. Дай нам немного времени, сами сообщим, если что-то изменится." \
+			var reply := L10n.t("Мы уже ответили. Дай нам немного времени, сами сообщим, если что-то изменится.") \
 				if crew_question_locked(target, text) else _crew_reply(target, line)
 			_queue_chat("crew/" + target, tr(target), "Crew", reply, {"reference_case": session.crew_case_context(target)})
 		"police":
@@ -136,7 +139,7 @@ func _reply_to_case(id: String, line: String) -> void:
 		if not answers.is_empty():
 			_queue_chat("case/" + id, speaker, "Resident", " ".join(answers))
 			return
-	var role := "Начальник" if source_id.ends_with("-chat") and source_id.begins_with("n1-") else "Resident"
+	var role := L10n.t("Начальник") if source_id.ends_with("-chat") and source_id.begins_with("n1-") else "Resident"
 	_queue_chat("case/" + id, speaker, role, _resident_reply(record, line))
 
 
@@ -146,13 +149,13 @@ func _acknowledge_crew_details(crew_id: String, case_id: String, reveals_special
 	if action.is_empty():
 		return
 	var specialist := night.specialist_for_case(case_id) if reveals_specialty and night != null else ""
-	var text := "Приняли. Учтём на месте."
+	var text := L10n.t("Приняли. Учтём на месте.")
 	var route := {"crew_case": case_id}
 	if specialist == crew_id:
-		text = "Приняли. Это по нашей части. Учтём детали на месте."
+		text = L10n.t("Приняли. Это по нашей части. Учтём детали на месте.")
 	elif not specialist.is_empty():
-		var departure := "Разворачиваемся." if action.state == "en_route" else "Возвращаемся на базу."
-		text = "По уточнению вижу, что это не по нашей части. Нужна бригада «%s». %s" % [tr(specialist), departure]
+		var departure := L10n.t("Разворачиваемся.") if action.state == "en_route" else L10n.t("Возвращаемся на базу.")
+		text = L10n.t("По уточнению вижу, что это не по нашей части. Нужна бригада «%s». %s") % [tr(specialist), departure]
 		route.wrong_crew = true
 		action.crew_review_pending = true
 	if not specialist.is_empty():
@@ -251,9 +254,9 @@ func _resident_reply(record: Dictionary, line: String) -> String:
 	var address: String = record.get("address", "")
 	var unit: String = record.get("unit", "")
 	if source_id in ["n1-briefing-chat", "n1-debrief-chat"]:
-		return "Я у телефона. Нажми «Перезвонить начальнику», чтобы мы договорили."
+		return L10n.t("Я у телефона. Нажми «Перезвонить начальнику», чтобы мы договорили.")
 	if P.has(line, P.THANKS):
-		return "Спасибо, что ответили. Я на связи."
+		return L10n.t("Спасибо, что ответили. Я на связи.")
 	if source_id == NightOne.CAT:
 		var keys := P.cat_questions(line)
 		if not keys.is_empty():
@@ -263,26 +266,26 @@ func _resident_reply(record: Dictionary, line: String) -> String:
 		if not answer.is_empty():
 			return answer
 	if P.has(line, P.LOCATION) and not address.is_empty():
-		return "%s. %s." % [address, unit] if not unit.is_empty() else "Адрес: %s." % address
+		return "%s. %s." % [address, unit] if not unit.is_empty() else L10n.t("Адрес: %s.") % address
 	if P.has(line, P.ETA):
 		var crew_id: String = record.get("crew", "")
 		if not crew_id.is_empty():
-			return "Я жду у указанного места. Напишите, если бригада не сможет меня найти."
-		return "Я пока никого не вижу. Скажите, когда отправите бригаду."
-	if P.has(line, ["жд", "подожд", "остава", "остань", "встрет"]):
-		return "Хорошо, останусь на месте и встречу бригаду."
+			return L10n.t("Я жду у указанного места. Напишите, если бригада не сможет меня найти.")
+		return L10n.t("Я пока никого не вижу. Скажите, когда отправите бригаду.")
+	if P.has(line, P.WAIT):
+		return L10n.t("Хорошо, останусь на месте и встречу бригаду.")
 	if P.has(line, P.UTILITY):
 		match source_id:
-			"n1-light": return "Свет пропал на площадке второго этажа. В квартирах он есть."
-			"n1-entrance": return "Мигает фонарь снаружи, у входа во второй подъезд."
-			"n1-leak": return "Течёт из трубы под раковиной в прачечной. Пока подставила ведро."
-			"n1-water": return "Горячая вода есть, холодной нет и у меня, и у соседки."
-			"n1-breaker": return "Обогреватель отключил. Автомат больше не трогаю."
+			"n1-light": return L10n.t("Свет пропал на площадке второго этажа. В квартирах он есть.")
+			"n1-entrance": return L10n.t("Мигает фонарь снаружи, у входа во второй подъезд.")
+			"n1-leak": return L10n.t("Течёт из трубы под раковиной в прачечной. Пока подставила ведро.")
+			"n1-water": return L10n.t("Горячая вода есть, холодной нет и у меня, и у соседки.")
+			"n1-breaker": return L10n.t("Обогреватель отключил. Автомат больше не трогаю.")
 	if P.has(line, P.GREETING):
-		return "Здравствуйте. Я на связи. Что уточнить?"
+		return L10n.t("Здравствуйте. Я на связи. Что уточнить?")
 	if source_id == NightOne.CAT:
-		return "Я у лестницы, Плюша всё ещё под ней. Что вам уточнить?"
-	return "Я на связи. Можете спросить конкретнее про место или про саму неисправность?"
+		return L10n.t("Я у лестницы, Плюша всё ещё под ней. Что вам уточнить?")
+	return L10n.t("Я на связи. Можете спросить конкретнее про место или про саму неисправность?")
 
 
 func _crew_reply(id: String, line: String) -> String:
@@ -293,26 +296,26 @@ func _crew_reply(id: String, line: String) -> String:
 			for action in session.dispatch_actions:
 				if action.responder == id and action.service == "crew" and action.state == "en_route":
 					if P.has(line, P.ETA):
-						return "Едем на %s. Осталось примерно %d мин." % [address, maxi(1, action.arrival_minute - session.minute)]
+						return L10n.t("Едем на %s. Осталось примерно %d мин.") % [address, maxi(1, action.arrival_minute - session.minute)]
 					break
 			if P.has(line, P.LOCATION):
-				return "Едем по адресу %s." % address
-			return "Приняли. Сейчас в пути, сообщим по прибытии."
+				return L10n.t("Едем по адресу %s.") % address
+			return L10n.t("Приняли. Сейчас в пути, сообщим по прибытии.")
 		"On Site":
-			return "Мы на месте, %s. Осматриваемся, результат сообщим в чат." % address
+			return L10n.t("Мы на месте, %s. Осматриваемся, результат сообщим в чат.") % address
 		"Returning":
-			return "Возвращаемся на базу. Сообщим, когда освободимся."
-	return "Мы на базе и свободны. Если нужен выезд, назначьте заявку."
+			return L10n.t("Возвращаемся на базу. Сообщим, когда освободимся.")
+	return L10n.t("Мы на базе и свободны. Если нужен выезд, назначьте заявку.")
 
 
 func _police_reply(line: String, channel: String = "chat") -> String:
 	if line == P.normalize(POLICE_PROMPTS[0]):
-		return "Откройте «Передать вызов» на линии полиции. Выберите заявку с адресом и укажите срочность."
+		return L10n.t("Откройте «Передать вызов» на линии полиции. Выберите заявку с адресом и укажите срочность.")
 	var record := _referenced_case(line)
 	if record.get("status") == "Closed":
 		_police_needs_location.erase(channel)
-		return "Заявка %s уже закрыта. Запрос на выезд по ней не принимаю." % record.id
-	if P.has(line, ["статус", "рапорт", "отмен"]) or line.contains("где патруль"):
+		return L10n.t("Заявка %s уже закрыта. Запрос на выезд по ней не принимаю.") % record.id
+	if P.has(line, P.POLICE_STATUS) or P.WHERE_PATROL.any(func(phrase: String) -> bool: return line.contains(phrase)):
 		if not session.police_reports.is_empty():
 			var report := session.police_reports[0]
 			if not record.is_empty():
@@ -321,9 +324,9 @@ func _police_reply(line: String, channel: String = "chat") -> String:
 						report = entry
 						break
 				if report.case_id != record.id:
-					return "По заявке %s рапорта ещё нет." % record.id
-			return "Рапорт %s. Статус: %s." % [report.id, tr(report.status)]
-		return "На линии пока нет рапортов."
+					return L10n.t("По заявке %s рапорта ещё нет.") % record.id
+			return L10n.t("Рапорт %s. Статус: %s.") % [report.id, tr(report.status)]
+		return L10n.t("На линии пока нет рапортов.")
 	var refusal := P.police_refusal(line, record.get("source_id", ""))
 	if not refusal.is_empty():
 		_police_needs_location.erase(channel)
@@ -332,16 +335,16 @@ func _police_reply(line: String, channel: String = "chat") -> String:
 		var missing_address := not _has_house_number(line) and str(record.get("address", "")).is_empty()
 		_police_needs_location[channel] = missing_address
 		if missing_address:
-			return "Понял, есть угроза. Назовите улицу, номер дома и где именно это происходит."
-		return "Адрес есть. Передайте срочный рапорт с адресом и что происходит, чтобы я мог направить патруль."
+			return L10n.t("Понял, есть угроза. Назовите улицу, номер дома и где именно это происходит.")
+		return L10n.t("Адрес есть. Передайте срочный рапорт с адресом и что происходит, чтобы я мог направить патруль.")
 	if _police_needs_location.get(channel, false) and _has_house_number(line):
 		_police_needs_location.erase(channel)
-		return "Номер дома записал. Укажите улицу и детали в срочном рапорте, чтобы направить патруль."
+		return L10n.t("Номер дома записал. Укажите улицу и детали в срочном рапорте, чтобы направить патруль.")
 	if P.has(line, P.THANKS):
-		return "Принято. Дежурный на связи."
+		return L10n.t("Принято. Дежурный на связи.")
 	if channel == "phone":
-		return "Слушаю вас. Что нужно передать дежурному?"
-	return "Дежурный Фоллсборо. Назовите адрес и объясните, что произошло и нужна ли помощь полиции."
+		return L10n.t("Слушаю вас. Что нужно передать дежурному?")
+	return L10n.t("Дежурный Фоллсборо. Назовите адрес и объясните, что произошло и нужна ли помощь полиции.")
 
 
 func _referenced_case(line: String) -> Dictionary:
@@ -350,7 +353,7 @@ func _referenced_case(line: String) -> Dictionary:
 		var name := P.normalize(record.name)
 		if phrase.contains(" " + P.normalize(record.id) + " ") or (not name.is_empty() and phrase.contains(" " + name + " ")):
 			return record
-	if session.incoming.has(NightOne.CAT) and P.has(line, ["лена", "лены", "лене", "лену", "леной"]):
+	if session.incoming.has(NightOne.CAT) and P.has(line, P.CAT_OWNER):
 		return session.case_by_id(session.incoming[NightOne.CAT].case_id)
 	return {}
 

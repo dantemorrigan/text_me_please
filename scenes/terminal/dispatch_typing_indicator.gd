@@ -34,7 +34,7 @@ func update_thread(id: String, speaker: String) -> void:
 		return
 	if not visible:
 		_elapsed = 0.0
-	_label.text = "%s печатает" % speaker
+	_label.text = L10n.t("%s печатает") % speaker
 	show()
 	set_process(true)
 

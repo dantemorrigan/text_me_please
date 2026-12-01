@@ -11,12 +11,27 @@ const SUBSTATION_CHECK := "n2-substation-check"
 const SPARKS := "n2-sparks"
 const ROOF := "n2-roof"
 const FALSE_CALL := "n2-false"
-const PIZZA_RESCUED := "Эмили жива. Патруль вывел её из квартиры и передал медикам. Мужчина задержан."
-const PIZZA_LOST := "Сидар-стрит, 18. Наряд выехал после звонка соседей. Эмили Рид погибла. Нам понадобится запись разговора."
-const SUBSTATION_CLEARED := "Рэй Купер в безопасности. Площадка свободна. Направьте электриков проверить генератор на Бёрч-стрит, 24."
-const SUBSTATION_TASK := "Проверка генератора после выезда полиции"
+const _PIZZA_RESCUED_RU := "Эмили жива. Патруль вывел её из квартиры и передал медикам. Мужчина задержан."
+static var PIZZA_RESCUED: String:
+	get:
+		return L10n.data(&"night_two.PIZZA_RESCUED", _PIZZA_RESCUED_RU)
+const _PIZZA_LOST_RU := "Сидар-стрит, 18. Наряд выехал после звонка соседей. Эмили Рид погибла. Нам понадобится запись разговора."
+static var PIZZA_LOST: String:
+	get:
+		return L10n.data(&"night_two.PIZZA_LOST", _PIZZA_LOST_RU)
+const _SUBSTATION_CLEARED_RU := "Рэй Купер в безопасности. Площадка свободна. Направьте электриков проверить генератор на Бёрч-стрит, 24."
+static var SUBSTATION_CLEARED: String:
+	get:
+		return L10n.data(&"night_two.SUBSTATION_CLEARED", _SUBSTATION_CLEARED_RU)
+const _SUBSTATION_TASK_RU := "Проверка генератора после выезда полиции"
+static var SUBSTATION_TASK: String:
+	get:
+		return L10n.data(&"night_two.SUBSTATION_TASK", _SUBSTATION_TASK_RU)
 const SERVICE_BONUS := 500
-const LEGACY_SUBSTATION_MESSAGE := "Рэй Купер в безопасности. Проверьте оборудование после инцидента. Для этого обращения направьте электриков."
+const _LEGACY_SUBSTATION_MESSAGE_RU := "Рэй Купер в безопасности. Проверьте оборудование после инцидента. Для этого обращения направьте электриков."
+static var LEGACY_SUBSTATION_MESSAGE: String:
+	get:
+		return L10n.data(&"night_two.LEGACY_SUBSTATION_MESSAGE", _LEGACY_SUBSTATION_MESSAGE_RU)
 const LOAD_MONITOR_MINUTE := 166
 const OVERLOAD_GRACE_MINUTES := 9
 const SCHEDULED_OUTAGE_MINUTE := 194
@@ -35,7 +50,7 @@ const SLEEPER_MINUTE := 274
 const PHOTO_MINUTE := 346
 const PIZZA_WINDOW := 86
 const VISITOR_DIR := "res://assets/terminal/cameras/feeds/"
-const CASES := [
+const _CASES_RU := [
 	{"id": PIZZA, "minute": 48, "name": "Эмили Рид", "avatar": "feminine", "address": "cedar-18",
 		"street": "Сидар-стрит, 18", "unit": "Квартира 2Б", "phone": true, "voice": "female",
 		"issue": "Странный заказ пиццы", "priority": "urgent", "window": PIZZA_WINDOW, "police": true,
@@ -56,7 +71,10 @@ const CASES := [
 		"done": "Искры прекратились. Электрики проверили тамбур. Из холла все вышли.",
 		"expiry": "Дежурный здания вывел жильцов и закрыл вход. Аварийный выезд по этой заявке уже не нужен."},
 ]
-const QUESTIONS := {
+static var CASES: Array:
+	get:
+		return L10n.data(&"night_two.CASES", _CASES_RU)
+const _QUESTIONS_RU := {
 	SPARKS: [
 		["Вы видите дым или огонь?", "Огня нет. Пахнет горелым, искрит только в тамбуре.",
 			"Передать обстановку у щитка", "Открытого огня не видно, искрит щиток у входа.", true],
@@ -82,7 +100,10 @@ const QUESTIONS := {
 		["У вас авария или кому-то нужна помощь?", "Нет. Я просто хочу виски. Ну так что?"],
 	],
 }
-const TRAINING := [
+static var QUESTIONS: Dictionary:
+	get:
+		return L10n.data(&"night_two.QUESTIONS", _QUESTIONS_RU)
+const _TRAINING_RU := [
 	{"line": "И снова привет. Сегодня у тебя ещё и линия полиции. Если есть угроза людям, связывайся с ними: укажи адрес и объясни, что происходит.",
 		"app": "Police Line", "label": "Линия полиции", "steps": [
 			{"target": "police/chat", "tip": "Здесь переписка с дежурным. Он ответит на вопросы и скажет, какие детали нужны."},
@@ -110,7 +131,9 @@ const TRAINING := [
 			{"target": "desktop/stand", "tip": "Спустись к генератору и попробуй сброс нагрузки и ручной запуск.", "action": "practice_generator"},
 		]},
 ]
-
+static var TRAINING: Array:
+	get:
+		return L10n.data(&"night_two.TRAINING", _TRAINING_RU)
 var johnny_angry := false
 var outage := false
 var overload_since := -1
@@ -151,15 +174,15 @@ func resident_questions(source_id: String) -> Array:
 func referral_reason(case_id: String) -> String:
 	match session.case_by_id(case_id).get("source_id", ""):
 		PIZZA:
-			return "Звонок в аварийную службу с заказом пиццы. Заявительница просит как можно скорее приехать к её квартире."
+			return L10n.t("Звонок в аварийную службу с заказом пиццы. Заявительница просит как можно скорее приехать к её квартире.")
 		SUBSTATION:
-			return "Посторонний в работающей генераторной будке. Свидетель сообщает о попытке нападения."
+			return L10n.t("Посторонний в работающей генераторной будке. Свидетель сообщает о попытке нападения.")
 	return super.referral_reason(case_id)
 
 
 func incident_reason(case_id: String) -> String:
 	if session.case_by_id(case_id).get("source_id") == SUBSTATION_CHECK:
-		return "Проверка генератора после выезда полиции"
+		return L10n.t("Проверка генератора после выезда полиции")
 	return super.incident_reason(case_id)
 
 
@@ -189,8 +212,8 @@ func _shift_pay() -> int:
 
 
 func checkpoints() -> Dictionary:
-	return {STRANGER_MINUTE: "Стук в наружную дверь", SCHEDULED_OUTAGE_MINUTE: "Сбой питания",
-		SLEEPER_MINUTE: "Человек в коридоре", PHOTO_MINUTE: "Личное вложение"}
+	return {STRANGER_MINUTE: L10n.t("Стук в наружную дверь"), SCHEDULED_OUTAGE_MINUTE: L10n.t("Сбой питания"),
+		SLEEPER_MINUTE: L10n.t("Человек в коридоре"), PHOTO_MINUTE: L10n.t("Личное вложение")}
 
 
 func snapshot() -> Dictionary:
@@ -256,7 +279,7 @@ func _scenario_tick(now: int) -> void:
 	if not pizza.is_empty() and not outcomes.has(PIZZA):
 		var elapsed: int = now - int(session.incoming[PIZZA].minute)
 		if elapsed == 24 and session.call.get("source_id") == PIZZA:
-			session.add_call_line("Resident", "Мне надо положить трубку. Адрес вы записали?")
+			session.add_call_line("Resident", L10n.t("Мне надо положить трубку. Адрес вы записали?"))
 			session.end_call()
 		var police_requested := session.has_active_police_report(pizza.id)
 		if (elapsed >= PIZZA_WINDOW and not police_requested) or (pizza.status == "Closed" and elapsed >= 35):
@@ -266,7 +289,7 @@ func _scenario_tick(now: int) -> void:
 	if automatic_story and now == 318:
 		var sparks := _record_for(SPARKS)
 		if sparks.get("status") == "Open":
-			session.receive_chat(SPARKS, {}, "Я обошла дом и постучала соседям в окна. Они выходят через задний подъезд. У главного всё ещё искрит.")
+			session.receive_chat(SPARKS, {}, L10n.t("Я обошла дом и постучала соседям в окна. Они выходят через задний подъезд. У главного всё ещё искрит."))
 	_check_line_load(now)
 	if (recovery_at != -1 and now >= recovery_at) or (fallback_at != -1 and now >= fallback_at):
 		_restore_power()
@@ -275,7 +298,7 @@ func _scenario_tick(now: int) -> void:
 		_start_stranger(now)
 	elif stranger_until > now and not _stranger_breached and surveillance.door_state(0) != SurveillanceSystem.Door.LOCKED:
 		if now == stranger_until - 13 and _reinforced_lock("street") and surveillance.door_state(0) == SurveillanceSystem.Door.CLOSED:
-			session.notice.emit("Cameras", "channel/0", "Замок выдержал", "Усиленная защёлка удержала наружную дверь. Лучше запереться.")
+			session.notice.emit("Cameras", "channel/0", L10n.t("Замок выдержал"), L10n.t("Усиленная защёлка удержала наружную дверь. Лучше запереться."))
 		elif now == stranger_until - (5 if _reinforced_lock("street") else 13):
 			if surveillance.door_state(0) == SurveillanceSystem.Door.OPEN:
 				_door_changed(&"street", SurveillanceSystem.Door.OPEN)
@@ -292,11 +315,11 @@ func _scenario_tick(now: int) -> void:
 		sleeper_police_at = -1
 		if sleeper_until != -1:
 			_clear_sleeper("")
-			session.add_police_message("Police Desk", "Патруль разбудил мужчину и предложил отвезти его в ночлежку. Коридор свободен.")
+			session.add_police_message("Police Desk", L10n.t("Патруль разбудил мужчину и предложил отвезти его в ночлежку. Коридор свободен."))
 		else:
-			session.add_police_message("Police Desk", "Патруль осмотрел коридор. К нашему приезду он уже был пуст.")
+			session.add_police_message("Police Desk", L10n.t("Патруль осмотрел коридор. К нашему приезду он уже был пуст."))
 	elif sleeper_until != -1 and now >= sleeper_until:
-		_clear_sleeper("Человек в коридоре ушёл.")
+		_clear_sleeper(L10n.t("Человек в коридоре ушёл."))
 	if automatic_story and now == PHOTO_MINUTE - 2 and session.call.get("tag") == DEBRIEF:
 		if session.call.status == "Ringing":
 			session.decline_call()
@@ -312,7 +335,7 @@ func _start_stranger(now: int) -> void:
 	stranger_until = now + 24
 	_visitor_feed(0, "cam_01_stranger")
 	visitor_changed.emit(0, true)
-	session.notice.emit("Cameras", "channel/0", "Стук у входа", "Кто-то стоит у наружной двери. Проверь камеру 01 и замок.")
+	session.notice.emit("Cameras", "channel/0", L10n.t("Стук у входа"), L10n.t("Кто-то стоит у наружной двери. Проверь камеру 01 и замок."))
 
 
 func _start_sleeper(now: int) -> void:
@@ -320,7 +343,7 @@ func _start_sleeper(now: int) -> void:
 	sleeper_until = now + 64
 	_visitor_feed(1, "cam_02_sleeper")
 	visitor_changed.emit(1, true)
-	session.notice.emit("Cameras", "channel/1", "Движение в коридоре", "На камере 02.")
+	session.notice.emit("Cameras", "channel/1", L10n.t("Движение в коридоре"), L10n.t("На камере 02."))
 
 
 func developer_set_generator_load(value: int) -> void:
@@ -352,7 +375,7 @@ func _check_line_load(now: int) -> void:
 		scene_events.erase("generator_queue_unresolved")
 		if automatic_story and not scene_events.has("outage") and not scene_events.has("generator_reset_at"):
 			if now == GENERATOR_WARNING_MINUTE:
-				session.notice.emit("Dispatch", "generator", "Генератор теряет стабильность", "Нагрузка достигла 90% при свободной линии. Сброс доступен внизу.")
+				session.notice.emit("Dispatch", "generator", L10n.t("Генератор теряет стабильность"), L10n.t("Нагрузка достигла 90% при свободной линии. Сброс доступен внизу."))
 			elif now >= SCHEDULED_OUTAGE_MINUTE:
 				_start_outage("generator")
 		return
@@ -360,8 +383,8 @@ func _check_line_load(now: int) -> void:
 		return
 	if overload_since == -1:
 		overload_since = now
-		session.notice.emit("Dispatch", "case/" + waiting_case, "Линия перегружена",
-			"Две заявки ждут назначения. Разбери очередь или сбрось нагрузку у генератора.")
+		session.notice.emit("Dispatch", "case/" + waiting_case, L10n.t("Линия перегружена"),
+			L10n.t("Две заявки ждут назначения. Разбери очередь или сбрось нагрузку у генератора."))
 	elif now >= overload_since + OVERLOAD_GRACE_MINUTES:
 		_start_outage("queue")
 
@@ -475,18 +498,18 @@ func _update_lock_load(now: int, busy: bool) -> void:
 		else:
 			_lock_heat[index] = maxi(0, _lock_heat[index] - 2)
 		var channel := "channel/%d" % index
-		var door := "Наружная дверь" if index == 0 else "Дверь диспетчерской"
+		var door := L10n.t("Наружная дверь") if index == 0 else L10n.t("Дверь диспетчерской")
 		if _lock_heat[index] >= _lock_limit(index):
 			_lock_heat[index] = 0
 			_lock_cool_until[index] = now + LOCK_COOLDOWN_MINUTES
 			surveillance.force_door(index, SurveillanceSystem.Door.CLOSED)
-			session.notice.emit("Cameras", channel, "Сработала защита замка", door + " теперь закрыта, но не заперта.")
+			session.notice.emit("Cameras", channel, L10n.t("Сработала защита замка"), door + L10n.t(" теперь закрыта, но не заперта."))
 			tripped = true
 			changed = true
 		elif is_lock_hot(index) != was_hot:
 			changed = true
 			if not was_hot:
-				session.notice.emit("Cameras", channel, "Замок перегревается", door + " может отпереться. Сними блокировку, когда будет безопасно.")
+				session.notice.emit("Cameras", channel, L10n.t("Замок перегревается"), door + L10n.t(" может отпереться. Сними блокировку, когда будет безопасно."))
 	if tripped and not outage:
 		_start_outage("lock")
 	if changed:
@@ -521,7 +544,7 @@ func _start_outage(cause: String = "generator") -> void:
 			session.decline_call()
 		else:
 			session.end_call()
-			session.add_case_message(case_id, "System", "Звонок прерван из-за сбоя питания.")
+			session.add_case_message(case_id, "System", L10n.t("Звонок прерван из-за сбоя питания."))
 	power_changed.emit()
 	session.changed.emit()
 
@@ -604,7 +627,7 @@ func _door_changed(door: StringName, state: SurveillanceSystem.Door) -> void:
 	surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
 	stamina.awake = maxf(0.0, stamina.awake - 20.0)
 	stranger_until = mini(stranger_until, session.minute + 5)
-	session.notice.emit("Cameras", "channel/0", "Рывок у двери", "Дверь захлопнулась. Снаружи на лестнице чьи-то шаги.")
+	session.notice.emit("Cameras", "channel/0", L10n.t("Рывок у двери"), L10n.t("Дверь захлопнулась. Снаружи на лестнице чьи-то шаги."))
 	visitor_changed.emit(0, true)
 
 
@@ -620,7 +643,7 @@ func request_sleeper_police() -> void:
 	if sleeper_until <= session.minute or sleeper_police_at != -1 or session.dispatch_suspended or session.is_ended():
 		return
 	sleeper_police_at = session.minute + DispatchSession.TRAVEL_MINUTES.police
-	session.add_police_message("Dispatcher", "У диспетчерской в коридоре спит человек. Можете прислать патруль?")
+	session.add_police_message("Dispatcher", L10n.t("У диспетчерской в коридоре спит человек. Можете прислать патруль?"))
 
 
 func confront_sleeper() -> void:
@@ -628,7 +651,7 @@ func confront_sleeper() -> void:
 		return
 	stamina.awake = maxf(0.0, stamina.awake - 38.0)
 	_update_supply_warnings()
-	_clear_sleeper("Ты разбудил его и проводил до выхода. Коридор свободен.")
+	_clear_sleeper(L10n.t("Ты разбудил его и проводил до выхода. Коридор свободен."))
 
 
 func _clear_sleeper(text: String) -> void:
@@ -636,7 +659,7 @@ func _clear_sleeper(text: String) -> void:
 	surveillance.set_feed(1, null)
 	visitor_changed.emit(1, false)
 	if not text.is_empty():
-		session.notice.emit("Cameras", "channel/1", "Коридор свободен", text)
+		session.notice.emit("Cameras", "channel/1", L10n.t("Коридор свободен"), text)
 
 
 func _record_for(source_id: String) -> Dictionary:
@@ -660,31 +683,31 @@ func _dispatch_arrived(action: Dictionary) -> void:
 	match id:
 		PIZZA:
 			if not outcomes.has(PIZZA):
-				session.add_crew_message(action.responder, "Crew", "Дверь открыл мужчина и сказал, что всё нормально. Девушку мы не видели. Тут нужен патруль. Возвращаемся.", action.case_id)
+				session.add_crew_message(action.responder, "Crew", L10n.t("Дверь открыл мужчина и сказал, что всё нормально. Девушку мы не видели. Тут нужен патруль. Возвращаемся."), action.case_id)
 				if session.has_active_police_report(action.case_id):
 					session.return_crew(action.responder)
 				else:
 					session.settle_case(action.case_id, "wrong_crew")
 		SUBSTATION:
 			if action.responder == "Electric 01":
-				session.add_crew_message(action.responder, "Crew", "Женщина набросилась на нас. Один из наших пострадал. Уходим с площадки, нужен патруль.", action.case_id)
+				session.add_crew_message(action.responder, "Crew", L10n.t("Женщина набросилась на нас. Один из наших пострадал. Уходим с площадки, нужен патруль."), action.case_id)
 				session.return_crew(action.responder, 34)
 			else:
-				_fail_crew_dispatch(action, "У будки агрессивный человек. Сначала нужен патруль.")
+				_fail_crew_dispatch(action, L10n.t("У будки агрессивный человек. Сначала нужен патруль."))
 		SUBSTATION_CHECK:
 			if action.responder == "Electric 01":
-				session.add_crew_message(action.responder, "Crew", "Будку проверили. Генератор в порядке.", action.case_id)
+				session.add_crew_message(action.responder, "Crew", L10n.t("Будку проверили. Генератор в порядке."), action.case_id)
 				session.settle_case(action.case_id, "resolved")
 			else:
-				_fail_crew_dispatch(action, "Площадка свободна. Для проверки генератора нужны электрики. Возвращаемся на базу.")
+				_fail_crew_dispatch(action, L10n.t("Площадка свободна. Для проверки генератора нужны электрики. Возвращаемся на базу."))
 		ROOF:
 			if action.responder == "Plumbing 01":
 				outcomes[id] = true
-				session.add_case_message(action.case_id, "Resident", "Течь перекрыли на техническом этаже. Ведро больше не наполняется. Спасибо.")
+				session.add_case_message(action.case_id, "Resident", L10n.t("Течь перекрыли на техническом этаже. Ведро больше не наполняется. Спасибо."))
 			else:
-				_fail_crew_dispatch(action, "Свет работает. Протечка на техническом этаже, сюда нужны сантехники. Возвращаемся на базу.")
+				_fail_crew_dispatch(action, L10n.t("Свет работает. Протечка на техническом этаже, сюда нужны сантехники. Возвращаемся на базу."))
 		FALSE_CALL:
-			_fail_crew_dispatch(action, "Аварии нет. Заявитель требует привезти алкоголь. Бригада на этот вызов не нужна.")
+			_fail_crew_dispatch(action, L10n.t("Аварии нет. Заявитель требует привезти алкоголь. Бригада на этот вызов не нужна."))
 		_:
 			super._dispatch_arrived(action)
 
@@ -700,8 +723,8 @@ func _score_false_call(case_id: String) -> void:
 
 func _finish_substation_police(case_id: String) -> void:
 	session.settle_case(case_id, "resolved")
-	var details := {"name": "Служебная проверка", "unit": "Будка за домом", "priority": "shift",
-		"reported_address_id": "birch-24", "reported_address": "Бёрч-стрит, 24", "target_address_id": "birch-24"}
+	var details := {"name": L10n.t("Служебная проверка"), "unit": L10n.t("Будка за домом"), "priority": "shift",
+		"reported_address_id": "birch-24", "reported_address": L10n.t("Бёрч-стрит, 24"), "target_address_id": "birch-24"}
 	if session.open_service_case(SUBSTATION_CHECK, details, SUBSTATION_TASK):
 		session.add_police_message("Police Desk", SUBSTATION_CLEARED, session.incoming[SUBSTATION_CHECK].case_id)
 
@@ -733,6 +756,6 @@ func _restore_substation_task() -> void:
 		report.text = SUBSTATION_CLEARED
 		session.police_messages.append(report)
 	for entry in [source, record]:
-		entry.name = "Служебная проверка"
+		entry.name = L10n.t("Служебная проверка")
 		entry.messages = entry.messages.filter(func(message: Dictionary) -> bool: return message.text != LEGACY_SUBSTATION_MESSAGE)
 	source.channel = "service"

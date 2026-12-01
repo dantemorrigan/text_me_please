@@ -31,7 +31,7 @@ const FATIGUE_SEQUENCE := [FatigueCue.KNOCK, FatigueCue.SCRATCH, FatigueCue.WHIS
 const FLOOD_AWAKE := 44.0
 const ZOMBIE_AWAKE := 37.5
 const VISION_INTERVAL := 12
-const EVENTS := [
+const _EVENTS_RU := [
 	{"id": CAT, "minute": FIRST_CASE_MINUTE, "name": "Лена Уолш", "avatar": "feminine", "address": "maple-14", "street": "Мейпл-стрит, 14", "unit": "Первый этаж",
 		"issue": "Кошка под лестницей", "crew": "Plumbing 01",
 		"text": "Здравствуйте. Моя кошка выскочила из квартиры и забилась под лестницу на первом этаже. Она шипит и меня не подпускает. Мейпл-стрит, 14. Можете помочь?"},
@@ -44,8 +44,11 @@ const EVENTS := [
 		"text": "Эш-авеню, 27, третья квартира. Из холодного крана вода не идет, а горячая есть. Поможете?",
 		"done": "Холодная вода пошла. Спасибо вам!"},
 ]
+static var EVENTS: Array:
+	get:
+		return L10n.data(&"night_one.EVENTS", _EVENTS_RU)
 const CAMERA_FAULTS := {180: 1}
-const BRIEFING := [
+const _BRIEFING_RU := [
 	{"line": "Доброй ночи. Ну что, выпросил спокойную работу? Поздравляю! Теперь у тебя самые спокойные часы – до 6 утра. Заявки приходят сюда, адрес уже в обращении. Если дом звонил раньше, его прошлые заявки будут в «Справочнике».",
 		"app": "Dispatch", "label": "Диспетчерская", "steps": [
 			{"target": "dispatch/queue", "tip": "Здесь появляются заявки из звонков и чатов. Цифра на строке — непрочитанные сообщения."},
@@ -69,13 +72,19 @@ const BRIEFING := [
 			{"target": "desktop/stand", "tip": "Нажми «Встать из-за стола» и в каморке подойди к запасам. Там можно выпить кофе, воды или перекусить."},
 		]},
 ]
-const CAT_QUESTIONS := {
+static var BRIEFING: Array:
+	get:
+		return L10n.data(&"night_one.BRIEFING", _BRIEFING_RU)
+const _CAT_QUESTIONS_RU := {
 	"looks": ["Как выглядит кошка?", "Чёрная, на груди белое пятнышко. Зовут Плюша. На голос отзывается, если тихо позвать.",
 		"Передать приметы кошки", "Кошка чёрная с белым пятном на груди. Тихо позовите её по кличке Плюша.", true],
 	"stay": ["Останьтесь у лестницы до приезда бригады.", "Хорошо, я подожду на первом этаже. Возьму её переноску и не буду лезть под лестницу.",
 		"Передать, где ждёт Лена", "Лена ждёт у лестницы на первом этаже. У неё переноска."],
 }
-const RESIDENT_QUESTIONS := {
+static var CAT_QUESTIONS: Dictionary:
+	get:
+		return L10n.data(&"night_one.CAT_QUESTIONS", _CAT_QUESTIONS_RU)
+const _RESIDENT_QUESTIONS_RU := {
 	"n1-light": [
 		["Где именно темно?", "На площадке второго этажа. В квартирах свет есть.",
 			"Передать, где пропал свет", "Света нет на площадке второго этажа. В квартирах электропитание есть.", true],
@@ -89,17 +98,25 @@ const RESIDENT_QUESTIONS := {
 			"Передать, где ждёт Марта", "Марта встретит вас у двери и покажет, где её квартира."],
 	],
 }
-const NEED_WARNINGS := {
+static var RESIDENT_QUESTIONS: Dictionary:
+	get:
+		return L10n.data(&"night_one.RESIDENT_QUESTIONS", _RESIDENT_QUESTIONS_RU)
+const _NEED_WARNINGS_RU := {
 	"thirst": ["Хочется пить", "Сильная жажда", "Пересохло горло. В «Запасах» можно выпить воды."],
 	"full": ["Голод", "Сильный голод", "Пора перекусить. Проверь еду в «Запасах»."],
 	"awake": ["Клонит в сон", "Почти засыпаешь", "Тяжелеют веки. Кофе из «Запасов» поможет взбодриться."],
 }
-const SUPPLIES := [
+static var NEED_WARNINGS: Dictionary:
+	get:
+		return L10n.data(&"night_one.NEED_WARNINGS", _NEED_WARNINGS_RU)
+const _SUPPLIES_RU := [
 	{"id": "water", "label": "Выпить воду", "need": "thirst", "gain": 42.0},
 	{"id": "coffee", "label": "Выпить кофе", "need": "awake", "gain": 54.0},
 	{"id": "food", "label": "Съесть сэндвич", "need": "full", "gain": 44.0},
 ]
-
+static var SUPPLIES: Array:
+	get:
+		return L10n.data(&"night_one.SUPPLIES", _SUPPLIES_RU)
 var carried_cases: Array[Dictionary] = []
 var session: DispatchSession
 var shop: ShopAccount
@@ -214,7 +231,7 @@ func referral_reason(case_id: String) -> String:
 
 
 func checkpoints() -> Dictionary:
-	return {180: "Поломка камеры 02", PERSONAL_MESSAGE_MINUTE: "Сообщение Джонни"}
+	return {180: L10n.t("Поломка камеры 02"), PERSONAL_MESSAGE_MINUTE: L10n.t("Сообщение Джонни")}
 
 
 func _scenario_tick(now: int) -> void:
@@ -316,7 +333,7 @@ func try_scheduled_call() -> void:
 
 
 func _boss_call(tag: String) -> void:
-	session.start_call("Incoming", "Начальник", false, tag, {"internal": true, "voice": "boss"})
+	session.start_call("Incoming", L10n.t("Начальник"), false, tag, {"internal": true, "voice": "boss"})
 
 
 func developer_briefing(chapter: int, debrief: bool = false) -> void:
@@ -347,9 +364,9 @@ func _call_declined(call_data: Dictionary) -> void:
 	if call_data.tag not in [INTRO, DEBRIEF]:
 		return
 	_boss_callback = call_data.tag
-	var text := "Не дозвонился. Если нужны подсказки, перезвони до первого обращения." if _boss_callback == INTRO \
-		else "Не дозвонился. Можешь перезвонить, а в шесть откроются итоги смены."
-	session.receive_chat(_boss_callback + "-chat", {"name": "Начальник"}, text)
+	var text := L10n.t("Не дозвонился. Если нужны подсказки, перезвони до первого обращения.") if _boss_callback == INTRO \
+		else L10n.t("Не дозвонился. Можешь перезвонить, а в шесть откроются итоги смены.")
+	session.receive_chat(_boss_callback + "-chat", {"name": L10n.t("Начальник")}, text)
 	presentation_changed.emit()
 
 
@@ -362,7 +379,7 @@ func call_boss() -> void:
 	if _boss_callback.is_empty() or not session.call.is_empty():
 		return
 	var tag := _boss_callback
-	if session.start_call("Outgoing", "Начальник", false, tag, {"internal": true, "voice": "boss"}):
+	if session.start_call("Outgoing", L10n.t("Начальник"), false, tag, {"internal": true, "voice": "boss"}):
 		_boss_callback = ""
 		session.connect_call()
 
@@ -383,10 +400,10 @@ func _on_connected(tag: String) -> void:
 			_show_brief(maxi(0, brief_step))
 		DEBRIEF:
 			var completed := _count_successes()
-			var line := "Хорошая работа. К этому часу ты обработал все заявки."
+			var line := L10n.t("Хорошая работа. К этому часу ты обработал все заявки.")
 			if completed < incidents().size():
-				line = "К этому часу успешно отработано %d из %d вызовов. Оставшиеся заявки попадут в журнал." % [completed, incidents().size()]
-			_say(line + " Дорабатывай до шести. Итоги и выплата откроются автоматически.")
+				line = L10n.t("К этому часу успешно отработано %d из %d вызовов. Оставшиеся заявки попадут в журнал.") % [completed, incidents().size()]
+			_say(line + L10n.t(" Дорабатывай до шести. Итоги и выплата откроются автоматически."))
 		_:
 			for event: Dictionary in incidents():
 				if event.id == tag and event.get("phone", false):
@@ -395,7 +412,7 @@ func _on_connected(tag: String) -> void:
 
 
 func _say(line: String) -> void:
-	session.add_call_line("Начальник", line)
+	session.add_call_line(L10n.t("Начальник"), line)
 
 
 func _show_brief(step: int) -> void:
@@ -501,7 +518,7 @@ func incident_reason(case_id: String) -> String:
 	for event: Dictionary in incidents():
 		if event.id == source_id:
 			return event.issue
-	return "Обращение жильца"
+	return L10n.t("Обращение жильца")
 
 
 func resident_prompts(case_id: String) -> Array[String]:
@@ -570,7 +587,7 @@ func _crew_assignment_refusal(case_id: String, crew_id: String) -> String:
 		return ""
 	for entry in _known_crew_details(session.case_by_id(case_id)):
 		if entry.size() > 4 and entry[4]:
-			return "По уточнению это не по нашей части. Мы остаёмся на базе. Назначьте бригаду «%s»." % tr(specialist)
+			return L10n.t("По уточнению это не по нашей части. Мы остаёмся на базе. Назначьте бригаду «%s».") % tr(specialist)
 	return ""
 
 
@@ -606,21 +623,21 @@ func _dispatch_arrived(action: Dictionary) -> void:
 		var crew_id: String = action.responder
 		if action.destination != "correct" or crew_id != event.crew:
 			if action.destination == "correct":
-				_fail_crew_dispatch(action, "Это не по нашей части. Сюда нужна бригада «%s». Возвращаемся на базу." % tr(event.crew))
+				_fail_crew_dispatch(action, L10n.t("Это не по нашей части. Сюда нужна бригада «%s». Возвращаемся на базу.") % tr(event.crew))
 			else:
-				session.add_crew_message(crew_id, "Crew", "По этому адресу вызов не подтвердился. Возвращаемся.", case_id)
+				session.add_crew_message(crew_id, "Crew", L10n.t("По этому адресу вызов не подтвердился. Возвращаемся."), case_id)
 				session.return_crew(crew_id)
 			return
 		if event.id == CAT:
 			var prepared: bool = action.details.has(CAT_QUESTIONS.looks[0]) and action.details.has(CAT_QUESTIONS.stay[0])
 			outcomes[CAT] = prepared
 			if prepared:
-				session.add_crew_message(crew_id, "Crew", "Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке.", case_id)
-				session.add_case_message(case_id, "Resident", "Плюша со мной! Спасибо вам огромное.")
+				session.add_crew_message(crew_id, "Crew", L10n.t("Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке."), case_id)
+				session.add_case_message(case_id, "Resident", L10n.t("Плюша со мной! Спасибо вам огромное."))
 				session.add_case_message(case_id, "Resident", ":smile:")
 			else:
-				session.add_crew_message(crew_id, "Crew", "Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно.", case_id)
-				session.add_case_message(case_id, "Resident", "Плюша убежала на улицу…")
+				session.add_crew_message(crew_id, "Crew", L10n.t("Кошка расцарапала одному из нас лицо и выскочила в открытую дверь. На улице её уже не видно."), case_id)
+				session.add_case_message(case_id, "Resident", L10n.t("Плюша убежала на улицу…"))
 				session.add_case_message(case_id, "Resident", ":cry:")
 				session.settle_case(case_id, "failed")
 		else:
@@ -692,14 +709,14 @@ func _remind_case_contact(record: Dictionary, now: int) -> bool:
 		if crew_updates(record.crew, record.id).is_empty():
 			return false
 		trip.details_reminded = true
-		return session.add_crew_message(record.crew, "Crew", "Есть уточнения по заявке? Если узнали что-то ещё, передайте нам.", record.id)
+		return session.add_crew_message(record.crew, "Crew", L10n.t("Есть уточнения по заявке? Если узнали что-то ещё, передайте нам."), record.id)
 	if record.get("contact_reminded", false):
 		return false
 	var source: Dictionary = session.incoming.get(record.source_id, {})
 	var delay := URGENT_CHAT_REMINDER if record.get("priority") == "urgent" else ROUTINE_CHAT_REMINDER
 	if source.get("channel") == "service" and now - int(source.minute) >= delay:
 		record.contact_reminded = true
-		session.add_police_message("Police Desk", "Уточните, кто займётся этой заявкой. Мы уже освободили площадку.", record.id)
+		session.add_police_message("Police Desk", L10n.t("Уточните, кто займётся этой заявкой. Мы уже освободили площадку."), record.id)
 		return true
 	if str(record.address_id).is_empty():
 		return false
@@ -710,7 +727,7 @@ func _remind_case_contact(record: Dictionary, now: int) -> bool:
 	if latest.role != "Resident" or now - DispatchSession.message_minute(latest.time) < delay:
 		return false
 	record.contact_reminded = true
-	return session.add_case_message(record.id, "Resident", "Вы ещё на связи? Мне ждать?")
+	return session.add_case_message(record.id, "Resident", L10n.t("Вы ещё на связи? Мне ждать?"))
 
 
 func fatigue_tier() -> int:

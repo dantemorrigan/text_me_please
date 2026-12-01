@@ -47,14 +47,14 @@ func _ready() -> void:
 		call_plate.set_content_margin(side, 10)
 	_call_toast.add_theme_stylebox_override("panel", call_plate)
 	var call_body := TerminalUI.column(_call_toast, 4)
-	_call_heading = TerminalUI.label(call_body, "Входящий звонок", 13, true)
+	_call_heading = TerminalUI.label(call_body, L10n.t("Входящий звонок"), 13, true)
 	_call_heading.add_theme_color_override("font_color", WORK_COLOR)
 	_caller = TerminalUI.label(call_body, "", 18, true)
 	_caller.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var actions := TerminalUI.row(call_body, 8)
-	answer_button = TerminalUI.button(actions, "Ответить", Callable(), "", "phone", 32)
+	answer_button = TerminalUI.button(actions, L10n.t("Ответить"), Callable(), "", "phone", 32)
 	TerminalUI.emphasis(answer_button, WORK_COLOR)
-	_decline_button = TerminalUI.button(actions, "Отклонить", Callable(), "", "", 32)
+	_decline_button = TerminalUI.button(actions, L10n.t("Отклонить"), Callable(), "", "", 32)
 	_call_toast.hide()
 	_call_toast.minimum_size_changed.connect(_layout_overlays, CONNECT_DEFERRED)
 	resized.connect(_layout_overlays)
@@ -65,24 +65,24 @@ func _build_center() -> void:
 	_center_button = TerminalUI.button(self, "", _toggle_center, "", "", 32)
 	_center_button.custom_minimum_size.x = 204
 	_center_button.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	var content := TerminalUI.row(TerminalUI.button_content(_center_button, "Уведомления"), 5)
+	var content := TerminalUI.row(TerminalUI.button_content(_center_button, L10n.t("Уведомления")), 5)
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	TerminalUI.label(content, "Уведомления", 14, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TerminalUI.label(content, L10n.t("Уведомления"), 14, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	_work_counter = _make_counter(content, WORK_COLOR)
 	_personal_counter = _make_counter(content, PERSONAL_COLOR)
 
 	_center = TerminalUI.panel(self, "dialog", 8, 9)
 	var layout := TerminalUI.column(_center, 7)
 	var header := TerminalUI.row(layout, 7)
-	TerminalUI.label(header, "Уведомления", 17, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TerminalUI.label(header, L10n.t("Уведомления"), 17, true).size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var close := TerminalUI.button(header, "×", close_center.bind(true), "", "", 27)
 	close.custom_minimum_size.x = 30
-	close.tooltip_text = "Закрыть уведомления"
+	close.tooltip_text = L10n.t("Закрыть уведомления")
 	close.accessibility_name = close.tooltip_text
 	_notice_list = TerminalUI.scrolling(layout)
 	var actions := TerminalUI.row(layout)
 	actions.alignment = BoxContainer.ALIGNMENT_END
-	_clear_button = TerminalUI.button(actions, "Отметить все прочитанными", _mark_all_read, "", "", 28)
+	_clear_button = TerminalUI.button(actions, L10n.t("Отметить все прочитанными"), _mark_all_read, "", "", 28)
 	_center.hide()
 	_refresh_counters()
 
@@ -94,7 +94,7 @@ func bind_calls(answer: Callable, decline: Callable) -> void:
 
 func incoming_call(party: String = "", waiting: bool = false) -> void:
 	_call_toast.visible = not party.is_empty()
-	_call_heading.text = "Абонент ждёт ответа" if waiting else "Входящий звонок"
+	_call_heading.text = L10n.t("Абонент ждёт ответа") if waiting else L10n.t("Входящий звонок")
 	_caller.text = party
 	_layout_overlays()
 
@@ -175,7 +175,7 @@ func restore(topics: Dictionary, previews: Variant) -> void:
 	for app in unread:
 		for target: String in unread[app]:
 			if not _previews.any(func(entry: Dictionary) -> bool: return entry.app == app and entry.target == target):
-				_previews.append({"app": app, "target": target, "title": "Непрочитанные сообщения", "detail": ""})
+				_previews.append({"app": app, "target": target, "title": L10n.t("Непрочитанные сообщения"), "detail": ""})
 	_refresh_badges()
 	_refresh_counters()
 
@@ -236,7 +236,7 @@ func _refresh_counters() -> void:
 				work += int(unread[app][target])
 	_set_count(_work_counter, work, 99)
 	_set_count(_personal_counter, personal, 99)
-	_center_button.tooltip_text = "Уведомления · Непрочитанных: %d" % (work + personal)
+	_center_button.tooltip_text = L10n.t("Уведомления · Непрочитанных: %d") % (work + personal)
 	_center_button.accessibility_name = _center_button.tooltip_text
 
 
@@ -273,7 +273,7 @@ func _render_center() -> void:
 		for state in ["normal", "hover", "pressed"]:
 			item.add_theme_stylebox_override(state, _notice_plate(accent, state == "hover"))
 	if _previews.is_empty():
-		TerminalUI.muted(_notice_list, "Нет непрочитанных уведомлений.")
+		TerminalUI.muted(_notice_list, L10n.t("Нет непрочитанных уведомлений."))
 	scroll.set_deferred("scroll_vertical", scroll_position)
 
 
