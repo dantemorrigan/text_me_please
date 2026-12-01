@@ -1,11 +1,15 @@
 extends Control
 
-const MENU := preload("res://scenes/main_menu.tscn")
+## The photosensitivity / jump scare warning comes between the logo and the title menu.
+const NEXT := preload("res://scenes/content_warning.tscn")
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 var _transitioning := false
 
 
 func _ready() -> void:
+	GameLog.start()
+	GameSettings.load_settings()
+	GameSettings.track_crt($VHS)
 	if MOBILE_LAYOUT.is_expanded(get_window()):
 		$Bezel.hide()
 		$Glass.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -36,4 +40,4 @@ func _open_menu() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
-	get_tree().change_scene_to_packed(MENU)
+	get_tree().change_scene_to_packed(NEXT)

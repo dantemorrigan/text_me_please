@@ -59,22 +59,45 @@ func show_demo_end() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	card.add_child(logo)
-	var stamp := TerminalUI.timestamp(card, "СЕАНС ЗАКРЫТ · 06:00 AM · СМЕНА 4 ИЗ 4")
+	var stamp := TerminalUI.timestamp(card, tr("SESSION CLOSED · 06:00 AM · SHIFT 4 OF 4"))
 	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	var title := TerminalUI.label(card, "Конец демо", 34, true)
+	var title := TerminalUI.label(card, tr("End of Demo"), 34, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title.add_theme_color_override("font_color", TerminalUI.GREEN)
-	var text := TerminalUI.wrapped(card, "Вы дошли до конца, но впереди еще много тяжелых смен. Ждите указаний. И спасибо!", 16)
+	var text := TerminalUI.wrapped(card, tr("You made it to the end, but many hard shifts lie ahead. Await instructions. And thank you!"), 16)
 	text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var actions := TerminalUI.row(card, 10)
 	actions.alignment = BoxContainer.ALIGNMENT_CENTER
-	TerminalUI.button(actions, "Итоги смены", func() -> void:
+	TerminalUI.button(actions, tr("Shift Summary"), func() -> void:
 		screen.queue_free()
 		d.base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_INHERITED
 	, "", "log")
-	var menu := TerminalUI.button(actions, "В главное меню", return_title, "TabButton", "", 44)
+	var menu := TerminalUI.button(actions, tr("Main Menu"), return_title, "TabButton", "", 44)
 	menu.custom_minimum_size.x = 200
 	TerminalUI.select(menu, "tab", TerminalUI.GREEN)
+	# Wishlist / store page (GameLinks.STORE_URL; disabled "coming soon" until it is set) and feedback mail.
+	var links := TerminalUI.row(card, 10)
+	links.name = "Links"
+	links.alignment = BoxContainer.ALIGNMENT_CENTER
+	var note := TerminalUI.muted(card, "", 13)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	var store_caption := tr("Game Page / Wishlist") if GameLinks.has_store_page() \
+		else "%s · %s" % [tr("Game Page / Wishlist"), tr("coming soon")]
+	var store := TerminalUI.button(links, store_caption, func() -> void:
+		if GameLinks.open_store_page() != OK:
+			note.text = tr("The game page is not open yet. Stay tuned!")
+	)
+	store.name = "StorePage"
+	store.disabled = not GameLinks.has_store_page()
+	store.tooltip_text = tr("The game page is not open yet. Stay tuned!") if store.disabled else ""
+	var feedback := TerminalUI.button(links, tr("Feedback"), func() -> void:
+		if BugReport.open_mail("feedback") == OK:
+			note.text = tr("Thank you! Your mail app should open now.")
+		else:
+			BugReport.copy_report()
+			note.text = tr("Could not open a mail app. Write to us: %s") % GameLinks.FEEDBACK_EMAIL
+	)
+	feedback.name = "Feedback"
 	d.base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED
 	d.audio.play_cue("report_confirmed")
 	d.create_tween().tween_property(screen, "modulate:a", 1.0, 0.6).set_trans(Tween.TRANS_SINE)
@@ -141,9 +164,11 @@ func reboot_terminal() -> void:
 	d.audio.voice.stream_paused = true
 	d.audio.computer_hum.stop()
 	d.audio.horror.stream = DesktopAudio.REBOOT_CUT
+	d.audio.horror.volume_db = GameSettings.scare_db(-2.0)
 	d.audio.horror.play()
 	var screen := ColorRect.new()
-	screen.color = Color("#713e38")
+	# The red power-cut flash is dimmed with softened scares (GameSettings).
+	screen.color = Color("#2a1a18") if GameSettings.soften_scares() else Color("#713e38")
 	screen.z_index = 18
 	screen.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	d.add_child(screen)

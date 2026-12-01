@@ -87,7 +87,7 @@ func _set_presence(present: bool) -> void:
 
 func _play(player: AudioStreamPlayer, clip: AudioStream, level: float, pitch: float = 1.0) -> void:
 	player.stream = clip
-	player.volume_db = level
+	player.volume_db = GameSettings.scare_db(level)
 	player.pitch_scale = pitch
 	player.play()
 

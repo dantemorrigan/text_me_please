@@ -69,7 +69,7 @@ func play_misperception(kind: NightOne.FatigueCue) -> void:
 		return
 	var sound: Array = FATIGUE_SOUNDS[kind]
 	player.stream = sound[0]
-	player.volume_db = sound[1]
+	player.volume_db = sound[1] if kind == NightOne.FatigueCue.KNOCK else GameSettings.scare_db(sound[1])
 	player.play()
 
 

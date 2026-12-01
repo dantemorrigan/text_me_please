@@ -1,0 +1,36 @@
+[gd_scene format=3]
+
+[ext_resource type="Script" path="res://scenes/content_warning.gd" id="script"]
+[ext_resource type="Shader" path="res://scenes/crt.gdshader" id="crt"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/grain_tile.png" id="grain"]
+[ext_resource type="Texture2D" path="res://assets/menu/effects/scanlines_tile.png" id="scanlines"]
+
+[sub_resource type="ShaderMaterial" id="crt_material"]
+shader = ExtResource("crt")
+shader_parameter/grain_tex = ExtResource("grain")
+shader_parameter/scanlines_tex = ExtResource("scanlines")
+shader_parameter/raster_size = Vector2(1008, 630)
+shader_parameter/use_screen_mask = false
+
+[node name="ContentWarning" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("script")
+
+[node name="Black" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+color = Color(0, 0, 0, 1)
+
+[node name="VHS" type="ColorRect" parent="."]
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+material = SubResource("crt_material")
