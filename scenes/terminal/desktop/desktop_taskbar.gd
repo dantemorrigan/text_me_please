@@ -101,7 +101,7 @@ func _build_launcher() -> void:
 		d._notifications.add_badge(shortcut, app)
 		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
-	keys_hint = TerminalUI.label(d.base, d.tr("Ctrl+1…8: apps · Tab: next window · Ctrl+D: minimise all · Esc: close / pause"), 13)
+	keys_hint = TerminalUI.label(d.base, d.tr("1…8: apps · Tab: next window · Esc: minimise all, again to get up · P: pause"), 13)
 	keys_hint.modulate = TerminalUI.SOFT
 	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
@@ -196,7 +196,7 @@ func _build_taskbar() -> void:
 		d.fatigue.build()
 	show_desktop_button = d._button(d.base, "", toggle_all_windows, "TaskButton", "desktop", TASKBAR_BUTTON_HEIGHT)
 	show_desktop_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	show_desktop_button.tooltip_text = d.tr("Minimise all windows (Ctrl+D)")
+	show_desktop_button.tooltip_text = d.tr("Minimise all windows (Esc / 0)")
 	show_desktop_button.accessibility_name = d.tr("Minimise all windows")
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
 	d.clock = TerminalUI.label(d._clock_well, "", 13)
@@ -347,6 +347,15 @@ func toggle_all_windows() -> void:
 		d.visible_apps.assign(restore)
 		var front := _hidden_active if _hidden_active in restore else str(restore.back())
 		d.open_app(front)
+		return
+	minimise_all()
+
+
+## Esc / 0 / Ctrl+D: every window goes to the taskbar; a second 0 or Ctrl+D brings them back.
+func minimise_all() -> void:
+	var d := _desktop
+	d.main_popup.hide()
+	if d.visible_apps.is_empty() and d.active_app.is_empty():
 		return
 	_hidden_windows = d.visible_apps.duplicate()
 	_hidden_active = d.active_app

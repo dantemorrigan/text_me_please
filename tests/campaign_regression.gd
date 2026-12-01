@@ -181,8 +181,7 @@ func _night_one(ui: DispatchDesktop) -> void:
 	await create_timer(1.9).timeout
 	_require(not ui.rebooting and ui.modal_kind == "office_door", "PC recovery must leave the physical scene open")
 	ui.android_back()
-	ui.android_back()
-	_require(ui.modal_kind.is_empty(), "Back must traverse the room")
+	_require(ui.modal_kind == "room", "Back from the door must lead to the middle of the room")
 	await _finish(ui, 2)
 
 

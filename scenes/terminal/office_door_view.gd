@@ -77,9 +77,11 @@ func _ready() -> void:
 	patrol = _action(L10n.t("Вызвать патруль"), patrol_requested.emit)
 	confront = _action(L10n.t("Выйти в коридор"), _confront)
 	confront.tooltip_text = L10n.t("Уйдёт 38 пунктов бодрости.")
-	_back = _action(L10n.t("В каморку"), return_requested.emit)
+	_back = _action(L10n.t("Отойти"), return_requested.emit)
+	# Keys follow the screen: the door handle button sits left of the peephole one, so it gets
+	# the left key (Q), the peephole E, the patrol on the far right R.
 	DesktopKeys.tag(look, KEY_E)
-	DesktopKeys.tag(close_door, KEY_F)
+	DesktopKeys.tag(close_door, KEY_Q)
 	_build_hold_panel()
 	DesktopKeys.tag(patrol, KEY_R)
 	DesktopKeys.tag(_back, KEY_ESCAPE)
@@ -253,6 +255,14 @@ func _refresh() -> void:
 	confront.visible = looking and visitor
 	confront.disabled = pending
 	_refresh_hold()
+
+
+## Esc at the door: away from the peephole first, then back to the middle of the room.
+func step_back() -> void:
+	if looking and not look.disabled:
+		_toggle_look()
+	elif not _back.disabled:
+		_back.pressed.emit()
 
 
 func _toggle_look() -> void:

@@ -7,7 +7,7 @@ signal next_night_requested
 signal shutdown_finished
 signal wallpaper_changed(id: String)
 signal developer_night_requested(number: int, automatic: bool, queues: Dictionary)
-## Esc with nothing to dismiss, Android back on the bare desktop or the system menu item.
+## Esc in the middle of the room (or with nothing to step back from), P, or the system menu item.
 signal pause_requested
 
 const APP_ICONS := {
@@ -343,7 +343,7 @@ func _input(event: InputEvent) -> void:
 	var locked := shutting_down or (rebooting and modal_kind not in ROOM_VIEWS) or _microsleep
 	if event.is_action_pressed("ui_cancel"):
 		get_viewport().set_input_as_handled()
-		if locked or not _dismiss_overlay():
+		if locked or not escape_step():
 			request_pause()
 		return
 	if locked:
@@ -360,13 +360,14 @@ func _input(event: InputEvent) -> void:
 	if keys.handle(event):
 		get_viewport().set_input_as_handled()
 		return
+	# Digits belong to the apps now, so the Cameras window switches feeds with ← / →.
 	if active_app == "Cameras" and not is_instance_valid(modal) and not main_popup.visible:
-		if event is InputEventKey and event.pressed and not event.echo:
-			var index := int(event.keycode) - int(KEY_1)
-			if index >= 0 and index < SurveillanceSystem.CHANNELS.size():
-				surveillance.select(index)
-				get_viewport().set_input_as_handled()
-				return
+		if event is InputEventKey and event.pressed and event.keycode in [KEY_LEFT, KEY_RIGHT] \
+				and not (event.ctrl_pressed or event.alt_pressed or event.meta_pressed):
+			var count := SurveillanceSystem.CHANNELS.size()
+			surveillance.select(posmod(surveillance.selected + (1 if event.keycode == KEY_RIGHT else -1), count))
+			get_viewport().set_input_as_handled()
+			return
 
 
 ## Pausing is refused only while the jump scare plays or the computer shuts down for good.
@@ -406,25 +407,44 @@ func refresh_language() -> void:
 	pages.refresh()
 
 
-func _dismiss_overlay() -> bool:
+## Esc goes one step back and returns false when there is nowhere left to go (then it pauses):
+## notifications / dialog / menu / call → every window minimised → up from the desk into the room;
+## at the door, generator, supplies or the desk top → back to the middle of the room (the peephole,
+## cupboard or a mug in hand is put away first); in the middle of the room → pause.
+func escape_step() -> bool:
 	if _notifications.center_is_open():
 		_notifications.close_center(true)
 	elif modal_kind in ROOM_VIEWS:
-		# One Esc from anywhere in the room puts the operator back at the desk (the cupboard or a
-		# mug in hand is put away first).
-		if modal_kind == "break_room" and is_instance_valid(_room_activity) and _room_activity.holding_something():
-			_room_activity.go_back()
-		else:
-			room.return_to_desk()
+		match modal_kind:
+			"room":
+				return false
+			"office_door":
+				if is_instance_valid(_office_view):
+					_office_view.step_back()
+			"generator", "break_room":
+				if is_instance_valid(_room_activity):
+					_room_activity.go_back()
+			_:
+				room.move_to("room")
 	elif is_instance_valid(modal):
 		_close_dialog()
 	elif main_popup.visible:
 		taskbar.toggle_main()
 	elif _call_panel.visible:
 		calls.hide()
+	elif not active_app.is_empty():
+		taskbar.minimise_all()
+	elif _can_stand_up():
+		_open_dialog("room", {})
 	else:
 		return false
 	return true
+
+
+## Esc on the empty desktop gets up only where the "Leave the desk" button would.
+func _can_stand_up() -> bool:
+	return is_instance_valid(_stand_button) and _stand_button.is_visible_in_tree() and not _stand_button.disabled \
+		and not session.is_ended() and not rebooting
 
 
 func android_back() -> void:
@@ -433,11 +453,7 @@ func android_back() -> void:
 	if _microsleep or (rebooting and modal_kind not in ROOM_VIEWS):
 		request_pause()
 		return
-	if _dismiss_overlay():
-		return
-	if not active_app.is_empty() and not session.is_ended():
-		taskbar.show_workspace()
-	else:
+	if not escape_step():
 		request_pause()
 
 

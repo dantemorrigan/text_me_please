@@ -120,7 +120,7 @@ func _ready() -> void:
 	_action = OfficeDoorView.room_action(_hotspots, "", _operate)
 	DesktopKeys.tag(_action, KEY_SPACE)
 	_drink = OfficeDoorView.room_action(_hotspots, L10n.t("Выпить кофе"), _drink_coffee)
-	_back = OfficeDoorView.room_action(_hotspots, L10n.t("В каморку"), go_back)
+	_back = OfficeDoorView.room_action(_hotspots, L10n.t("Отойти"), go_back)
 	DesktopKeys.tag(_back, KEY_ESCAPE)
 	if generator:
 		_build_load_panel()
@@ -288,7 +288,7 @@ func _refresh() -> void:
 	_choices[4].text = L10n.t("Перекусить · %d") % sandwiches
 	if is_instance_valid(_pantry):
 		_refresh_cupboard(counter, machine, cooler)
-	DesktopKeys.caption(_back, L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("В каморку"))))
+	DesktopKeys.caption(_back, L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("Отойти"))))
 	_back.disabled = _busy
 	_drink.visible = _in_coffee
 	_drink.disabled = _busy or _moving or not _coffee_ready() or not _usable(1, _local_coffee)
@@ -540,7 +540,7 @@ func _use_supply(index: int, local: bool) -> void:
 	motion.parallel().tween_property(_shade, "color:a", 0.0, 0.25)
 
 
-## True while the cupboard is open or a mug is in hand: Esc puts that away before leaving the room.
+## True while the cupboard is open or a mug is in hand: Esc puts that away before stepping away.
 func holding_something() -> bool:
 	return _in_cupboard or _in_coffee
 

@@ -29,21 +29,21 @@ const TABS := [
 ## the Cameras digits in DispatchDesktop._input, SnakeGame and the menus.
 const CONTROLS := [
 	["At the desk", [
-		["Esc", "Close a window or room, otherwise pause"],
-		["Ctrl+1…8", "Open a program"],
+		["Esc", "Minimise all windows; on an empty desktop, get up"],
+		["1…8", "Open a program, again to minimise (Ctrl+1…8 while typing)"],
 		["Tab / Shift+Tab", "Next / previous window"],
-		["Ctrl+D", "Minimise all windows"],
-		["1 / 2 / 3", "Switch camera (in Cameras)"],
+		["0 / Ctrl+D", "Minimise all windows / bring them back"],
+		["← / →", "Switch camera (in Cameras)"],
 		["Enter", "Next tip in the tutorial"],
 	]],
 	["In the rooms", [
-		["E / F / R", "Peephole / close the door / patrol (at the door)"],
+		["Esc / P", "Step away to the middle of the room; there, pause"],
+		["Q / E / R", "Close the door / peephole / patrol (at the door)"],
 		["Space", "Generator starter, coffee machine"],
 		["Space / LMB", "Hold the door during a break-in: press fast"],
 		["Arrows / Enter", "Pick an object without the mouse"],
 	]],
 	["Other", [
-		["LMB", "Taskbar: minimise / restore a program"],
 		["Arrows / WASD", "Snake: turn; P starts / pauses"],
 		["Arrows / Enter", "Menus: choose; ← / → changes a value"],
 	]],

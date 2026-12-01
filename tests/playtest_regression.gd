@@ -272,46 +272,97 @@ func _uncollected_orders() -> void:
 func _controls() -> void:
 	var ui := _start(4)
 	await process_frame
-	# Ctrl+1…8 open the apps in launcher order.
+	# 1…8 open the apps in launcher order; the app in front is minimised by its own digit.
 	for index in range(DispatchDesktop.DesktopKeys.APP_ORDER.size()):
 		var app: String = DispatchDesktop.DesktopKeys.APP_ORDER[index]
-		await _key(ui, KEY_1 + index, true)
-		_require(ui.active_app == app, "Ctrl+%d must open %s (got %s)" % [index + 1, app, ui.active_app])
+		await _key(ui, KEY_1 + index)
+		_require(ui.active_app == app, "%d must open %s (got %s)" % [index + 1, app, ui.active_app])
+	var last: String = DispatchDesktop.DesktopKeys.APP_ORDER.back()
+	await _key(ui, KEY_1 + DispatchDesktop.DesktopKeys.APP_ORDER.size() - 1)
+	_require(ui.active_app != last and last in ui.opened, "The digit of the app in front minimises it")
+	await _key(ui, KEY_KP_2)
+	_require(ui.active_app == "Crews", "Keypad digits open apps too")
+	await _key(ui, KEY_3, true)
+	_require(ui.active_app == "Directory", "Ctrl+digit still opens an app")
 	# Tab walks through every open window and comes back.
 	var seen := {}
 	for unused in ui.opened.size():
 		await _key(ui, KEY_TAB)
 		seen[ui.active_app] = true
 	_require(seen.size() == ui.opened.size(), "Tab must reach every open window")
-	# Taskbar: active task minimises, Ctrl+D hides everything and brings it back.
+	# Digits typed into a text field stay text; Ctrl+digit still switches.
+	ui.open_app("Dispatch")
+	var field := LineEdit.new()
+	ui.page.add_child(field)
+	field.grab_focus()
+	await _key(ui, KEY_2)
+	_require(ui.active_app == "Dispatch", "A plain digit typed into a text field must not switch apps")
+	await _key(ui, KEY_P)
+	_require(not ui.get_tree().paused, "P typed into a text field must not pause")
+	await _key(ui, KEY_2, true)
+	_require(ui.active_app == "Crews", "Ctrl+digit switches apps even while typing")
+	if is_instance_valid(field):
+		field.queue_free()
+	await process_frame
+	# Cameras: ← / → switch feeds, digits stay with the apps.
+	ui.open_app("Cameras")
+	ui.surveillance.select(0)
+	await _key(ui, KEY_RIGHT)
+	_require(ui.surveillance.selected == 1, "→ switches to the next camera")
+	await _key(ui, KEY_LEFT)
+	await _key(ui, KEY_LEFT)
+	_require(ui.surveillance.selected == SurveillanceSystem.CHANNELS.size() - 1, "← wraps to the last camera")
+	await _key(ui, KEY_2)
+	_require(ui.active_app == "Crews", "2 opens Crews even from the Cameras window")
+	# Taskbar: active task minimises, Ctrl+D / 0 hide everything and bring it back.
 	var front := ui.active_app
 	ui.taskbar.click_task(front)
 	_require(ui.active_app != front and front in ui.opened and front not in ui.visible_apps, "Clicking the active task minimises it")
 	ui.taskbar.click_task(front)
 	await _key(ui, KEY_D, true)
 	_require(ui.active_app.is_empty() and ui.visible_apps.is_empty(), "Ctrl+D minimises every window")
-	await _key(ui, KEY_D, true)
-	_require(ui.active_app == front, "A second Ctrl+D restores the windows")
-	# Esc closes the topmost overlay (system menu) first and only then pauses; windows stay open.
+	await _key(ui, KEY_0)
+	_require(ui.active_app == front, "0 restores the windows")
+	# Esc: system menu first, then every window minimised, then up into the room, then pause there.
 	var pauses := [0]
 	ui.pause_requested.connect(func() -> void: pauses[0] += 1)
 	ui.taskbar.toggle_main()
 	await _key(ui, KEY_ESCAPE)
-	_require(not ui.main_popup.visible and pauses[0] == 0, "Esc closes the system menu without pausing")
+	_require(not ui.main_popup.visible and pauses[0] == 0 and ui.active_app == front, "Esc closes the system menu only")
 	await _key(ui, KEY_ESCAPE)
-	_require(pauses[0] == 1 and ui.active_app == front, "Esc with nothing to close pauses and keeps the windows")
-	# The office door: E toggles the peephole, Esc goes straight back to the desk.
-	ui._open_dialog("room", {})
-	await process_frame
+	_require(ui.active_app.is_empty() and ui.visible_apps.is_empty() and front in ui.opened and pauses[0] == 0,
+		"Esc with windows open minimises all of them")
+	await _key(ui, KEY_ESCAPE)
+	_require(ui.modal_kind == "room" and pauses[0] == 0, "Esc on the empty desktop gets up into the room")
+	await _key(ui, KEY_ESCAPE)
+	_require(ui.modal_kind == "room" and pauses[0] == 1, "Esc in the middle of the room pauses")
+	await _key(ui, KEY_P)
+	_require(pauses[0] == 2, "P pauses")
+	# The office door: Q / E / R left to right, E toggles the peephole, Esc steps away from it,
+	# the next Esc goes back to the middle of the room.
 	ui._move_in_room("office_door")
 	await process_frame
 	_require(is_instance_valid(ui._office_view), "The office door view opens")
 	if is_instance_valid(ui._office_view):
-		var looking: bool = ui._office_view.looking
+		var door: OfficeDoorView = ui._office_view
+		_require(door.close_door.text.ends_with("[Q]") and door.look.text.ends_with("[E]"), "Door keys follow the screen: Q left, E right")
+		_require(door._back.text.begins_with(L10n.t("Отойти")), "The way back from the door reads «Отойти»")
+		var looking: bool = door.looking
 		await _key(ui, KEY_E)
-		_require(ui._office_view.looking != looking, "E toggles the peephole")
+		_require(door.looking != looking, "E toggles the peephole")
+		if door.looking:
+			await _key(ui, KEY_ESCAPE)
+			_require(not door.looking and ui.modal_kind == "office_door", "Esc steps away from the peephole first")
 		await _key(ui, KEY_ESCAPE)
-		_require(ui.modal_kind.is_empty() and pauses[0] == 1, "One Esc from the door returns to the desk without pausing")
+		_require(ui.modal_kind == "room" and pauses[0] == 2, "Esc at the door goes back to the middle of the room")
+	# The generator and the supplies: Esc goes back to the middle of the room too.
+	for spot in ["generator", "break_room"]:
+		ui._move_in_room(spot)
+		await process_frame
+		await _key(ui, KEY_ESCAPE)
+		_require(ui.modal_kind == "room" and pauses[0] == 2, "Esc at %s goes back to the middle of the room" % spot)
+	ui.room.return_to_desk()
+	await process_frame
 	# The shift summary: closing only minimises it, so the way to the next night stays on the taskbar.
 	ui.open_app("End of Shift")
 	ui.close_app()

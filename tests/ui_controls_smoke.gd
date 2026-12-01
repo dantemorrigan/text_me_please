@@ -66,10 +66,10 @@ func _run() -> void:
 	ui.taskbar.toggle_all_windows()
 	_require(ui.active_app == "Crews" and ui.visible_apps.size() == 2, "Second press must restore the windows")
 
-	# Hotkeys: Ctrl+2 opens Crews, Tab cycles, Ctrl+D minimises all.
+	# Hotkeys: 2 opens Crews, Tab cycles, Ctrl+D minimises all.
 	ui.open_app("Dispatch")
-	await _key(ui, KEY_2, true)
-	_require(ui.active_app == "Crews", "Ctrl+2 must open Crews")
+	await _key(ui, KEY_2)
+	_require(ui.active_app == "Crews", "2 must open Crews")
 	await _key(ui, KEY_TAB)
 	_require(ui.active_app != "Crews", "Tab must switch to another window")
 	await _key(ui, KEY_D, true)
@@ -97,7 +97,11 @@ func _run() -> void:
 		_require(ui._office_view.looking != looking, "E must toggle the peephole")
 		_require(ui._office_view.look.text.ends_with("[E]"), "The peephole button must show its key")
 		await _key(ui, KEY_ESCAPE)
-		_require(ui.modal_kind.is_empty(), "One Esc must bring the operator back to the desk")
+		if ui.modal_kind == "office_door":
+			await _key(ui, KEY_ESCAPE)
+		_require(ui.modal_kind == "room", "Esc at the door must bring the operator to the middle of the room")
+		ui.room.return_to_desk()
+		await process_frame
 	else:
 		_require(false, "Office door view did not open")
 

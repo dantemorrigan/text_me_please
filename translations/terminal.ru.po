@@ -1185,11 +1185,11 @@ msgstr "Новая игра заменит автосохранение."
 msgid "Space"
 msgstr "Пробел"
 
-msgid "Ctrl+1…8: apps · Tab: next window · Ctrl+D: minimise all · Esc: close / pause"
-msgstr "Ctrl+1…8 — программы · Tab — следующее окно · Ctrl+D — свернуть всё · Esc — закрыть / пауза"
+msgid "1…8: apps · Tab: next window · Esc: minimise all, again to get up · P: pause"
+msgstr "1…8 — программы · Tab — следующее окно · Esc — свернуть всё, ещё раз — встать · P — пауза"
 
-msgid "Minimise all windows (Ctrl+D)"
-msgstr "Свернуть все окна (Ctrl+D)"
+msgid "Minimise all windows (Esc / 0)"
+msgstr "Свернуть все окна (Esc / 0)"
 
 msgid "Minimise all windows"
 msgstr "Свернуть все окна"
@@ -1261,11 +1261,11 @@ msgstr "Управление"
 msgid "At the desk"
 msgstr "За столом"
 
-msgid "Close a window or room, otherwise pause"
-msgstr "Закрыть окно или комнату, иначе пауза"
+msgid "Minimise all windows; on an empty desktop, get up"
+msgstr "Свернуть все окна; на пустом столе — встать"
 
-msgid "Open a program"
-msgstr "Открыть программу"
+msgid "Open a program, again to minimise (Ctrl+1…8 while typing)"
+msgstr "Открыть программу, ещё раз — свернуть (при наборе текста Ctrl+1…8)"
 
 msgid "Next / previous window"
 msgstr "Следующее / предыдущее окно"
@@ -1273,14 +1273,20 @@ msgstr "Следующее / предыдущее окно"
 msgid "Switch camera (in Cameras)"
 msgstr "Сменить камеру (в «Камерах»)"
 
+msgid "Minimise all windows / bring them back"
+msgstr "Свернуть все окна / вернуть"
+
+msgid "Step away to the middle of the room; there, pause"
+msgstr "Отойти в центр комнаты; там — пауза"
+
 msgid "Next tip in the tutorial"
 msgstr "«Дальше» в обучении"
 
 msgid "In the rooms"
 msgstr "В комнатах"
 
-msgid "Peephole / close the door / patrol (at the door)"
-msgstr "Глазок / закрыть дверь / патруль (у двери)"
+msgid "Close the door / peephole / patrol (at the door)"
+msgstr "Закрыть дверь / глазок / патруль (у двери)"
 
 msgid "Generator starter, coffee machine"
 msgstr "Стартер генератора, кофемашина"

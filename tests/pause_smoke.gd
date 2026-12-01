@@ -48,8 +48,13 @@ func _run() -> void:
 	ui.night.skip_briefing()
 	await process_frame
 
-	# Esc on the bare desktop pauses; time, timers and input stand still.
+	# Esc on the bare desktop gets up into the room; Esc in the middle of the room pauses;
+	# time, timers and input stand still.
 	ui.clock_timer.start(DispatchDesktop.GAME_MINUTE_SECONDS)
+	ui.taskbar.minimise_all()
+	_escape()
+	await process_frame
+	_require(ui.modal_kind == "room" and not paused, "Esc on the empty desktop must get up into the room")
 	_escape()
 	await process_frame
 	_require(pause.is_open() and paused, "Esc must open the pause menu and pause the tree")
@@ -81,6 +86,8 @@ func _run() -> void:
 	_require(ui.clock_timer.time_left < left - 0.3, "Shift clock must run again after resume")
 
 	# Esc closes an overlay first instead of pausing.
+	ui.room.return_to_desk()
+	await process_frame
 	ui._open_dialog("wallpaper", {})
 	_escape()
 	await process_frame

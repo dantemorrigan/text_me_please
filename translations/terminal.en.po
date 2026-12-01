@@ -2203,6 +2203,9 @@ msgstr "Grab a snack · %d"
 msgid "Закрыть шкафчик"
 msgstr "Close the cabinet"
 
+msgid "Отойти"
+msgstr "Step away"
+
 msgid "Отойти от кружки"
 msgstr "Step back from the mug"
 
