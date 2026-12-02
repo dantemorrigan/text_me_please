@@ -59,6 +59,7 @@ func _run() -> void:
 	GameLocale.apply("ru")
 	await _address_rendered()
 	await _notification_sounds()
+	await _resident_case_notifications()
 	await _one_message_at_a_time()
 	await _journal_links()
 	print("MESSAGES SMOKE ", "FAILED" if _failed else "OK")
@@ -139,6 +140,29 @@ func _notification_sounds() -> void:
 	ui.session.notice.emit("Crews", "Electric 01", "Electric 01", "test")
 	_require(not ui.audio.notice.playing, "With notification sounds off the chime must stay silent")
 	GameSettings.set_value("audio", "notification_sounds", true)
+	await _finish(ui)
+
+
+
+## A resident's follow-up must still notify when their open case chat is already on screen.
+func _resident_case_notifications() -> void:
+	var ui := _start()
+	var session := ui.session
+	session.advance_minutes(NightOne.FIRST_CASE_MINUTE - session.minute)
+	await process_frame
+	var case_id: String = session.incoming[NightOne.CAT].case_id
+	ui.apps.show_case(case_id, false)
+	ui.open_app("Dispatch")
+	await process_frame
+	ui._notifications._next_chime_at = 0
+	var accepted := session.add_case_message(case_id, "Resident", "Я всё ещё жду ответа.")
+	_require(accepted, "A resident follow-up must be accepted")
+	_require(int(ui._notifications.unread.get("Dispatch", {}).get("case/" + case_id, 0)) == 1,
+		"A resident follow-up must add an unread notification even in its open chat")
+	_require(ui._notifications._previews.any(func(entry: Dictionary) -> bool:
+		return entry.app == "Dispatch" and entry.target == "case/" + case_id and entry.detail == "Я всё ещё жду ответа."),
+		"The notification center must show the resident's latest message")
+	_require(ui.audio.notice.playing, "A resident follow-up must play the notification sound")
 	await _finish(ui)
 
 
