@@ -346,17 +346,17 @@ func _wait_for_answer(prompt: Button, waiting: bool) -> void:
 		prompt.tooltip_text = L10n.t("Дождись ответа на прошлый вопрос.")
 
 
-func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, editable: bool) -> void:
+func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, editable: bool) -> void:
 	var fields := TerminalUI.scrolling(card)
-	var identity := TerminalUI.row(fields, 7)
+	var identity := TerminalUI.row(fields, 8)
 	_caller_avatar(identity, record, 36)
-	var name := TerminalUI.column(identity, 1)
+	var name := TerminalUI.wrapped(identity, _caller(record), 16, true)
 	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	TerminalUI.wrapped(name, tr("Caller name"), 13, true)
-	TerminalUI.wrapped(name, _caller(record), 15, true)
-	_field(fields, tr("Contact number"), record.phone)
-	_field(fields, tr("Reported address"), record.address)
-	_field(fields, tr("Unit / entrance"), record.unit)
+	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var location := str(record.address)
+	if not str(record.unit).is_empty():
+		location = ("%s · %s" % [location, record.unit]) if not location.is_empty() else str(record.unit)
+	_field(fields, L10n.t("Адрес"), location)
 	var priority := TerminalUI.case_priority(record)
 	if not priority.is_empty():
 		var deadline := int(record.get("deadline", 0))
@@ -364,20 +364,19 @@ func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, edi
 		if deadline > 0:
 			timing = L10n.t("Отреагировать до ") + DispatchSession.format_time(deadline)
 		_field(fields, priority, timing, "Urgent" if record.priority == "urgent" else "Open")
-	_field(fields, L10n.t("Заметка диспетчера"), record.issue)
+	if not str(record.issue).is_empty():
+		_field(fields, L10n.t("Заметка диспетчера"), record.issue)
+	var assigned: bool = not str(record.crew).is_empty()
+	if assigned:
+		_field(fields, tr("Assigned crew"), tr(record.crew))
+	if record.status == "Closed":
+		var marker := TerminalUI.case_marker(record)
+		var status := TerminalUI.column(fields, 2)
+		TerminalUI.muted(status, tr("Case status"), 13)
+		TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
 	var note := TerminalUI.button(card, L10n.t("Заметка"), _modal.bind("note", {"id": record.id}), "", "log", 30)
 	note.disabled = session.is_ended()
 	note.set_meta("guide_target", "write_note")
-	_field(fields, tr("Case ID / Received"), "%s · %s" % [record.id, record.time])
-	if not source.is_empty():
-		var channel: String = {"call": L10n.t("Звонок"), "service": L10n.t("Служебная заявка")}.get(source.channel, L10n.t("Чат"))
-		_field(fields, L10n.t("Источник"), "%s · %s" % [channel, source.time])
-	var marker := TerminalUI.case_marker(record) if record.status == "Closed" else [tr(record.status), TerminalUI.status_color(record.status)]
-	var status := TerminalUI.column(fields, 2)
-	TerminalUI.muted(status, tr("Case status"), 13)
-	TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
-	_field(fields, tr("Assigned crew"), tr(record.crew) if not record.crew.is_empty() else tr("Unassigned"))
-	var assigned: bool = not str(record.crew).is_empty()
 	var assign := TerminalUI.button(card, L10n.t("Бригада назначена") if assigned else tr("Send Crew"),
 		_modal.bind("assign", {"id": record.id}))
 	assign.set_meta("guide_target", "assign")

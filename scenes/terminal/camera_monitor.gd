@@ -40,6 +40,7 @@ var channel_name: Label
 var quality_label: Label
 var signal_label: Label
 var signal_indicator: ColorRect
+var door_section: VBoxContainer
 var door_label: Label
 var door_indicator: ColorRect
 var door_hint: Label
@@ -177,22 +178,22 @@ func _build_controls(parent: Node) -> void:
 	location.custom_minimum_size.x = 40
 	channel_name = TerminalUI.muted(signal_panel, "")
 	quality_label = TerminalUI.label(signal_panel, "", 13, true)
-	var door_panel := _section(side, "door_panel", tr("Door Control"), TerminalUI.AMBER)
-	door_panel.set_meta("guide_target", "camera/door")
-	var door_row := TerminalUI.row(door_panel, 6)
+	door_section = _section(side, "door_panel", tr("Door Control"), TerminalUI.AMBER)
+	door_section.set_meta("guide_target", "camera/door")
+	var door_row := TerminalUI.row(door_section, 6)
 	door_indicator = _indicator(door_row)
 	door_label = TerminalUI.label(door_row, "", 15, true)
 	door_label.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	door_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	door_label.custom_minimum_size.x = 40
-	door_button = TerminalUI.button(door_panel, "", _toggle_door, "", "", 35)
-	lock_button = TerminalUI.button(door_panel, "", _toggle_lock, "", "", 35)
+	door_button = TerminalUI.button(door_section, "", _toggle_door, "", "", 35)
+	lock_button = TerminalUI.button(door_section, "", _toggle_lock, "", "", 35)
 	lock_button.set_meta("guide_target", "camera/lock")
 	for style in ["normal", "hover", "pressed"]:
 		var plate := TerminalUI.box("button_" + style, 8, 9)
 		plate.modulate_color = Color("#ed9d97")
 		_lock_styles[style] = plate
-	door_hint = TerminalUI.muted(door_panel, "", 13)
+	door_hint = TerminalUI.muted(door_section, "", 13)
 	maintenance = _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
 	restart_button = TerminalUI.button(maintenance, tr("Restart Camera"), _request_restart, "", "", 35)
 	restart_button.set_meta("guide_target", "camera/restart")
@@ -352,6 +353,9 @@ func _has_camera_upgrade() -> bool:
 
 func _refresh_door(index: int, online: bool) -> void:
 	var observation_only: bool = system.channel(index).door == &""
+	door_section.get_parent().visible = not observation_only
+	if observation_only:
+		return
 	var state := system.door_state(index)
 	var is_open := state == SurveillanceSystem.Door.OPEN
 	var is_locked := state == SurveillanceSystem.Door.LOCKED

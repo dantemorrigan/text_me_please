@@ -3203,3 +3203,6 @@ msgstr "The shop is now open during your shift too. Food, water and coffee arriv
 
 msgid "В «Оборудовании» — камеры, замки, кофемашина, кулер и резервный генератор. У части позиций можно выбрать место установки."
 msgstr "Equipment has better cameras, reinforced locks, a coffee machine, a cooler and a backup generator. Some items let you pick where they go."
+
+msgid "Адрес"
+msgstr "Address"
