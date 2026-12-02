@@ -44,10 +44,15 @@ jobs:
           import configparser
           from pathlib import Path
 
-          project = configparser.ConfigParser()
-          project.read("project.godot")
-          exports = configparser.ConfigParser()
-          exports.read("export_presets.cfg")
+          def read_godot_config(path):
+              lines = Path(path).read_text(encoding="utf-8").splitlines()
+              first_section = next(i for i, line in enumerate(lines) if line.strip().startswith("["))
+              parser = configparser.ConfigParser()
+              parser.read_string("\\n".join(lines[first_section:]))
+              return parser
+
+          project = read_godot_config("project.godot")
+          exports = read_godot_config("export_presets.cfg")
 
           project_version = project["application"]["config/version"].strip('"')
           android_version = exports["preset.0.options"]["version/name"].strip('"')
