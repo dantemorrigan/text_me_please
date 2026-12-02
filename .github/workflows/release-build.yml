@@ -13,13 +13,39 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  test-and-export:
-    name: Tests and Windows / Android exports
+  tests:
+    name: Automated test suites
     runs-on: ubuntu-24.04
-    timeout-minutes: 360
+    timeout-minutes: 90
     container:
       image: barichello/godot-ci:4.7.2
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
 
+      - name: Prepare CI container
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends python3 libfontconfig1
+          mkdir -p "$HOME/.local/share/godot/export_templates" "$HOME/.config/godot"
+          cp -a /root/.local/share/godot/export_templates/4.7.2.stable "$HOME/.local/share/godot/export_templates/"
+          cp /root/.config/godot/editor_settings-4.7.tres "$HOME/.config/godot/"
+
+      - name: Verify toolchain
+        run: |
+          godot --version
+          python3 --version
+          test -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+
+      - name: Run automated test suites
+        run: python3 tools/run_tests.py
+
+  exports:
+    name: Windows and Android exports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    container:
+      image: barichello/godot-ci:4.7.2
     steps:
       - name: Check out main
         uses: actions/checkout@v4
@@ -68,12 +94,13 @@ jobs:
           assert windows_file == "0.1.0.0", windows_file
           assert windows_product == windows_file, (windows_product, windows_file)
           assert mac_short == "0.1.0", mac_short
-          assert mac_version == mac_short, (mac_version, mac_short)
+          assert mac_version == mac_short, mac_version
           print(f"Version metadata OK: {project_version}; Android versionCode={android_code}")
           PY
 
-      - name: Run automated test suites
-        run: python3 tools/run_tests.py
+      - name: Import project and validate scripts
+        run: |
+          godot --headless --path . --editor --import
 
       - name: Export Windows x86_64
         run: |
