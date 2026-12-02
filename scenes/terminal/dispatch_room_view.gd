@@ -30,15 +30,6 @@ const ROOM_OUTLINES := {
 		Vector2(0.813, 0.771), Vector2(0.820, 0.603), Vector2(0.829, 0.600), Vector2(0.832, 0.581),
 		Vector2(0.812, 0.553), Vector2(0.772, 0.551)],
 }
-## What the highlight draws where the hit area has to dodge a neighbour: the whole doorway or
-## desk as one even shape, so the outline reads like a frame, not a traced cut-out.
-const DISPLAY_OUTLINES := {
-	"generator": [Vector2(0.010, 0.160), Vector2(0.200, 0.160), Vector2(0.197, 0.745), Vector2(0.062, 0.778)],
-	"office_door": [Vector2(0.785, 0.160), Vector2(0.995, 0.160), Vector2(0.985, 0.772), Vector2(0.806, 0.772)],
-	"desk": [Vector2(0.205, 0.566), Vector2(0.600, 0.563), Vector2(0.611, 0.630), Vector2(0.607, 0.657),
-		Vector2(0.588, 0.660), Vector2(0.586, 0.894), Vector2(0.481, 0.894), Vector2(0.479, 0.660),
-		Vector2(0.135, 0.660), Vector2(0.132, 0.633)],
-}
 const DESK_PC_OUTLINE := [Vector2(0.478, 0.226), Vector2(0.679, 0.226), Vector2(0.722, 0.417),
 	Vector2(0.726, 0.695), Vector2(0.762, 0.727), Vector2(0.780, 0.931), Vector2(0.382, 0.931),
 	Vector2(0.390, 0.725), Vector2(0.422, 0.694), Vector2(0.428, 0.372), Vector2(0.456, 0.362)]
@@ -47,20 +38,28 @@ const COUNTER_HIT_OUTLINE := [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vect
 	Vector2(0.810, 0.555), Vector2(0.832, 0.581), Vector2(0.829, 0.600),
 	Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)]
 const INK := Color("#e3dbca")
-const HIGHLIGHT_WIDTH := 1.6
-## Corners of the traced outlines are rounded off so the highlight reads as one smooth shape.
-const CORNER_RADIUS := 9.0
+## Silhouettes of the objects in the art (tools/room_highlight_masks.py): on hover the object
+## itself lights up in the shader instead of a frame being drawn around it.
+const HIGHLIGHT_MASKS := {
+	"generator": preload("res://assets/terminal/room/highlight/room_generator.png"),
+	"pc": preload("res://assets/terminal/room/highlight/room_pc.png"),
+	"desk": preload("res://assets/terminal/room/highlight/room_desk.png"),
+	"break_room": preload("res://assets/terminal/room/highlight/room_break_room.png"),
+	"office_door": preload("res://assets/terminal/room/highlight/room_office_door.png"),
+}
+## The counter without the old thermos: the coffee machine model replaces it.
+const BREAK_ROOM_BARE_MASK := preload("res://assets/terminal/room/highlight/room_break_room_bare.png")
+const OVERHEAD_PC_MASK := preload("res://assets/terminal/room/highlight/overhead_pc.png")
+const HIGHLIGHT_FADE := 0.12
 
 class Hotspot extends Button:
 	var outline := PackedVector2Array()
-	var visual_outline := PackedVector2Array()
 
 	func _has_point(point: Vector2) -> bool:
 		return outline.size() >= 3 and Geometry2D.is_point_in_polygon(point, outline)
 
-	func fit_to_outline(points: PackedVector2Array, display_points: PackedVector2Array = PackedVector2Array()) -> void:
+	func fit_to_outline(points: PackedVector2Array) -> void:
 		outline.clear()
-		visual_outline.clear()
 		if points.size() < 3:
 			hide()
 			return
@@ -70,10 +69,6 @@ class Hotspot extends Button:
 		TerminalUI.place(self, bounds.position.x, bounds.position.y, bounds.size.x, bounds.size.y)
 		for point in points:
 			outline.append(point - bounds.position)
-		if display_points.is_empty():
-			display_points = points
-		for point in display_points:
-			visual_outline.append(point - bounds.position)
 		show()
 
 var overhead := false
@@ -97,6 +92,10 @@ var _pantry: PantryView
 var _alert_colors: Dictionary[String, Color] = {}
 var _counter_outline: Array
 var _keyboard_mode := false
+## The object whose silhouette is lit now ("" when none) and the fade of that light.
+var lit_object := ""
+var lit_level := 0.0
+var _lit_fade: Tween
 
 
 func _ready() -> void:
@@ -117,7 +116,7 @@ func _ready() -> void:
 	_highlights.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_highlights)
 	_highlights.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	_highlights.draw.connect(_draw_highlights)
+	_highlights.draw.connect(_draw_back_arrow)
 	var hotspots := Control.new()
 	hotspots.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(hotspots)
@@ -162,12 +161,9 @@ func _add_hotspot(parent: Control, caption: String, action: Callable) -> Hotspot
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		hotspot.add_theme_stylebox_override(state, StyleBoxEmpty.new())
 	hotspot.pressed.connect(action)
-	hotspot.mouse_entered.connect(_highlights.queue_redraw)
-	hotspot.mouse_exited.connect(_highlights.queue_redraw)
-	hotspot.focus_entered.connect(_highlights.queue_redraw)
-	hotspot.focus_exited.connect(_highlights.queue_redraw)
-	hotspot.button_down.connect(_highlights.queue_redraw)
-	hotspot.button_up.connect(_highlights.queue_redraw)
+	for change in [hotspot.mouse_entered, hotspot.mouse_exited, hotspot.focus_entered,
+			hotspot.focus_exited, hotspot.button_down, hotspot.button_up]:
+		change.connect(_refresh_highlight)
 	parent.add_child(hotspot)
 	return hotspot
 
@@ -182,7 +178,7 @@ func _input(event: InputEvent) -> void:
 		keyboard_mode = true
 	if _keyboard_mode != keyboard_mode:
 		_keyboard_mode = keyboard_mode
-		_highlights.queue_redraw()
+		_refresh_highlight()
 
 
 func _process(_delta: float) -> void:
@@ -216,6 +212,8 @@ func _refresh_scene() -> void:
 	if outline != _counter_outline:
 		_counter_outline = outline
 		_layout()
+	if lit_object == "break_room":
+		_lens.set_shader_parameter("hover_mask", _mask_for(lit_object))
 
 
 func update_room_status(power_out: bool, generator_ready: bool, threat: bool, knocked: bool, ringing: bool, generator_load: int) -> void:
@@ -238,7 +236,7 @@ func update_room_status(power_out: bool, generator_ready: bool, threat: bool, kn
 	else:
 		_status.text = ""
 	_status.add_theme_color_override("font_color", TerminalUI.RED if threat else INK)
-	_highlights.queue_redraw()
+	_lens.set_shader_parameter("hover_tint", _alert_colors.get(lit_object, INK))
 
 
 func _layout() -> void:
@@ -255,29 +253,18 @@ func _layout() -> void:
 	else:
 		for id: String in actions:
 			var outline: Array = _counter_outline if id == "break_room" and not _counter_outline.is_empty() else ROOM_OUTLINES[id]
-			var display_outline: Array = ROOM_OUTLINES.break_room if id == "break_room" else DISPLAY_OUTLINES.get(id, outline)
-			_fit_to_art(actions[id], outline, crop, safe, display_outline)
+			_fit_to_art(actions[id], outline, crop, safe)
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - (86.0 if overhead else 50.0),
 		bounds.size.x, 42.0)
-	_highlights.queue_redraw()
+	_refresh_highlight()
 
 
-func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2, display_outline: Array = []) -> void:
-	if display_outline.is_empty():
-		display_outline = outline
+func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2) -> void:
 	var projected := PackedVector2Array()
 	for uv: Vector2 in outline:
 		projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
 	var clipped := Geometry2D.intersect_polygons(projected, _corners(safe))
-	var display_projected := PackedVector2Array()
-	for uv: Vector2 in display_outline:
-		display_projected.append(((uv - Vector2(0.5, 0.5)) / crop + Vector2(0.5, 0.5)) * size)
-	# The highlight traces the art itself, so only the view edge (not a notch-sized safe area)
-	# may trim it; otherwise a hotspot near a cutout gets a straight, cut-off side.
-	var display_clipped := Geometry2D.intersect_polygons(display_projected,
-		_corners(Rect2(Vector2.ZERO, size).grow(-HIGHLIGHT_WIDTH)))
-	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array(),
-		display_clipped[0] if not display_clipped.is_empty() else PackedVector2Array())
+	hotspot.fit_to_outline(clipped[0] if not clipped.is_empty() else PackedVector2Array())
 
 
 ## Lit on hover with a mouse, on focus with keys, and only while a finger holds it on touch screens
@@ -293,49 +280,53 @@ func is_highlighted(id: String) -> bool:
 	return hotspot.is_hovered()
 
 
-## Each corner of `points` becomes a short curve (quadratic, through the corner's neighbourhood),
-## its size limited to a third of the shorter neighbouring edge so small notches stay intact.
-static func rounded_outline(points: PackedVector2Array, radius: float) -> PackedVector2Array:
-	var count := points.size()
-	var result := PackedVector2Array()
-	for index in count:
-		var corner := points[index]
-		var before := points[(index - 1 + count) % count]
-		var after := points[(index + 1) % count]
-		var r := minf(radius, minf(corner.distance_to(before), corner.distance_to(after)) / 3.0)
-		if r < 0.5:
-			result.append(corner)
-			continue
-		var from := corner.move_toward(before, r)
-		var to := corner.move_toward(after, r)
-		for step in 6:
-			var t := step / 5.0
-			result.append(from.lerp(corner, t).lerp(corner.lerp(to, t), t))
-	return result
-
-
 func _corners(rect: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
 		rect.end, Vector2(rect.position.x, rect.end.y)])
 
 
-func _draw_highlights() -> void:
+func _mask_for(id: String) -> Texture2D:
+	if overhead:
+		return OVERHEAD_PC_MASK if id == "pc" else null
+	if id == "break_room" and shop != null and shop.equipment_status("machine") == "installed":
+		return BREAK_ROOM_BARE_MASK
+	return HIGHLIGHT_MASKS.get(id)
+
+
+## Lights the silhouette of the object under the pointer (or keyboard focus, or a holding finger)
+## and fades it out when the pointer leaves.
+func _refresh_highlight() -> void:
+	if not is_node_ready():
+		return
+	var lit := ""
 	for id: String in actions:
-		var hotspot := actions[id]
-		if not hotspot.visible or hotspot.disabled:
-			continue
-		var accent: Color = _alert_colors.get(id, INK)
-		if is_highlighted(id) and hotspot.visual_outline.size() >= 3:
-			var points := PackedVector2Array()
-			for point in rounded_outline(hotspot.visual_outline, CORNER_RADIUS):
-				points.append(point + hotspot.position)
-			_highlights.draw_colored_polygon(points, Color(accent, 0.08))
-			var ring := points.duplicate()
-			ring.append(points[0])
-			# A soft halo under a thin crisp line: an even glow along the whole shape.
-			_highlights.draw_polyline(ring, Color(accent, 0.10), HIGHLIGHT_WIDTH * 4.0, true)
-			_highlights.draw_polyline(ring, Color(accent, 0.62), HIGHLIGHT_WIDTH, true)
-		if id == "room":
-			var center := hotspot.position + hotspot.size * 0.5
-			_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),
-				center + Vector2(4, 7)]), Color(INK, 0.9), 1.8, true)
+		if is_highlighted(id) and _mask_for(id) != null:
+			lit = id
+			break
+	_highlights.queue_redraw()
+	if lit == lit_object:
+		return
+	lit_object = lit
+	if _lit_fade != null:
+		_lit_fade.kill()
+	_lens.set_shader_parameter("hover_props", lit == "break_room")
+	if not lit.is_empty():
+		_lens.set_shader_parameter("hover_mask", _mask_for(lit))
+		_lens.set_shader_parameter("hover_tint", _alert_colors.get(lit, INK))
+	_lit_fade = create_tween()
+	_lit_fade.tween_method(_set_lit_level, lit_level, 0.0 if lit.is_empty() else 1.0, HIGHLIGHT_FADE)
+
+
+func _set_lit_level(value: float) -> void:
+	lit_level = value
+	_lens.set_shader_parameter("hover_light", value)
+
+
+func _draw_back_arrow() -> void:
+	var hotspot: Hotspot = actions.get("room")
+	if hotspot == null or not hotspot.visible:
+		return
+	var center := hotspot.position + hotspot.size * 0.5
+	var ink := Color(INK, 1.0 if is_highlighted("room") else 0.75)
+	_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),
+		center + Vector2(4, 7)]), ink, 1.8, true)

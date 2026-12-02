@@ -31,6 +31,12 @@ uniform sampler2D figure_layer : source_color, filter_linear, repeat_disable;
 uniform bool phantom_visible = false;
 uniform float phantom_time = 0.0;
 uniform sampler2D phantom_atlas : source_color, filter_linear, repeat_disable;
+// Hover light: the silhouette of the object under the pointer (in the photograph's pixels) glows.
+uniform sampler2D hover_mask : hint_default_black, filter_linear, repeat_disable;
+uniform float hover_light : hint_range(0.0, 1.0) = 0.0;
+uniform vec3 hover_tint : source_color = vec3(0.89, 0.86, 0.79);
+// The pantry models and stock painted over the counter light up with it.
+uniform bool hover_props = false;
 
 vec2 figure_sample(vec2 lens) {
 	float phase = figure_time * TAU / 8.0;
@@ -56,6 +62,30 @@ vec4 phantom_sample(vec2 lens) {
 	actor.a *= inside;
 	actor.rgb *= vec3(0.40, 0.55, 0.55);
 	return actor;
+}
+
+float hover_ring(vec2 lens, float radius) {
+	vec2 pixel = radius / vec2(1008.0, 630.0);
+	float sum = 0.0;
+	for (int i = 0; i < 8; i++) {
+		float angle = float(i) * TAU / 8.0;
+		sum += texture(hover_mask, lens + vec2(cos(angle), sin(angle)) * pixel).r;
+	}
+	return sum / 8.0;
+}
+
+// The object itself brightens, its own edge catches a rim of light and a faint halo spills
+// past the silhouette: no frame is drawn, so the shape is always exactly the object's.
+vec3 light_up(vec3 scene, vec2 lens, float props, float clock) {
+	float body = texture(hover_mask, lens).r;
+	if (hover_props) {
+		body = max(body, props);
+	}
+	float around = (hover_ring(lens, 2.5) + 0.6 * hover_ring(lens, 6.0)) / 1.6;
+	float halo = clamp(around - body, 0.0, 1.0);
+	float rim = clamp(body - around, 0.0, 1.0);
+	float strength = hover_light * (0.93 + 0.07 * sin(clock * 3.2));
+	return scene * (1.0 + 0.45 * body * strength) + hover_tint * (0.085 * body + 0.42 * rim + 0.20 * halo) * strength;
 }
 
 float tape_noise(vec2 coordinate) {
@@ -203,6 +233,7 @@ void fragment() {
 	scene.b = texture(TEXTURE, lens - vec2(0.0013, 0.0)).b;
 	vec2 pantry_fit = max(vec2(output_aspect / image_aspect, image_aspect / output_aspect), vec2(1.0));
 	vec2 fitted_pantry_uv = (UV - vec2(0.5)) * pantry_fit + vec2(0.5);
+	float props = 0.0;
 	if (pantry_view == 4) {
 		// Use the unobstructed edge of the existing wall and worktop behind the new model.
 		float worktop = 1.0 - abs(fract(lens.x * 1.45 + 0.27) * 2.0 - 1.0);
@@ -241,15 +272,18 @@ void fragment() {
 				+ (pantry_cooler ? light_pool_mask(lens, vec4(cooler_base, feet * 0.65)) : 0.0);
 			scene *= 1.0 - 0.36 * min(shadow, 1.0);
 			scene = mix(scene, models.rgb, models.a);
+			props = models.a;
 		}
 	}
 	if (visible_stock.y > 0) {
 		vec4 sandwiches = stock_layer(lens, visible_stock.y, 1.0);
 		scene = mix(scene, sandwiches.rgb, sandwiches.a);
+		props = max(props, sandwiches.a);
 	}
 	if (visible_stock.x > 0) {
 		vec4 water = stock_layer(lens, visible_stock.x, 0.0);
 		scene = mix(scene, water.rgb, water.a);
+		props = max(props, water.a);
 	}
 	if (wall_clock_face.z > 0.0) {
 		scene = paint_wall_clock(scene, lens);
@@ -263,6 +297,9 @@ void fragment() {
 	if (phantom_visible) {
 		vec4 phantom = phantom_sample(lens);
 		scene = mix(scene, phantom.rgb, phantom.a);
+	}
+	if (hover_light > 0.0) {
+		scene = light_up(scene, lens, props, clock);
 	}
 	scene = room_atmosphere(scene, lens, clock);
 	float light_pool = exp(-dot(lens - vec2(0.60, 0.14), lens - vec2(0.60, 0.14)) * 7.0);
