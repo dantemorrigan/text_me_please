@@ -695,6 +695,11 @@ func _end_of_shift() -> void:
 			var open := TerminalUI.button(line, L10n.t("Открыть"), _open_case.bind(case_id), "", "", 27)
 			open.custom_minimum_size.x = 92
 			open.disabled = case_id.is_empty()
+		if night is NightOne and night.shop.shift == 1:
+			var tips := TerminalUI.column(TerminalUI.panel(layout, "status_bar", 5, 8), 3)
+			TerminalUI.label(tips, L10n.t("Коротко о закупках"), 13, true)
+			TerminalUI.muted(tips, L10n.t("Открой «Закупки к смене» → выбери товар → добавь в корзину → оформи заказ."), 12)
+			TerminalUI.muted(tips, L10n.t("Оборудование можно выбрать с местом установки. Подробное обучение будет во второй ночи."), 12)
 		var actions := TerminalUI.row(layout, 8)
 		var secondary := HFlowContainer.new()
 		secondary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
