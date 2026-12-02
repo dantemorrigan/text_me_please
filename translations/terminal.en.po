@@ -1265,6 +1265,9 @@ msgstr "Needs"
 msgid "Это твоё состояние. Кружка — бодрость, бутерброд — сытость, стакан — вода. Батарейки садятся всю смену."
 msgstr "This is how you're holding up. The mug is alertness, the sandwich is fullness, the glass is water. The batteries drain all shift."
 
+msgid "Жёлтая батарейка — пора сделать перерыв. Красная мигает — начнёшь засыпать и видеть то, чего нет. Точные шкалы увидишь у столика с запасами."
+msgstr "A yellow battery means it's time for a break. A blinking red one means you'll start dozing off and seeing things that aren't there. The supplies table shows the exact readings."
+
 msgid "Жёлтая батарейка — пора сделать перерыв. Красная мигает — начнёшь засыпать и видеть то, чего нет. Наведи курсор на значки, чтобы увидеть точные шкалы."
 msgstr "A yellow battery means it's time for a break. A blinking red one means you'll start dozing off and seeing things that aren't there. Hover over the icons for the exact readings."
 
@@ -3108,8 +3111,8 @@ msgstr "%s weren't collected before the shift ended. The courier took them back 
 msgid "Ещё про доставку. Вчера кто-то ходил по району с коробкой и выдавал себя за курьера. Сверь заказ, прежде чем открывать. Прогнать такого сам не сможешь: запри дверь и вызови патруль или жди, пока уйдёт. Если он уже в коридоре, беги к двери диспетчерской и держи её, пока он не уйдёт. Руками, без всякого света."
 msgstr "One more thing about deliveries. Yesterday someone walked around the district with a box, posing as a courier. Check the order before you open up. You can't chase them off yourself: lock the door and call a patrol, or wait until they leave. If they're already in the hallway, run to the dispatch room door and hold it until they give up. By hand, no power needed."
 
-msgid "Вторая камера смотрит в коридор. Когда в дверь ломятся, встань из-за стола, подойди к двери и жми Пробел или тапай, пока удары не стихнут."
-msgstr "The second camera watches the hallway. When someone tries to break the door, get up from the desk, go to the door and press Space or tap until the blows stop."
+msgid "Вторая камера смотрит в коридор. Когда в дверь ломятся, встань из-за стола, подойди к двери и держи её, пока удары не стихнут."
+msgstr "The second camera watches the hallway. When someone tries to break the door, get up from the desk, go to the door and hold it until the blows stop."
 
 msgid "Подойди к двери диспетчерской и держи её, пока он не уйдёт. Пост сдашь, когда коридор будет свободен."
 msgstr "Go to the dispatch room door and hold it until he leaves. You can hand over once the corridor is clear."
@@ -3117,8 +3120,8 @@ msgstr "Go to the dispatch room door and hold it until he leaves. You can hand o
 msgid "Человек вошёл с улицы и идёт к диспетчерской. Встань из-за стола и иди держать дверь."
 msgstr "A person came in from the street and is heading for the dispatch room. Get up from the desk and go hold the door."
 
-msgid "Беги к двери и держи её: жми Пробел или тапай, пока он не уйдёт."
-msgstr "Run to the door and hold it: press Space or tap until he leaves."
+msgid "Беги к двери и держи её, пока он не уйдёт."
+msgstr "Run to the door and hold it until he leaves."
 
 msgid "Он идёт сюда. Закрой дверь!"
 msgstr "He's coming this way. Close the door!"
@@ -3135,11 +3138,17 @@ msgstr "Hold the door"
 msgid "НАПОР НА ДВЕРЬ %d%%"
 msgstr "PRESSURE ON THE DOOR %d%%"
 
+msgid "Тапай по кнопке или по двери как можно чаще. Продержись ещё %d с."
+msgstr "Tap the button or the door as fast as you can. Hold out %d more s."
+
 msgid "Жми %s как можно чаще или тапай по двери. Продержись ещё %d с."
 msgstr "Press %s as fast as you can or tap the door. Hold out %d more s."
 
 msgid "ПОСТОРОННИЙ В КОРИДОРЕ"
 msgstr "INTRUDER IN THE CORRIDOR"
+
+msgid "Держи дверь: тапай как можно чаще."
+msgstr "Hold the door: tap as fast as you can."
 
 msgid "Держи дверь: жми %s или тапай."
 msgstr "Hold the door: press %s or tap."

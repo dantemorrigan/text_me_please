@@ -257,11 +257,13 @@ func refresh_guide() -> void:
 					# The thing the tip talks about is not on screen (e.g. no product with a choice):
 					# keep the bubble, anchored to the briefing bar, so the step never goes silent.
 					target = _continue_brief
+				# A tip about hovering has a "touch_tip" twin for phones (TouchUI).
+				var text: String = tip.get("touch_tip", tip.tip) if TouchUI.active() else tip.tip
 				if tip.has("action"):
-					d._guide.point_to(target, tip.tip, Callable(), counter,
+					d._guide.point_to(target, text, Callable(), counter,
 						d.tr("Do it, and the briefing moves on by itself."))
 				else:
-					d._guide.point_to(target, tip.tip, continue_demo, counter)
+					d._guide.point_to(target, text, continue_demo, counter)
 		return
 	d._guide.point_to(null)
 	if d.night is NightTwo and (d.night as NightTwo).outage and (d.night as NightTwo).recovery_at == -1:

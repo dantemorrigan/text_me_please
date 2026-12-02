@@ -8,6 +8,10 @@ const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 const TASKBAR_HEIGHT := 50.0
 const TASKBAR_BUTTON_HEIGHT := 34
 const TOUCH_TRAY_EXTRA := 12.0
+## Touch screens (TouchUI) get a taller taskbar so every button takes a fingertip.
+const TOUCH_TASKBAR_HEIGHT := 56.0
+const TOUCH_BUTTON_HEIGHT := 44
+const TOUCH_PAUSE_SIZE := Vector2(52, 46)
 const STAND_BUTTON_MIN_WIDTH := 150.0
 const STAND_BUTTON_MAX_WIDTH := 214.0
 const MIN_TILE_WIDTH := 22.0
@@ -35,10 +39,25 @@ var _hidden_windows: Array[String] = []
 var _hidden_active := ""
 ## One line of keyboard help above the taskbar, shown with the launcher.
 var keys_hint: Label
+## Touch screens only: ❚❚ on the taskbar at the desk; over a room view it floats in the top-right
+## corner of the safe area (the rooms cover the taskbar). Esc / Space do this on a keyboard.
+var touch_pause: Button
 
 
 func _init(desktop: DispatchDesktop) -> void:
 	_desktop = desktop
+
+
+static func bar_height() -> float:
+	return TOUCH_TASKBAR_HEIGHT if TouchUI.active() else TASKBAR_HEIGHT
+
+
+static func button_height() -> int:
+	return TOUCH_BUTTON_HEIGHT if TouchUI.active() else TASKBAR_BUTTON_HEIGHT
+
+
+static func show_desktop_width() -> float:
+	return SHOW_DESKTOP_WIDTH + (TOUCH_TRAY_EXTRA if TouchUI.active() else 0.0)
 
 
 func build() -> void:
@@ -60,6 +79,7 @@ func layout() -> void:
 	if not is_equal_approx(old_width, _slots_width):
 		refresh_taskbar()
 	position_system_menu()
+	place_touch_pause()
 	TerminalUI.place(keys_hint, MARGIN + 16.0, taskbar_top() - 24.0, d.base.size.x - 2.0 * MARGIN - 32.0, 20.0)
 
 
@@ -107,7 +127,8 @@ func _build_launcher() -> void:
 	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
 	keys_hint.add_theme_constant_override("shadow_offset_y", 1)
-	d.launcher.visibility_changed.connect(func() -> void: keys_hint.visible = d.launcher.visible and not OS.has_feature("mobile"))
+	d.launcher.visibility_changed.connect(func() -> void: keys_hint.visible = d.launcher.visible and not TouchUI.active())
+	keys_hint.visible = not TouchUI.active()
 
 
 static func app_unlocked(app: String, night: int) -> bool:
@@ -143,12 +164,14 @@ func _build_window() -> void:
 	d.line_status = TerminalUI.label(title_content, d.tr("LINE 1 READY"), 14)
 	d.line_status.add_theme_font_override("font", TerminalUI.MONO)
 	d._title_notifications = TerminalUI.row(title_content)
-	var minimize := d._button(title_content, "", d.minimize_app, "MinimizeButton", "minimize", 34, 24)
-	minimize.custom_minimum_size.x = 36
+	# Window buttons grow on touch screens: a fingertip is wider than a mouse pointer.
+	var chrome := Vector2(48, 40) if TouchUI.active() else Vector2(36, 34)
+	var minimize := d._button(title_content, "", d.minimize_app, "MinimizeButton", "minimize", int(chrome.y), 24)
+	minimize.custom_minimum_size.x = chrome.x
 	minimize.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	minimize.tooltip_text = d.tr("Minimize")
-	var close := d._button(title_content, "", d.close_app, "CloseButton", "close", 34, 24)
-	close.custom_minimum_size.x = 36
+	var close := d._button(title_content, "", d.close_app, "CloseButton", "close", int(chrome.y), 24)
+	close.custom_minimum_size.x = chrome.x
 	close.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	close.tooltip_text = d.tr("Close window")
 	if d.play_night_one:
@@ -159,16 +182,35 @@ func _build_window() -> void:
 	layout.add_child(d.page)
 
 
+## Puts the touch ❚❚ where it belongs now: on the taskbar at the desk, in the top-right corner of
+## the safe area over the room views (and Snake), hidden where pausing is not offered.
+func place_touch_pause() -> void:
+	var d := _desktop
+	if not is_instance_valid(touch_pause):
+		return
+	var over_room := d.modal_kind in DispatchDesktop.SIDE_ACTIVITIES
+	touch_pause.visible = d.can_pause() and d.modal_kind != "developer"
+	var safe := Rect2(d.base.position, d.base.size)
+	if over_room:
+		touch_pause.position = Vector2(safe.end.x - TOUCH_PAUSE_SIZE.x - 12.0, safe.position.y + 12.0)
+	else:
+		touch_pause.position = d.base.position + Vector2(show_desktop_button.position.x - TOUCH_PAUSE_SIZE.x - 4.0,
+			show_desktop_button.position.y)
+	touch_pause.size = Vector2(TOUCH_PAUSE_SIZE.x, TOUCH_PAUSE_SIZE.y if over_room else float(button_height()))
+	# Room views are later children with their own z_index: stay in front of them for taps too.
+	d.move_child(touch_pause, -1)
+
+
 func taskbar_top() -> float:
 	var d := _desktop
-	return d.base.size.y - MARGIN - TASKBAR_HEIGHT
+	return d.base.size.y - MARGIN - bar_height()
 
 
 func _build_taskbar() -> void:
 	var d := _desktop
 	d._taskbar = TerminalUI.panel(d.base, "taskbar", 8, 0)
 	d._taskbar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	d.main_button = d._button(d.base, d.tr("Main"), toggle_main, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+	d.main_button = d._button(d.base, d.tr("Main"), toggle_main, "TaskButton", "", button_height())
 	d.main_button.icon = DispatchDesktop.TERMINAL_OS_LOGO
 	d.main_button.add_theme_constant_override("icon_max_width", 18)
 	d.main_button.add_theme_constant_override("h_separation", 4)
@@ -179,24 +221,34 @@ func _build_taskbar() -> void:
 	d._task_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_SHOW_NEVER
 	d.base.add_child(d._task_scroll)
 	d.task_buttons = TerminalUI.row(d._task_scroll, 4)
-	d.call_button = d._button(d.base, "", d._open_dialog.bind("call", {}), "TaskButton", "phone", TASKBAR_BUTTON_HEIGHT)
+	d.call_button = d._button(d.base, "", d._open_dialog.bind("call", {}), "TaskButton", "phone", button_height())
 	d.call_button.tooltip_text = d.tr("Open call")
 	d.call_button.hide()
 	if d.play_night_one:
-		d._stand_button = d._button(d.base, d.tr("Leave the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		d._stand_button = d._button(d.base, d.tr("Leave the desk"), d._open_dialog.bind("room", {}), "TaskButton", "", button_height())
 		d._stand_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		d._stand_button.tooltip_text = d.tr("Get up from the desk and look around the room")
 		d._notifications.add_badge(d._stand_button, L10n.t("Запасы"))
 		d._stand_button.set_meta("guide_target", "desktop/stand")
-		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", TASKBAR_BUTTON_HEIGHT)
+		needs_tray = d._button(d.base, "", open_supplies, "TaskButton", "", button_height())
 		needs_tray.set_meta("guide_target", "desktop/needs")
 		needs_gauge = NeedsGauge.new()
 		needs_tray.add_child(needs_gauge)
 		needs_gauge.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 		d.monitor.build_tray(d.base)
 		d.fatigue.build()
-	show_desktop_button = d._button(d.base, "", toggle_all_windows, "TaskButton", "desktop", TASKBAR_BUTTON_HEIGHT)
+	show_desktop_button = d._button(d.base, "", toggle_all_windows, "TaskButton", "desktop", button_height())
 	show_desktop_button.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if TouchUI.active():
+		# Parented to the desktop itself, not the base: it must also float over the room views.
+		touch_pause = d._button(d, "", d.request_pause, "TaskButton", "pause", button_height())
+		touch_pause.expand_icon = true
+		touch_pause.add_theme_constant_override("icon_max_width", 22)
+		touch_pause.name = "TouchPause"
+		touch_pause.icon_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		touch_pause.accessibility_name = d.tr("Pause")
+		touch_pause.focus_mode = Control.FOCUS_NONE
+		touch_pause.z_index = 20
 
 	show_desktop_button.accessibility_name = d.tr("Minimise all windows")
 	d._clock_well = TerminalUI.panel(d.base, "clock_well", 6, 3)
@@ -217,17 +269,19 @@ func stand_button_width() -> float:
 func _layout_taskbar() -> void:
 	var d := _desktop
 	var top := taskbar_top()
-	var button_y := top + (TASKBAR_HEIGHT - TASKBAR_BUTTON_HEIGHT) * 0.5
-	var desktop_left := d.base.size.x - MARGIN - 6.0 - SHOW_DESKTOP_WIDTH
-	var clock_left := desktop_left - 4.0 - CLOCK_WIDTH
+	var button_y := top + (bar_height() - button_height()) * 0.5
+	var desktop_left := d.base.size.x - MARGIN - 6.0 - show_desktop_width()
+	# Touch: ❚❚ sits between the clock and "show desktop" (place_touch_pause puts it there).
+	var clock_right := desktop_left - (TOUCH_PAUSE_SIZE.x + 4.0 if is_instance_valid(touch_pause) else 0.0)
+	var clock_left := clock_right - 4.0 - CLOCK_WIDTH
 	# Touch screens get wider tray buttons: the call and ⚡ buttons are too narrow for a finger.
-	var touch_extra := TOUCH_TRAY_EXTRA if OS.has_feature("mobile") else 0.0
+	var touch_extra := TOUCH_TRAY_EXTRA if TouchUI.active() else 0.0
 	var call_left := clock_left - 34.0 - touch_extra
-	TerminalUI.place(d._taskbar, MARGIN, top, d.base.size.x - 2 * MARGIN, TASKBAR_HEIGHT)
-	TerminalUI.place(d.main_button, MARGIN + 8, button_y, 92, TASKBAR_BUTTON_HEIGHT)
-	TerminalUI.place(d.call_button, call_left, button_y, 29 + touch_extra, TASKBAR_BUTTON_HEIGHT)
-	TerminalUI.place(d._clock_well, clock_left, button_y, CLOCK_WIDTH, 33)
-	TerminalUI.place(show_desktop_button, desktop_left, button_y, SHOW_DESKTOP_WIDTH, TASKBAR_BUTTON_HEIGHT)
+	TerminalUI.place(d._taskbar, MARGIN, top, d.base.size.x - 2 * MARGIN, bar_height())
+	TerminalUI.place(d.main_button, MARGIN + 8, button_y, 92, button_height())
+	TerminalUI.place(d.call_button, call_left, button_y, 29 + touch_extra, button_height())
+	TerminalUI.place(d._clock_well, clock_left, button_y, CLOCK_WIDTH, button_height() - 1)
+	TerminalUI.place(show_desktop_button, desktop_left, button_y, show_desktop_width(), button_height())
 	var task_left := d.main_button.position.x + d.main_button.size.x + 7.0
 	var task_right := call_left - 4.0
 	if d.play_night_one:
@@ -236,12 +290,12 @@ func _layout_taskbar() -> void:
 		var power_left := needs_left - power_width - 4.0
 		var stand_width := stand_button_width()
 		var stand_left := power_left - stand_width - 4.0
-		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, TASKBAR_BUTTON_HEIGHT)
-		TerminalUI.place(d.monitor.tray, power_left, button_y, power_width, TASKBAR_BUTTON_HEIGHT)
-		TerminalUI.place(d._stand_button, stand_left, button_y, stand_width, TASKBAR_BUTTON_HEIGHT)
+		TerminalUI.place(needs_tray, needs_left, button_y, NEEDS_WIDTH, button_height())
+		TerminalUI.place(d.monitor.tray, power_left, button_y, power_width, button_height())
+		TerminalUI.place(d._stand_button, stand_left, button_y, stand_width, button_height())
 		task_right = stand_left - 3.0
 	_slots_width = task_right - task_left
-	TerminalUI.place(d._task_scroll, task_left, button_y, _slots_width, d._taskbar.position.y + TASKBAR_HEIGHT - button_y - 1.0)
+	TerminalUI.place(d._task_scroll, task_left, button_y, _slots_width, d._taskbar.position.y + bar_height() - button_y - 1.0)
 
 
 func build_system_menu() -> void:
@@ -308,7 +362,7 @@ func refresh_taskbar(focus_active: bool = false) -> void:
 		var app := _apps[index]
 		var caption := d.tr(app)
 		var task := d._button(d.task_buttons, "" if compact else caption, click_task.bind(app), "TaskButton",
-			DispatchDesktop.APP_ICONS[app] if compact else "", TASKBAR_BUTTON_HEIGHT)
+			DispatchDesktop.APP_ICONS[app] if compact else "", button_height())
 		if app == "Dispatch":
 			task.set_meta("guide_target", "dispatch")
 		if compact:

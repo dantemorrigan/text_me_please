@@ -1248,6 +1248,9 @@ msgstr "Следите за камерами и решайте, кому отк�
 msgid "Your boss will call in a moment and walk you through the shift."
 msgstr "Сейчас позвонит начальник и введёт вас в курс дела."
 
+msgid "Tap Continue when ready"
+msgstr "Нажмите «Продолжить», когда будете готовы"
+
 msgid "Enter: continue"
 msgstr "Enter — продолжить"
 
@@ -1316,7 +1319,7 @@ msgid "Menus: choose; ← / → changes a value"
 msgstr "Меню: выбор; ← / → меняет значение"
 
 
-msgid "Notification sounds"
+msgid "Message chime"
 msgstr "Звуки уведомлений"
 
 msgid "A short chime when a new message or notification arrives."
@@ -1366,3 +1369,57 @@ msgstr "Сбросить клавиши"
 
 msgid "%s is fixed in the game. Pick another key."
 msgstr "%s занята игрой. Выбери другую клавишу."
+
+msgid "Tap"
+msgstr "Тап"
+
+msgid "Tap again"
+msgstr "Ещё тап"
+
+msgid "Open a program on the desktop or the taskbar"
+msgstr "Открыть программу на столе или панели задач"
+
+msgid "A program in front on the taskbar: minimise it"
+msgstr "По активной программе на панели: свернуть её"
+
+msgid "Get up and look around the room"
+msgstr "Встать и осмотреть комнату"
+
+msgid "Pause (on the taskbar and in the rooms)"
+msgstr "Пауза (на панели задач и в комнате)"
+
+msgid "Walk to the door, supplies, generator or the desk"
+msgstr "Подойти к двери, запасам, генератору или столу"
+
+msgid "Tap the computer"
+msgstr "Тап по компьютеру"
+
+msgid "Sit back down at the desk"
+msgstr "Снова сесть за стол"
+
+msgid "Tap fast"
+msgstr "Быстрые тапы"
+
+msgid "Hold the door during a break-in, two thumbs help"
+msgstr "Держать дверь при взломе, можно двумя пальцами"
+
+msgid "Step away"
+msgstr "Отойти"
+
+msgid "Back to the middle of the room"
+msgstr "Вернуться в центр комнаты"
+
+msgid "One step back; in the middle of the room, pause"
+msgstr "Шаг назад; в центре комнаты — пауза"
+
+msgid "Swipe"
+msgstr "Свайп"
+
+msgid "Snake: turn"
+msgstr "Змейка: поворот"
+
+msgid "Leave the app"
+msgstr "Свернуть игру"
+
+msgid "The shift pauses and is saved"
+msgstr "Смена встаёт на паузу и сохраняется"

@@ -42,7 +42,8 @@ static func caption(button: Button, text: String) -> void:
 		button.text = text
 		return
 	button.set_meta(&"hotkey_caption", text)
-	button.text = "%s  [%s]" % [text, key_name(button_key(button))]
+	# Touch screens have no keys to name: the caption stays plain.
+	button.text = text if TouchUI.active() else "%s  [%s]" % [text, key_name(button_key(button))]
 
 
 ## Re-captions every tagged button under `root` after keys were reassigned.

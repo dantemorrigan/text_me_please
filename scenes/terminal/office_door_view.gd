@@ -360,8 +360,12 @@ func _refresh_hold() -> void:
 		_hold_readout.add_theme_color_override("font_color", color)
 		_hold_bar.value = percent
 		_hold_fill.bg_color = color
-		_hold_note.text = L10n.t("Жми %s как можно чаще или тапай по двери. Продержись ещё %d с.") \
-			% [DesktopKeys.key_name(KeyBindings.key("door_hold")), ceili(third.siege_left)]
+		if TouchUI.active():
+			_hold_note.text = L10n.t("Тапай по кнопке или по двери как можно чаще. Продержись ещё %d с.") \
+				% ceili(third.siege_left)
+		else:
+			_hold_note.text = L10n.t("Жми %s как можно чаще или тапай по двери. Продержись ещё %d с.") \
+				% [DesktopKeys.key_name(KeyBindings.key("door_hold")), ceili(third.siege_left)]
 	_layout_actions()
 
 
@@ -376,6 +380,13 @@ func _push() -> void:
 func _gui_input(event: InputEvent) -> void:
 	var press := event as InputEventMouseButton
 	if press != null and press.pressed and press.button_index == MOUSE_BUTTON_LEFT and _siege() != null:
+		_push()
+		accept_event()
+		return
+	# The first finger arrives as an emulated click; a second finger tapping in between only
+	# arrives as a touch, so two-thumb drumming counts every tap.
+	var touch := event as InputEventScreenTouch
+	if touch != null and touch.pressed and touch.index > 0 and _siege() != null:
 		_push()
 		accept_event()
 

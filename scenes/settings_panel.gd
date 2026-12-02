@@ -51,6 +51,27 @@ const CONTROLS := [
 		["Arrows / Enter", "Menus: choose; ← / → changes a value"],
 	]],
 ]
+## The Controls tab on a touch screen (TouchUI): gestures instead of keys; the Keys tab is hidden.
+## Keep in step with DesktopTouch, DispatchDesktop.android_back and the room views.
+const TOUCH_CONTROLS := [
+	["At the desk", [
+		["Tap", "Open a program on the desktop or the taskbar"],
+		["Tap again", "A program in front on the taskbar: minimise it"],
+		["Leave the desk", "Get up and look around the room"],
+		["❚❚", "Pause (on the taskbar and in the rooms)"],
+	]],
+	["In the rooms", [
+		["Tap", "Walk to the door, supplies, generator or the desk"],
+		["Tap the computer", "Sit back down at the desk"],
+		["Tap fast", "Hold the door during a break-in, two thumbs help"],
+		["Step away", "Back to the middle of the room"],
+	]],
+	["Other", [
+		["Back", "One step back; in the middle of the room, pause"],
+		["Swipe", "Snake: turn"],
+		["Leave the app", "The shift pauses and is saved"],
+	]],
+]
 ## Key captions that are words, not key names.
 const KEY_WORDS := ["Space", "Arrows", "LMB"]
 
@@ -159,7 +180,7 @@ func show_list() -> void:
 	add_child(stack)
 	_tab_buttons.clear()
 	_pages.clear()
-	for entry in TABS:
+	for entry in tabs():
 		var button := _tab_button(bar, tr(entry[1]), entry[0])
 		_tab_buttons[entry[0]] = button
 		_list = VBoxContainer.new()
@@ -178,6 +199,11 @@ func show_list() -> void:
 	back_button.set_meta("setting", "back")
 	show_tab(tab)
 	_first_focus = _tab_buttons[tab]
+
+
+## The tabs shown here: touch screens have no keys to reassign, so they skip "keys".
+static func tabs() -> Array:
+	return TABS.filter(func(entry: Array) -> bool: return entry[0] != "keys" or not TouchUI.active())
 
 
 ## Switches the visible tab: "general", "screen", "sound", "controls" or "keys".
@@ -201,7 +227,7 @@ func _build_sound() -> void:
 		var slider := _slider(tr(entry[2]), GameSettings.volume(entry[1]))
 		slider.value_changed.connect(_on_volume.bind(entry[1]))
 		slider.set_meta("setting", entry[1])
-	var chime := _choice(tr("Notification sounds"), _on_off(GameSettings.notification_sounds()), _toggle_notification_sounds)
+	var chime := _choice(tr("Message chime"), _on_off(GameSettings.notification_sounds()), _toggle_notification_sounds)
 	chime.set_meta("setting", "notification_sounds")
 	_paint_toggle(chime, GameSettings.notification_sounds())
 	_hint(tr("A short chime when a new message or notification arrives."))
@@ -242,13 +268,14 @@ func _build_controls() -> void:
 	_list.set_meta("setting", "controls")
 	_list.add_theme_constant_override("separation", 3)
 	var size := maxi(13, font_size - 7)
-	for group: Array in CONTROLS:
+	var touch := TouchUI.active()
+	for group: Array in (TOUCH_CONTROLS if touch else CONTROLS):
 		_section(tr(group[0]))
 		for row: Array in group[1]:
 			var line := HBoxContainer.new()
 			line.add_theme_constant_override("separation", 10)
 			_list.add_child(line)
-			var key := _text(line, _key_text(row[0]), size, AMBER)
+			var key := _text(line, tr(row[0]) if touch else _key_text(row[0]), size, AMBER)
 			key.custom_minimum_size.x = size * 10.5
 			var what := _text(line, tr(row[1]), size, INK)
 			what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -493,7 +520,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	button.focus_entered.connect(focus_sound.emit)
 	button.gui_input.connect(_on_button_input.bind(button))
-	if not OS.has_feature("mobile"):
+	if not TouchUI.active():
 		button.mouse_entered.connect(button.grab_focus)
 	return button
 

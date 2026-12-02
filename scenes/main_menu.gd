@@ -55,6 +55,8 @@ func _ready() -> void:
 		$Bezel.hide()
 		resized.connect(_layout_expanded_menu)
 		_layout_expanded_menu()
+	if TouchUI.active():
+		add_child(TouchTips.new())
 	GameLog.start()
 	_load_settings()
 	GameSettings.track_crt($VHS)
@@ -72,7 +74,7 @@ func _ready() -> void:
 	_show_main(start_button if continue_button.disabled else continue_button)
 
 	for button in [start_button, continue_button, settings_button, exit_button]:
-		if not OS.has_feature("android"):
+		if not TouchUI.active():
 			button.mouse_entered.connect(button.grab_focus)
 		button.gui_input.connect(_on_button_input)
 		button.focus_entered.connect(focus_feedback.play)
@@ -131,7 +133,8 @@ func _stop_menu_music() -> void:
 func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		_exit_game()
-	elif OS.has_feature("android") and is_node_ready():
+	elif is_node_ready():
+		# Back and app-paused/resumed only ever come from Android and iOS.
 		match what:
 			NOTIFICATION_WM_GO_BACK_REQUEST:
 				_android_back()

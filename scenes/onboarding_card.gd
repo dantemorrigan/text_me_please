@@ -87,12 +87,13 @@ func _build() -> void:
 	for state in ["font_focus_color", "font_hover_color", "font_pressed_color"]:
 		continue_button.add_theme_color_override(state, BRIGHT)
 	continue_button.pressed.connect(confirm)
-	continue_button.mouse_entered.connect(func() -> void:
-		if not continue_button.has_focus():
-			continue_button.grab_focus()
-			_play(TICK))
+	if not TouchUI.active():
+		continue_button.mouse_entered.connect(func() -> void:
+			if not continue_button.has_focus():
+				continue_button.grab_focus()
+				_play(TICK))
 	_layout.add_child(continue_button)
-	_label(tr("Enter: continue"), 13, MUTED).name = "Hint"
+	_label(TouchUI.pick(tr("Enter: continue"), tr("Tap Continue when ready")), 13, MUTED).name = "Hint"
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

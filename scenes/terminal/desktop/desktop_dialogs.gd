@@ -98,6 +98,7 @@ func open(kind: String, context: Dictionary) -> void:
 		d.modal.color = Color("#030404")
 		d.modal.z_index = 19
 		d.room.enter()
+		d.taskbar.place_touch_pause()
 		if d._guide != null:
 			d.briefing.refresh_guide()
 		return
@@ -149,6 +150,7 @@ func open(kind: String, context: Dictionary) -> void:
 		"save_shift":
 			d.saves.build_manual_save_dialog()
 	d.briefing.queue_guide_refresh()
+	d.taskbar.place_touch_pause()
 
 
 func close(restore_focus: bool = true) -> void:
@@ -168,6 +170,7 @@ func close(restore_focus: bool = true) -> void:
 	d.modal = null
 	d._modal_center = null
 	d.modal_kind = ""
+	d.taskbar.place_touch_pause()
 	d._notifications.set_button_visible(true)
 	d.base.focus_behavior_recursive = Control.FOCUS_BEHAVIOR_DISABLED if d.rebooting else Control.FOCUS_BEHAVIOR_INHERITED
 	if restore_focus and not d.rebooting:

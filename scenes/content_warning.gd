@@ -73,7 +73,7 @@ func _build() -> void:
 	soften_button.focus_neighbor_right = continue_button.get_path()
 	continue_button.focus_neighbor_left = soften_button.get_path()
 	_refresh_soften()
-	var hint := _label(tr("Tap the screen to continue") if OS.has_feature("mobile") else tr("Enter: continue · F: switch"), 13, MUTED)
+	var hint := _label(tr("Tap the screen to continue") if TouchUI.active() else tr("Enter: continue · F: switch"), 13, MUTED)
 	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var track := Control.new()
 	track.custom_minimum_size.y = 2
@@ -120,7 +120,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 		button.add_theme_color_override(state, BRIGHT)
 	button.pressed.connect(action)
 	button.focus_entered.connect(_on_focus)
-	if not OS.has_feature("mobile"):
+	if not TouchUI.active():
 		button.mouse_entered.connect(button.grab_focus)
 	parent.add_child(button)
 	return button

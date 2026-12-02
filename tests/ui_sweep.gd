@@ -1,7 +1,8 @@
 extends SceneTree
 ## UI sweep for text fit: opens every app and dialog on each night, measures text against its
 ## control and (with a real renderer) saves screenshots.
-## GAME_LOCALE=en|ru  SWEEP_SIZE=1008x630  SWEEP_SHOTS=/dir  godot --path . --script tests/ui_sweep.gd
+## GAME_LOCALE=en|ru  SWEEP_SIZE=1008x630  SWEEP_SHOTS=/dir  SWEEP_TOUCH=1  godot --path . --script tests/ui_sweep.gd
+## SWEEP_TOUCH=1 lays the game out as on a phone (TouchUI): bigger targets, no key hints.
 ## Run under xvfb with the default renderer to get screenshots; headless still measures.
 
 const MENU := preload("res://scenes/main_menu.tscn")
@@ -25,12 +26,14 @@ func _run() -> void:
 		size_text = "1008x630"
 	var parts := size_text.split("x")
 	root.size = Vector2i(int(parts[0]), int(parts[1]))
+	if OS.get_environment("SWEEP_TOUCH") == "1":
+		TouchUI.forced = 1
 	_shots = OS.get_environment("SWEEP_SHOTS")
 	if not _shots.is_empty():
 		DirAccess.make_dir_recursive_absolute(_shots)
 	
 	GameLocale.apply(OS.get_environment("GAME_LOCALE") if not OS.get_environment("GAME_LOCALE").is_empty() else "ru")
-	_tag = "%s_%s" % [GameLocale.current(), size_text]
+	_tag = "%s_%s%s" % [GameLocale.current(), size_text, "_touch" if TouchUI.active() else ""]
 	await process_frame
 	print("canvas ", root.get_visible_rect().size)
 	for night in range(1, 5):
@@ -93,7 +96,7 @@ func _night(number: int) -> void:
 	await _look(ui, "n%d_pause" % number)
 	_menu.pause_menu._show_settings()
 	var settings: SettingsPanel = _menu.pause_menu._settings
-	for entry in SettingsPanel.TABS:
+	for entry in SettingsPanel.tabs():
 		settings.show_tab(entry[0])
 		await _look(ui, "n%d_pause_settings_%s" % [number, entry[0]])
 		# Tabs replace the long scroll: a page taller than its slot pushes the footer down.

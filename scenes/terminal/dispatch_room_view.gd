@@ -279,17 +279,19 @@ func _draw_highlights() -> void:
 			continue
 		var highlighted := hotspot.has_focus() if _keyboard_mode else hotspot.is_hovered()
 		var accent: Color = _alert_colors.get(id, INK)
-		if highlighted:
+		# A finger cannot hover: on touch screens every place to go keeps a faint outline.
+		if highlighted or (TouchUI.active() and id != "room"):
 			var points := PackedVector2Array()
 			for point in hotspot.visual_outline:
 				points.append(point + hotspot.position)
-			_highlights.draw_colored_polygon(points, Color(accent, 0.12))
+			if highlighted:
+				_highlights.draw_colored_polygon(points, Color(accent, 0.12))
 			# Start and end mid-edge so every corner is a proper joint, not two loose line caps.
 			var start := points[0].lerp(points[1], 0.5)
 			var ring := PackedVector2Array([start])
 			ring.append_array(points.slice(1))
 			ring.append_array([points[0], start])
-			_highlights.draw_polyline(ring, Color(accent, 0.36), HIGHLIGHT_WIDTH, true)
+			_highlights.draw_polyline(ring, Color(accent, 0.36 if highlighted else 0.18), HIGHLIGHT_WIDTH, true)
 		if id == "room":
 			var center := hotspot.position + hotspot.size * 0.5
 			_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),

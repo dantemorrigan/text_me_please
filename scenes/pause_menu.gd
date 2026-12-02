@@ -177,7 +177,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	button.pressed.connect(action)
 	button.gui_input.connect(_on_button_input)
 	button.focus_entered.connect(_focus_feedback.play)
-	if not OS.has_feature("android"):
+	if not TouchUI.active():
 		button.mouse_entered.connect(button.grab_focus)
 	parent.add_child(button)
 	return button

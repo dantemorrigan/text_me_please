@@ -352,7 +352,7 @@ static func button_content(button: Button, caption: String) -> MarginContainer:
 
 static func button(parent: Node, text: String, action: Callable, kind: String = "",
 		pictogram: String = "", min_height: int = 32, icon_size: int = 16) -> Button:
-	var result := Button.new()
+	var result: Button = TouchButton.new() if TouchUI.active() else Button.new()
 	result.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	result.text = text
 	result.custom_minimum_size.y = min_height
