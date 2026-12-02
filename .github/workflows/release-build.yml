@@ -1,0 +1,91 @@
+name: Validate and build releases
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-build-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test-and-export:
+    name: Tests and Windows / Android exports
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    container:
+      image: barichello/godot-ci:4.7.2
+
+    steps:
+      - name: Check out main
+        uses: actions/checkout@v4
+
+      - name: Verify toolchain
+        run: |
+          godot --version
+          python3 --version
+          test -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
+
+      - name: Validate version metadata
+        run: |
+          python3 - <<'PY'
+          import configparser
+          from pathlib import Path
+
+          project = configparser.ConfigParser()
+          project.read("project.godot")
+          exports = configparser.ConfigParser()
+          exports.read("export_presets.cfg")
+
+          project_version = project["application"]["config/version"].strip('"')
+          android_version = exports["preset.0.options"]["version/name"].strip('"')
+          android_code = int(exports["preset.0.options"]["version/code"])
+          windows_file = exports["preset.1.options"]["application/file_version"].strip('"')
+          windows_product = exports["preset.1.options"]["application/product_version"].strip('"')
+          mac_short = exports["preset.2.options"]["application/short_version"].strip('"')
+          mac_version = exports["preset.2.options"]["application/version"].strip('"')
+
+          assert project_version == "pre-alpha_0.1.0", project_version
+          assert android_version == project_version, (android_version, project_version)
+          assert android_code >= 1, android_code
+          assert windows_file == "0.1.0.0", windows_file
+          assert windows_product == windows_file, (windows_product, windows_file)
+          assert mac_short == "0.1.0", mac_short
+          assert mac_version == mac_short, (mac_version, mac_short)
+          print(f"Version metadata OK: {project_version}; Android versionCode={android_code}")
+          PY
+
+      - name: Run automated test suites
+        run: python3 tools/run_tests.py
+
+      - name: Export Windows x86_64
+        run: |
+          mkdir -p build/windows
+          godot --headless --path . --export-release "Windows Desktop" build/windows/TextMePlease.exe
+
+      - name: Export Android APK
+        run: |
+          mkdir -p build/android
+          godot --headless --path . --export-release "Android" build/android/TextMePlease.apk
+
+      - name: Verify export artifacts
+        run: |
+          test -s build/windows/TextMePlease.exe
+          test -s build/android/TextMePlease.apk
+          file build/windows/TextMePlease.exe
+          file build/android/TextMePlease.apk
+          sha256sum build/windows/TextMePlease.exe build/android/TextMePlease.apk
+
+      - name: Upload Windows and Android builds
+        uses: actions/upload-artifact@v4
+        with:
+          name: TextMePlease-pre-alpha-0.1.0
+          path: |
+            build/windows/TextMePlease.exe
+            build/android/TextMePlease.apk
+          if-no-files-found: error
+          retention-days: 30
