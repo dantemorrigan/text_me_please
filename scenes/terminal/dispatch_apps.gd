@@ -347,12 +347,17 @@ func _wait_for_answer(prompt: Button, waiting: bool) -> void:
 
 
 func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, editable: bool) -> void:
+	var boss_chat := str(record.get("source_id", "")) in [NightOne.INTRO + "-chat", NightOne.DEBRIEF + "-chat"]
 	var fields := TerminalUI.scrolling(card)
 	var identity := TerminalUI.row(fields, 8)
 	_caller_avatar(identity, record, 36)
 	var header := TerminalUI.column(identity, 1)
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	TerminalUI.wrapped(header, _caller(record), 16, true)
+	if boss_chat:
+		if editable:
+			TerminalUI.button(card, L10n.t("Закрыть"), _modal.bind("close_case", {"id": record.id}))
+		return
 	TerminalUI.muted(header, record.id, 12)
 	var location := str(record.address)
 	if not str(record.unit).is_empty():
