@@ -13,6 +13,7 @@ var _menu: Control
 var _issues := {}
 var _shots := ""
 var _tag := ""
+var _failed := false
 
 
 func _initialize() -> void:
@@ -38,6 +39,9 @@ func _run() -> void:
 	print("canvas ", root.get_visible_rect().size)
 	for night in range(1, 5):
 		await _night(night)
+		if _failed:
+			quit(1)
+			return
 	var names := _issues.keys()
 	names.sort()
 	for issue in names:
@@ -64,7 +68,12 @@ func _night(number: int) -> void:
 		await _menu.onboarding.finished
 	else:
 		_menu._start_shift({}, account, false, carried, {}, {})
+	var desktop_deadline := Time.get_ticks_msec() + 20000
 	while not is_instance_valid(_menu.desktop) or _menu.shift_panel.visible:
+		if Time.get_ticks_msec() >= desktop_deadline:
+			_failed = true
+			push_error("UI sweep timed out waiting for night %d desktop (desktop_valid=%s, shift_panel_visible=%s)" % [number, str(is_instance_valid(_menu.desktop)), str(_menu.shift_panel.visible)])
+			return
 		await process_frame
 	var ui: DispatchDesktop = _menu.desktop
 	ui.clock_timer.stop()
