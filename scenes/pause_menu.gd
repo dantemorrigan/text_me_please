@@ -176,6 +176,7 @@ func _button(parent: Control, text: String, action: Callable) -> Button:
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.pressed.connect(action)
 	button.gui_input.connect(_on_button_input)
+	TerminalUI.feedback(button)
 	button.focus_entered.connect(_focus_feedback.play)
 	if not TouchUI.active():
 		button.mouse_entered.connect(button.grab_focus)
