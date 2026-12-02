@@ -3179,3 +3179,18 @@ msgstr "Dispatch"
 
 msgid "Хронология заявки %s"
 msgstr "Case %s timeline"
+
+msgid "Коротко о закупках"
+msgstr "Quick shopping guide"
+
+msgid "Открой «Закупки к смене» → выбери товар → добавь в корзину → оформи заказ."
+msgstr "Open “Pre-shift shopping” → choose an item → add it to your cart → place the order."
+
+msgid "Оборудование можно выбрать с местом установки. Подробное обучение будет во второй ночи."
+msgstr "Equipment can be selected with an installation location. A full tutorial will be available on Night Two."
+
+msgid "В магазине выбери припасы и оборудование, укажи количество и подтверди заказ."
+msgstr "In the shop, choose supplies and equipment, set quantities, and confirm your order."
+
+msgid "Сначала оформи закупки. Заказ доставят во время следующей смены."
+msgstr "Place your orders first. They'll be delivered during the next shift."
