@@ -5,6 +5,7 @@ signal changed
 signal clock_changed
 signal shift_ended
 signal notice(app: String, target: String, title: String, detail: String)
+signal resident_message_received(case_id: String, text: String)
 signal call_changed
 signal call_declined(call_data: Dictionary)
 signal ringing_reminded
@@ -329,8 +330,10 @@ func add_case_message(id: String, role: String, text: String) -> bool:
 	_add_message(record.messages, role, text)
 	_record("Messages", id, tr("%s message") % tr(role), text.strip_edges())
 	changed.emit()
-	if role != "Dispatcher":
-		var sender: String = record.name if role == "Resident" and not str(record.name).is_empty() else tr(role)
+	if role == "Resident":
+		resident_message_received.emit(id, text.strip_edges())
+	elif role != "Dispatcher":
+		var sender: String = tr(role)
 		notice.emit("Dispatch", "case/" + id, sender, text)
 	else:
 		player_message.emit("case", id, text.strip_edges())
