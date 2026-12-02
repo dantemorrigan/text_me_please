@@ -57,6 +57,7 @@ func _ready() -> void:
 		_layout_expanded_menu()
 	if TouchUI.active():
 		add_child(TouchTips.new())
+		add_child(TouchScroll.new())
 	GameLog.start()
 	_load_settings()
 	GameSettings.track_crt($VHS)
