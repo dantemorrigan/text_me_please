@@ -80,10 +80,10 @@ jobs:
           mkdir -p build/windows
           godot --headless --path . --export-release "Windows Desktop" build/windows/TextMePlease.exe
 
-      - name: Export Android APK
+      - name: Export Android debug APK
         run: |
           mkdir -p build/android
-          godot --headless --path . --export-release "Android" build/android/TextMePlease.apk
+          godot --headless --path . --export-debug "Android" build/android/TextMePlease.apk
 
       - name: Verify export artifacts
         run: |
