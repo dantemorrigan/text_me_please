@@ -87,11 +87,20 @@ jobs:
 
       - name: Verify export artifacts
         run: |
-          test -s build/windows/TextMePlease.exe
-          test -s build/android/TextMePlease.apk
-          file build/windows/TextMePlease.exe
-          file build/android/TextMePlease.apk
-          sha256sum build/windows/TextMePlease.exe build/android/TextMePlease.apk
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+
+          files = {
+              "Windows": (Path("build/windows/TextMePlease.exe"), b"MZ"),
+              "Android": (Path("build/android/TextMePlease.apk"), b"PK"),
+          }
+          for platform, (path, signature) in files.items():
+              data = path.read_bytes()
+              assert data, f"{platform} artifact is empty"
+              assert data.startswith(signature), f"{platform} artifact has invalid file signature"
+              print(f"{platform}: {path} ({len(data)} bytes), SHA256={hashlib.sha256(data).hexdigest()}")
+          PY
 
       - name: Upload Windows and Android builds
         uses: actions/upload-artifact@v4
