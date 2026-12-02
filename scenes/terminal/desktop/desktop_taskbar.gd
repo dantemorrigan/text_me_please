@@ -25,6 +25,17 @@ var snake_button: Button
 var needs_tray: Button
 ## Launcher shortcuts by app, so a night can hide apps it has not introduced yet.
 var shortcuts: Dictionary[String, Button] = {}
+## Distinct signature accent per app, matching its recoloured icon for quick visual scanning.
+const APP_ACCENTS := {
+	"Dispatch": Color("#78e89a"),
+	"Crews": Color("#f5b858"),
+	"Directory": Color("#e8d084"),
+	"Shift Log": Color("#c5a8f5"),
+	"Police Line": Color("#6cb6ff"),
+	"Cameras": Color("#5ee2e2"),
+	"Monitoring": Color("#ff8472"),
+	"Shop": Color("#a8e864"),
+}
 ## The night each app is introduced in. Apps not listed are there from the first night.
 const APP_FIRST_NIGHT := {"Police Line": 2, "Shop": 2, "Monitoring": 2}
 var needs_gauge: NeedsGauge
@@ -115,6 +126,8 @@ func _build_launcher() -> void:
 		var shortcut := d._button(d.launcher, d.tr(app), d.open_app.bind(app), "", DispatchDesktop.APP_ICONS[app], 46, 24)
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
 		shortcut.add_theme_font_override("font", TerminalUI.BOLD)
+		if APP_ACCENTS.has(app):
+			TerminalUI.stripe(shortcut, APP_ACCENTS[app])
 		d._notifications.add_badge(shortcut, app)
 		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
