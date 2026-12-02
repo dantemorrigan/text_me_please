@@ -221,7 +221,7 @@ func _confirm_shop_order() -> void:
 		return
 	close()
 	d.shop_view.show_order(numbers[0])
-	d.audio.play_cue("report_confirmed")
+	d.audio.play_event("order_placed")
 
 
 func _wallpaper() -> void:

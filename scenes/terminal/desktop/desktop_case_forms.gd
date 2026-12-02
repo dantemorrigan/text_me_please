@@ -111,7 +111,7 @@ func _assign(record: OptionButton, crew: OptionButton, error: Label) -> void:
 	var crew_id := str(crew.get_selected_metadata())
 	if d.session.assign_crew(case_id, crew_id):
 		d._close_dialog()
-		d.audio.play_cue("report_confirmed")
+		d.audio.play_event("crew_dispatched")
 	else:
 		var refusal := d.session.crew_assignment_refusal(case_id, crew_id)
 		error.text = refusal if not refusal.is_empty() else L10n.t("Назначение недоступно. Проверьте статус заявки и бригады.")
@@ -162,7 +162,7 @@ func _send_report(picker: OptionButton, priority: OptionButton, error: Label) ->
 	if d.session.send_police_report(record.get("address_id", ""), referral_reason(case_id), priority.get_selected_metadata(), case_id):
 		d._close_dialog(false)
 		d.open_app("Police Line")
-		d.audio.play_cue("report_confirmed")
+		d.audio.play_event("police_sent")
 	else:
 		error.text = L10n.t("Нет связи, заявка закрыта или рапорт по ней уже отправлен.")
 		error.show()

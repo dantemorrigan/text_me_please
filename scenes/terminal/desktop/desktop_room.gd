@@ -413,7 +413,9 @@ func restart_camera(index: int) -> void:
 	await d.get_tree().create_timer(1.85, false).timeout
 	if is_instance_valid(d) and not d.shutting_down:
 		d.surveillance.finish_restart(index, generation, true)
+		if d.surveillance.signal_state(index) == SurveillanceSystem.SignalState.ONLINE:
+			d.audio.play_event("camera_online")
 
 
 func on_door_actuated(_door: StringName, _state: SurveillanceSystem.Door) -> void:
-	_desktop.audio.activity_cue("relay_tick")
+	_desktop.audio.play_event("door_bolt")

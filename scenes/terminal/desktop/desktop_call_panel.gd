@@ -209,7 +209,7 @@ func _refer_from_phone(case_id: String) -> void:
 	if d.session.send_police_report(address, d._referral_reason(case_id), "Urgent", case_id):
 		hide()
 		d.open_app("Police Line")
-		d.audio.play_cue("report_confirmed")
+		d.audio.play_event("police_sent")
 
 
 func _accept_call_case(id: String) -> void:

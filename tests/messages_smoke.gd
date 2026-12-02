@@ -5,6 +5,7 @@ extends SceneTree
 ## godot --headless --path <project> --script res://tests/messages_smoke.gd
 
 const DESKTOP := preload("res://scenes/terminal/dispatch_desktop.tscn")
+const DesktopAudio := preload("res://scenes/terminal/desktop/desktop_audio.gd")
 
 var _failed := false
 
@@ -104,12 +105,34 @@ func _notification_sounds() -> void:
 	var ui := _start()
 	await process_frame
 	var heard: Array[bool] = []
-	ui._notifications.chime.connect(func(soft: bool) -> void: heard.append(soft))
+	ui._notifications.chime.connect(func(soft: bool, _app: String, _target: String, _title: String) -> void: heard.append(soft))
 	ui._notifications._next_chime_at = 0
 	ui.session.notice.emit("Crews", "Plumbing 01", "Plumbing 01", "test")
 	_require(heard == [false], "A notification must ring")
 	_require(ui.audio.notice.playing, "The chime must actually play")
+	_require(ui.audio.notice.stream.resource_path.ends_with("crew_radio.wav"), "A crew message must sound like the radio")
 	ui.audio.notice.stop()
+	var kinds := {
+		"chat": DesktopAudio.notice_sound("Dispatch", "case/x", "Caller"),
+		"crew": DesktopAudio.notice_sound("Crews", "Plumbing 01", "Plumbing 01"),
+		"police": DesktopAudio.notice_sound("Police Line", "messages", "x"),
+		"supplies": DesktopAudio.notice_sound("Запасы", "food", "x"),
+		"pager": DesktopAudio.notice_sound("Dispatch", PersonalInbox.TARGET, "x"),
+		"power": DesktopAudio.notice_sound("Dispatch", "generator", "x"),
+		"security": DesktopAudio.notice_sound("Cameras", "channel/0", "x"),
+		"lock": DesktopAudio.notice_sound("Cameras", "channel/1", L10n.t("Замок перегревается")),
+	}
+	var distinct := {}
+	for sound: String in kinds.values():
+		_require(ResourceLoader.exists(DesktopAudio.EVENT_PATH + sound + ".wav") or sound == "chat_incoming", "Missing event sound " + sound)
+		distinct[sound] = true
+	_require(distinct.size() == kinds.size(), "Every kind of notification must have its own sound: %s" % kinds)
+	_require(DesktopAudio.notice_sound("Cameras", "channel/2", L10n.t("Камера %02d без сигнала") % 3).is_empty(),
+		"A lost camera plays its static, not a second chime")
+	var cameras := ui.audio.camera_signal
+	ui.surveillance.set_online(2, false)
+	_require(cameras.playing, "A camera going dark must crackle")
+	cameras.stop()
 	GameSettings.set_value("audio", "notification_sounds", false)
 	ui._notifications._next_chime_at = 0
 	ui.session.notice.emit("Crews", "Electric 01", "Electric 01", "test")

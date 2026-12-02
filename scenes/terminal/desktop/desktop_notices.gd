@@ -96,7 +96,7 @@ func open_delivery_camera() -> void:
 
 func on_order_received() -> void:
 	_desktop._notifications.mark_read("Cameras", "channel/0")
-	_desktop.audio.play_cue("report_confirmed")
+	_desktop.audio.play_event("parcel_received")
 
 
 func _at_end(channel: String) -> bool:
@@ -116,6 +116,7 @@ func notify_camera_faults() -> void:
 		var state := surveillance.signal_state(index)
 		if state == SurveillanceSystem.SignalState.OFFLINE and not offline_notified.has(index):
 			offline_notified[index] = true
+			d.audio.play_camera_lost(d.active_app == "Cameras" and surveillance.selected == index)
 			post("Cameras", "channel/" + str(index), L10n.t("Камера %02d без сигнала") % (index + 1),
 				L10n.t("Открой канал и перезагрузи камеру."))
 		elif state == SurveillanceSystem.SignalState.ONLINE:

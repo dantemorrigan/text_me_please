@@ -11,6 +11,10 @@ const COFFEE_SPILL := preload("res://assets/audio/activity/coffee_spill.wav")
 const OFFICE_STEPS := preload("res://assets/audio/activity/office_steps.wav")
 const OFFICE_KNOCK := preload("res://assets/audio/dispatch/office_door_knock.mp3")
 const VOICE_PATH := "res://assets/audio/voices/"
+## Event cues from tools/event_sfx.py: every kind of event has its own timbre (see assets/audio/events/README.md).
+const EVENT_PATH := "res://assets/audio/events/"
+const CAMERA_LOST_DB := -4.0
+const CAMERA_LOST_AWAY_DB := -11.0
 ## Babble banks from tools/voice_babble.py: three takes of short, medium and long phrases.
 const VOICE_PROFILES: Array[String] = ["boss", "police", "watchman", "male_calm", "male_nervous", "male_gruff",
 	"female_warm", "female_anxious", "female_bright"]
@@ -51,6 +55,7 @@ var voice: AudioStreamPlayer
 var notice: AudioStreamPlayer
 var activity: AudioStreamPlayer
 var fatigue: AudioStreamPlayer
+var camera_signal: AudioStreamPlayer
 
 var _desktop: DispatchDesktop
 var _phone_voices: Dictionary[String, AudioStream] = {}
@@ -78,6 +83,8 @@ func build() -> void:
 	office_knock = _player(&"Effects", -10.0)
 	office_knock.stream = OFFICE_KNOCK
 	fatigue = _player(&"Effects", -16.0)
+	camera_signal = _player(&"Effects", CAMERA_LOST_DB)
+	camera_signal.stream = _camera_lost_bank()
 	horror = _player(&"Effects", -2.0)
 	horror_ambience = _player(&"Ambience", -5.0)
 	ui_click = _player(&"Effects", -3.0)
@@ -99,7 +106,7 @@ func build() -> void:
 
 func stop_all() -> void:
 	for player in [effects, ui_click, phone, wind, computer_hum, ceiling_light, consumption,
-			hard_drive_boot, courier_knock, office_knock, voice, notice, horror, horror_ambience, activity]:
+			hard_drive_boot, courier_knock, office_knock, voice, notice, horror, horror_ambience, activity, camera_signal]:
 		player.stop()
 
 
@@ -111,12 +118,54 @@ func play_cue(filename: String) -> void:
 	_play_effect(cue(filename))
 
 
-## Notification chime; silent when the player turned notification sounds off in Settings.
-func play_notice(soft: bool = false) -> void:
+static func event(filename: String) -> AudioStream:
+	return load(EVENT_PATH + filename + ".wav") as AudioStream
+
+
+func play_event(filename: String) -> void:
+	_play_effect(event(filename))
+
+
+## Notification sound, picked by what happened; silent when the player turned notification sounds off in Settings.
+func play_notice(soft: bool = false, app: String = "Dispatch", target: String = "", title: String = "") -> void:
 	if not GameSettings.notification_sounds():
 		return
+	var sound := notice_sound(app, target, title)
+	if sound.is_empty():
+		return
+	notice.stream = event(sound) if sound != "chat_incoming" else cue(sound)
 	notice.volume_db = NOTICE_SOFT_DB if soft else NOTICE_DB
 	notice.play()
+
+
+## Event → sound map. Empty means the event already has its own cue (camera loss).
+static func notice_sound(app: String, target: String, title: String) -> String:
+	match app:
+		"Crews":
+			return "crew_radio"
+		"Police Line":
+			return "police_notice"
+		"Запасы":
+			return "supplies_low"
+		"Cameras":
+			if title in [L10n.t("Замок перегревается"), L10n.t("Сработала защита замка")]:
+				return "lock_overheat"
+			if target.begins_with("channel/") \
+					and title == L10n.t("Камера %02d без сигнала") % (target.trim_prefix("channel/").to_int() + 1):
+				return ""
+			return "security_alert"
+		"Dispatch":
+			if target == "generator" or title == L10n.t("Линия перегружена"):
+				return "power_warning"
+			if target == PersonalInbox.TARGET:
+				return "pager_beep"
+	return "chat_incoming"
+
+
+## Picture tears on a camera: loud when its channel is on screen, muffled when it drops somewhere else.
+func play_camera_lost(on_screen: bool) -> void:
+	camera_signal.volume_db = CAMERA_LOST_DB if on_screen else CAMERA_LOST_AWAY_DB
+	camera_signal.play()
 
 
 func click() -> void:
@@ -216,6 +265,15 @@ func _voice_bank(profile: String, size: String) -> AudioStreamRandomizer:
 	bank.random_pitch = 1.04
 	for take in range(1, 4):
 		bank.add_stream(-1, load("%s%s_%s%d.wav" % [VOICE_PATH, profile, size, take]) as AudioStream)
+	return bank
+
+
+func _camera_lost_bank() -> AudioStreamRandomizer:
+	var bank := AudioStreamRandomizer.new()
+	bank.playback_mode = AudioStreamRandomizer.PLAYBACK_RANDOM_NO_REPEATS
+	bank.random_pitch = 1.06
+	for take in range(1, 4):
+		bank.add_stream(-1, event("camera_lost_%d" % take))
 	return bank
 
 

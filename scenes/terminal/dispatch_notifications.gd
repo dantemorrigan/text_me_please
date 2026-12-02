@@ -4,7 +4,8 @@ extends Control
 signal opened(app: String, target: String)
 signal updated
 ## A new message arrived. soft = it landed in the chat the player is reading (no badge, quieter sound).
-signal chime(soft: bool)
+## app/target/title tell the desktop which event sound to play.
+signal chime(soft: bool, app: String, target: String, title: String)
 signal center_visibility_changed
 
 const WORK_COLOR := Color("#f3d276")
@@ -183,23 +184,23 @@ func restore(topics: Dictionary, previews: Variant) -> void:
 
 func post(app: String, target: String, title: String, detail: String, already_open: bool = false) -> void:
 	if already_open:
-		_ring(true)
+		_ring(true, app, target, title)
 		return
 	if not unread.has(app):
 		unread[app] = {}
 	unread[app][target] = int(unread[app].get(target, 0)) + 1
 	_previews = _previews.filter(func(entry: Dictionary) -> bool: return entry.app != app or entry.target != target)
 	_previews.push_front({"app": app, "target": target, "title": title, "detail": detail})
-	_ring(false)
+	_ring(false, app, target, title)
 	_refresh_unread()
 
 
 ## One chime per CHIME_INTERVAL_MS, so a burst of messages does not rattle.
-func _ring(soft: bool) -> void:
+func _ring(soft: bool, app: String, target: String, title: String) -> void:
 	var now := Time.get_ticks_msec()
 	if now >= _next_chime_at:
 		_next_chime_at = now + CHIME_INTERVAL_MS
-		chime.emit(soft)
+		chime.emit(soft, app, target, title)
 
 
 func mark_read(app: String, target: String = "") -> void:
