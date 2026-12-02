@@ -46,6 +46,25 @@ func _no_key_hints(scope: Node, where: String) -> void:
 			_require(not button.text.contains("["), "%s: key hint on a touch screen: %s" % [where, button.text])
 
 
+## Every row of `scroll` lets a finger drag reach the list. Godot 4.7 scrolls a ScrollContainer
+## from the touch-emulated mouse, so the press and motion must bubble up from whatever row the
+## finger lands on; one control with mouse_filter STOP on the way swallows the swipe. (Headless
+## runs have no touch screen, so the scroll itself is checked on the device.)
+func _check_list(scroll: ScrollContainer, where: String) -> void:
+	await process_frame
+	await process_frame
+	_require(scroll.scroll_deadzone >= TouchScroll.DEADZONE, "%s: lists need a finger dead zone" % where)
+	var rows := 0
+	for node: Node in scroll.find_children("*", "Control", true, false):
+		var control := node as Control
+		if not control.is_visible_in_tree() or TouchScroll.keeps_drag(control):
+			continue
+		_require(control.mouse_filter != Control.MOUSE_FILTER_STOP,
+			"%s: %s '%s' swallows the finger swipe" % [where, control.get_class(), control.name])
+		if control is Button:
+			rows += 1
+	_require(rows > 0, "%s: no rows to check" % where)
+
 func _run() -> void:
 	_require(OS.get_user_data_dir().contains(TEST_DIRECTORY), "QA must run with isolated save data")
 	GameLocale.apply("ru")
@@ -131,6 +150,22 @@ func _run() -> void:
 	await process_frame
 	_require(pause.is_open() and paused, "Coming back must land on the pause menu")
 	pause.resume()
+	await process_frame
+
+	# Lists scroll with a finger even when the swipe starts on a button: developer menu, wallpapers.
+	ui._open_dialog("developer", {})
+	await process_frame
+	var categories := ui.modal.find_child("DeveloperCategory", true, false) as OptionButton
+	categories.select(1)
+	categories.item_selected.emit(1)
+	await process_frame
+	await _check_list(ui.modal.find_child("DeveloperContent", true, false) as ScrollContainer, "developer menu")
+	ui._close_dialog()
+	await process_frame
+	ui._open_dialog("wallpaper", {})
+	await process_frame
+	await _check_list(ui.modal.find_children("*", "ScrollContainer", true, false)[0], "wallpaper list")
+	ui._close_dialog()
 	await process_frame
 
 	# Tooltips: a tap on a greyed-out button reads its tooltip; an active button just acts.

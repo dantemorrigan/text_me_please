@@ -349,24 +349,22 @@ func _room_hotspots() -> void:
 			root.push_input(move, true)
 			await process_frame
 			_require(hotspot.is_hovered(), "The pointer should target the object " + name)
+			_require(room.lit_object == name and room._lens.get_shader_parameter("hover_mask") != null,
+				"Hovering must light the silhouette of " + name)
 		var blank := InputEventMouseMotion.new()
 		blank.position = dimensions * Vector2(0.43, 0.13)
 		root.push_input(blank, true)
 		await process_frame
 		_require(not room.actions.values().any(func(hotspot: Button) -> bool: return hotspot.is_hovered()),
 			"The blank wall must not activate any hotspot")
-	# A phone notch shrinks the safe area: the hit area must stay inside it, while the basement
-	# doorway highlight keeps tracing the whole frame instead of getting a straight cut-off side.
+		_require(room.lit_object.is_empty(), "The blank wall must not light any object")
+	# A phone notch shrinks the safe area: the hit area must stay inside it.
 	ui.size = Vector2(1386, 630)
 	await process_frame
 	room.usable_rect = Rect2(48, 0, 1386 - 96, 630)
 	await process_frame
 	var basement: DispatchRoomView.Hotspot = room.actions.generator
-	var left_edge := INF
-	for point in basement.visual_outline:
-		left_edge = minf(left_edge, point.x + basement.position.x)
-	_require(basement.position.x >= 48.0 and left_edge < 48.0 and left_edge >= 0.0,
-		"The doorway highlight must follow the art past the safe area, while its hit area stays inside")
+	_require(basement.position.x >= 48.0, "The doorway hit area must stay inside the safe area")
 	room.usable_rect = Rect2()
 	ui.size = Vector2(1008, 630)
 	await process_frame

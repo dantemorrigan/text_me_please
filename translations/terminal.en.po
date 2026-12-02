@@ -3170,3 +3170,12 @@ msgstr "He's heading for the dispatch room. Get up from the desk and go to the d
 
 msgid "Дождись ответа на прошлый вопрос."
 msgstr "Wait for an answer to your last question."
+
+msgid "Сообщение"
+msgstr "Message"
+
+msgid "Выезд"
+msgstr "Dispatch"
+
+msgid "Хронология заявки %s"
+msgstr "Case %s timeline"

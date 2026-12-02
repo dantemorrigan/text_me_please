@@ -60,6 +60,7 @@ func _run() -> void:
 	await _address_rendered()
 	await _notification_sounds()
 	await _one_message_at_a_time()
+	await _journal_links()
 	print("MESSAGES SMOKE ", "FAILED" if _failed else "OK")
 	quit(1 if _failed else 0)
 
@@ -217,4 +218,39 @@ func _one_message_at_a_time() -> void:
 	await _wait_until(func() -> bool: return not replies.police_busy(), 6.0, "The desk must answer")
 	replies.ask_police(prompts[1])
 	_require(police_sent.call() == police_after_first + 1, "The next police question goes out after the answer")
+	await _finish(ui)
+
+
+## Shift Log: rows carry the coloured type and case number, the details link the case, its address
+## and the crew, and the links open the right app.
+func _journal_links() -> void:
+	var ui := _start()
+	var session := ui.session
+	session.advance_minutes(NightOne.FIRST_CASE_MINUTE - session.minute)
+	await process_frame
+	var case_id: String = session.incoming[NightOne.CAT].case_id
+	_require(session.assign_crew(case_id, "Plumbing 01"), "Plumbing 01 must take Lena's case")
+	var entry: Dictionary = {}
+	for item in session.journal:
+		if item.has("crew"):
+			entry = item
+			break
+	_require(entry.get("crew") == "Plumbing 01", "A crew assignment must remember its crew in the log")
+	ui.open_app("Shift Log")
+	ui.apps._select_log(entry)
+	await process_frame
+	await process_frame
+	var texts := ui.page.find_children("*", "RichTextLabel", true, false).map(
+		func(label: RichTextLabel) -> String: return label.text)
+	var joined := "\n".join(texts)
+	_require(joined.contains("[url=case:%s]" % case_id), "The log entry must link its case")
+	_require(joined.contains("[url=address:"), "The log entry must link the case address")
+	_require(joined.contains("[url=crew:Plumbing 01]"), "The log entry must link the crew")
+	_require(joined.contains("[url=log:"), "The log entry must link the rest of the case timeline")
+	_require(JournalView.escape("[b]x") == "[lb]b]x", "Player-visible text must not be read as BBCode")
+	ui.apps._log_link("crew:Plumbing 01")
+	_require(ui.apps.selected_crew == "Plumbing 01", "A crew link must open that crew's chat")
+	var address: String = session.case_by_id(case_id).address_id
+	ui.apps._log_link("address:" + address)
+	_require(ui.apps.selected_address == address, "An address link must open it in the directory")
 	await _finish(ui)
