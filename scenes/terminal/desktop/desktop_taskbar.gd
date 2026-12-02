@@ -150,8 +150,9 @@ func _build_window() -> void:
 	d.window_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	d.window_title.add_theme_color_override("font_color", Color("#e4f0f2"))
 	# Line status sits in the title bar: the window has no separate status footer.
-	d.line_status = TerminalUI.label(title_content, d.tr("LINE 1 READY"), 14)
+	d.line_status = TerminalUI.label(title_content, "", 14)
 	d.line_status.add_theme_font_override("font", TerminalUI.MONO)
+	d.line_status.hide()
 	d._title_notifications = TerminalUI.row(title_content)
 	# Window buttons grow on touch screens: a fingertip is wider than a mouse pointer.
 	var chrome := Vector2(48, 40) if TouchUI.active() else Vector2(36, 34)
@@ -466,21 +467,26 @@ func update_line_status() -> void:
 	if d.session.dispatch_suspended and not d.session.is_ended():
 		d.line_status.text = d.tr("EMERGENCY MODE")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.RED)
+		d.line_status.show()
 	elif not d.session.is_ended() and power != null and (power.is_lock_hot(0) or power.is_lock_hot(1)):
 		d.line_status.text = d.tr("LOCK OVERHEAT")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
+		d.line_status.show()
 	elif not d.session.is_ended() and power != null and not power.outage and power.generator_load() >= NightTwo.GENERATOR_RESET_THRESHOLD:
 		d.line_status.text = d.tr("GENERATOR · %d%%") % power.generator_load()
 		d.line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
+		d.line_status.show()
 	elif not d.session.call.is_empty():
 		d.line_status.text = d.tr("LINE IN USE")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.AMBER)
+		d.line_status.show()
 	elif d.session.is_ended():
 		d.line_status.text = d.tr("SHIFT ENDED")
 		d.line_status.add_theme_color_override("font_color", TerminalUI.SOFT)
+		d.line_status.show()
 	else:
-		d.line_status.text = d.tr("LINE 1 READY")
-		d.line_status.add_theme_color_override("font_color", TerminalUI.GREEN)
+		d.line_status.text = ""
+		d.line_status.hide()
 
 
 func toggle_main() -> void:

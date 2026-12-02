@@ -270,6 +270,7 @@ func _start_new_game() -> void:
 	onboarding = null
 	if quitting:
 		return
+	_on_wallpaper_changed(DispatchDesktop.DEFAULT_WALLPAPER)
 	_start_shift()
 
 

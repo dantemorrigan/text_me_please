@@ -572,8 +572,6 @@ func _layout() -> void:
 	_surface.set_shader_parameter("output_aspect", size.x / size.y)
 	var bounds := (usable_rect if usable_rect.has_area() else Rect2(Vector2.ZERO, size)).grow(-20)
 	_anchor(_back, bounds.end - Vector2(0, 20), bounds, 1.0)
-	var caption_width := maxf(200.0, _back.position.x - bounds.position.x - 14)
-	TerminalUI.place(_status, bounds.position.x, bounds.end.y - 52.0, caption_width, 52.0)
 	if is_instance_valid(_needs):
 		_needs.position = bounds.position
 		_needs.size = _needs.custom_minimum_size
@@ -601,6 +599,11 @@ func _layout() -> void:
 		_anchor(_choices[4], _point(Vector2(0.84, 0.70)), bounds, 0.5)
 		_anchor(_cupboard_button, _point(Vector2(0.51, 0.92)), bounds, 0.5)
 		_anchor(_ready_coffee, _point(Vector2(0.228, 0.51)), bounds, 1.0)
+	var caption_right := _back.position.x - 14.0
+	if is_instance_valid(_cupboard_button) and _cupboard_button.visible:
+		caption_right = minf(caption_right, _cupboard_button.position.x - 14.0)
+	var caption_width := maxf(200.0, caption_right - bounds.position.x)
+	TerminalUI.place(_status, bounds.position.x, bounds.end.y - 52.0, caption_width, 52.0)
 	_visual.queue_redraw()
 
 
