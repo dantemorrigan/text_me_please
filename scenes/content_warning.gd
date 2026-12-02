@@ -5,7 +5,7 @@ extends Control
 
 const MENU_PATH := "res://scenes/main_menu.tscn"
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
-const MONO := preload("res://assets/menu/fonts/DejaVuSansMono.ttf")
+const MONO := preload("res://assets/terminal/fonts/SourceSans3-Regular.ttf")
 const TICK := preload("res://assets/audio/sfx/relay_tick.wav")
 const KEY := preload("res://assets/audio/sfx/key_enter.wav")
 const AUTO_CONTINUE := 12.0

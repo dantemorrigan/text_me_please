@@ -2,10 +2,10 @@ class_name TerminalUI
 extends RefCounted
 
 const ASSETS := "res://assets/terminal/"
-const SANS := preload("res://assets/terminal/fonts/DejaVuSans.ttf")
-const BOLD := preload("res://assets/terminal/fonts/DejaVuSans-Bold.ttf")
-const ITALIC := preload("res://assets/terminal/fonts/DejaVuSans-Oblique.ttf")
-const MONO := preload("res://assets/menu/fonts/DejaVuSansMono.ttf")
+const SANS := preload("res://assets/terminal/fonts/SourceSans3-Regular.ttf")
+const BOLD := preload("res://assets/terminal/fonts/SourceSans3-Bold.ttf")
+const ITALIC := preload("res://assets/terminal/fonts/SourceSans3-Italic.ttf")
+const MONO := preload("res://assets/terminal/fonts/SourceSans3-Regular.ttf")
 ## The one palette of the terminal UI. Base tones keep the green phosphor look; accents carry
 ## meaning and are the same everywhere: RED urgent/danger, AMBER attention/waiting, GREEN done or
 ## the main action, BLUE information/calls, CYAN the pointer (hover), VIOLET personal life.
