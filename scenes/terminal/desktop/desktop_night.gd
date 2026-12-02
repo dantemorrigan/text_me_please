@@ -9,6 +9,13 @@ var _night_tip_text: Label
 var _continue_brief: Button
 var _skip_brief: Button
 var _guide_refresh_queued := false
+var _shop_intro_step := 0
+
+const SHOP_INTRO_STEPS := [
+	{"target": "shop/supplies", "tip": "В «Расходниках» еда и напитки. Сумма рядом с корзиной — деньги, которые у тебя есть."},
+	{"target": "shop/equipment", "tip": "В «Оборудовании» — камеры, замки, кофемашина, кулер и резервный генератор. У части позиций можно выбрать место установки."},
+	{"target": "shop/cart", "tip": "В корзине меняешь количество и видишь итог. Деньги спишутся после подтверждения заказа."},
+]
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -269,6 +276,14 @@ func refresh_guide() -> void:
 					d._guide.point_to(target, text, continue_demo, counter)
 		return
 	d._guide.point_to(null)
+	if d.session.is_ended() and d.shop_account != null and d.shop_account.shift == 1 and d.active_app == "Shop":
+		if _shop_intro_step < SHOP_INTRO_STEPS.size():
+			var step: Dictionary = SHOP_INTRO_STEPS[_shop_intro_step]
+			var target := guide_target(d.page, step.target)
+			if target != null:
+				var counter := d.tr("%s · step %d of %d") % [d.tr("Shop"), _shop_intro_step + 1, SHOP_INTRO_STEPS.size()]
+				d._guide.point_to(target, L10n.t(step.tip), _advance_shop_intro, counter)
+		return
 	if d.night is NightTwo and (d.night as NightTwo).outage and (d.night as NightTwo).recovery_at == -1:
 		d._guide.point_to(d._stand_button, L10n.t("Встань из-за стола и спустись к генератору."))
 		return
@@ -301,6 +316,11 @@ func refresh_guide() -> void:
 			d._guide.point_to(question, L10n.t("Можно уточнить детали у Лены перед выездом."))
 		else:
 			d._guide.point_to(guide_target(d.page, "assign"), L10n.t("Отправь сантехников на вызов."))
+
+
+func _advance_shop_intro() -> void:
+	_shop_intro_step += 1
+	queue_guide_refresh()
 
 
 func guide_target(parent: Node, key: String) -> Control:

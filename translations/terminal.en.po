@@ -3194,3 +3194,12 @@ msgstr "In the shop, choose supplies and equipment, set quantities, and confirm 
 
 msgid "Сначала оформи закупки. Заказ доставят во время следующей смены."
 msgstr "Place your orders first. They'll be delivered during the next shift."
+
+msgid "Оборудование можно выбрать с местом установки. Заказ поступит к началу следующей смены."
+msgstr "Some equipment lets you pick where it is installed. Orders arrive at the start of the next shift."
+
+msgid "Теперь магазин доступен прямо во время смены. Еду, воду и кофе привезёт курьер — встречай его через первую камеру. Оборудование со второй ночи ставится сразу."
+msgstr "The shop is now open during your shift too. Food, water and coffee arrive by courier — meet them on Camera 01. From the second night on, equipment is installed straight away."
+
+msgid "В «Оборудовании» — камеры, замки, кофемашина, кулер и резервный генератор. У части позиций можно выбрать место установки."
+msgstr "Equipment has better cameras, reinforced locks, a coffee machine, a cooler and a backup generator. Some items let you pick where they go."

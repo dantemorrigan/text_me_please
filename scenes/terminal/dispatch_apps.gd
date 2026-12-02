@@ -699,7 +699,7 @@ func _end_of_shift() -> void:
 			var tips := TerminalUI.column(TerminalUI.panel(layout, "status_bar", 5, 8), 3)
 			TerminalUI.label(tips, L10n.t("Коротко о закупках"), 13, true)
 			TerminalUI.muted(tips, L10n.t("Открой «Закупки к смене» → выбери товар → добавь в корзину → оформи заказ."), 12)
-			TerminalUI.muted(tips, L10n.t("Оборудование можно выбрать с местом установки. Подробное обучение будет во второй ночи."), 12)
+			TerminalUI.muted(tips, L10n.t("Оборудование можно выбрать с местом установки. Заказ поступит к началу следующей смены."), 12)
 		var actions := TerminalUI.row(layout, 8)
 		var secondary := HFlowContainer.new()
 		secondary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
