@@ -21,7 +21,9 @@ const AMBER := Color("#e8c383")
 var host: Node
 var page := ""
 var testing_shift := false
+var can_save := false
 var _body: VBoxContainer
+var _save_status: Label
 var _previous_focus: Control
 var _stream_states: Dictionary = {}
 var _feedback: AudioStreamPlayer
@@ -144,6 +146,7 @@ func _clear() -> void:
 	if is_instance_valid(_settings):
 		_settings.flush()
 	_settings = null
+	_save_status = null
 	for child in _body.get_children():
 		_body.remove_child(child)
 		child.queue_free()
@@ -193,9 +196,25 @@ func _show_main() -> void:
 	_blink.tween_property(title, "modulate:a", 1.0, 0.15)
 	_label(tr("The shift clock is stopped."), 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var resume_button := _button(_body, "> " + tr("Continue"), resume)
+	if can_save and not testing_shift:
+		_button(_body, "> " + tr("Save shift…").trim_suffix("…"), _save_shift)
 	_button(_body, "> " + tr("Settings"), _show_settings)
 	_button(_body, "> " + tr("Return to Title"), _show_title_confirm)
+	if can_save and not testing_shift:
+		_save_status = _label("", 15, Color(0.55, 0.85, 0.62, 1))
+		_save_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_save_status.hide()
 	resume_button.grab_focus()
+
+
+func _save_shift() -> void:
+	if host == null or not host.has_method("save_shift_manually"):
+		return
+	var err: Error = host.save_shift_manually()
+	if is_instance_valid(_save_status):
+		_save_status.text = L10n.t("Сохранено.") if err == OK else L10n.t("Не удалось сохранить смену.")
+		_save_status.add_theme_color_override("font_color", Color(0.55, 0.85, 0.62, 1) if err == OK else AMBER)
+		_save_status.show()
 
 
 func _show_settings() -> void:

@@ -103,9 +103,11 @@ func _run() -> void:
 	await create_timer(2.5).timeout
 	_require(not ui.rebooting, "Reboot sequence must finish after resume")
 
-	# System menu entry.
+	# System menu entry + manual save inside the pause menu.
 	ui.request_pause()
 	_require(pause.is_open(), "System menu pause must open the pause menu")
+	pause._save_shift()
+	_require(ShiftSaves.exists(ShiftSaves.MANUAL), "Pause menu Save shift must write the manual save slot")
 	pause.resume()
 
 	# No pause during a shutdown.

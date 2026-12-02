@@ -307,9 +307,6 @@ func build_system_menu() -> void:
 	if DesktopDeveloper.available():
 		var developer_item := d._button(items, d.tr("Developer mode…"), d._open_dialog.bind("developer", {}), "", "developer")
 		developer_item.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	if d.saving_enabled:
-		var save := d._button(items, d.tr("Save shift…"), d._open_dialog.bind("save_shift", {}), "", "log")
-		save.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var title := d._button(items, d.tr("Return to Title…"), d._open_dialog.bind("title", {}), "", "home")
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var off := d._button(items, d.tr("Shut Down…"), d._open_dialog.bind("shutdown", {}), "", "power")

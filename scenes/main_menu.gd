@@ -439,7 +439,17 @@ func _build_pause_menu() -> void:
 func open_pause() -> bool:
 	if quitting or _starting_shift or not is_instance_valid(desktop) or not desktop.can_pause():
 		return false
+	pause_menu.can_save = desktop.saving_enabled and desktop.night != null
 	return pause_menu.open()
+
+
+func save_shift_manually() -> Error:
+	if not is_instance_valid(desktop) or not desktop.saving_enabled or desktop.night == null:
+		return ERR_UNAVAILABLE
+	var err := ShiftSaves.write(ShiftSaves.MANUAL, desktop.saves.save_data())
+	if err == OK:
+		_refresh_save_button()
+	return err
 
 
 func _after_pause() -> void:
