@@ -37,8 +37,6 @@ var _apps: Array[String] = []
 var show_desktop_button: Button
 var _hidden_windows: Array[String] = []
 var _hidden_active := ""
-## One line of keyboard help above the taskbar, shown with the launcher.
-var keys_hint: Label
 ## Touch screens only: ❚❚ on the taskbar at the desk; over a room view it floats in the top-right
 ## corner of the safe area (the rooms cover the taskbar). Esc / Space do this on a keyboard.
 var touch_pause: Button
@@ -80,7 +78,6 @@ func layout() -> void:
 		refresh_taskbar()
 	position_system_menu()
 	place_touch_pause()
-	TerminalUI.place(keys_hint, MARGIN + 16.0, taskbar_top() - 24.0, d.base.size.x - 2.0 * MARGIN - 32.0, 20.0)
 
 
 func _build_wallpaper() -> void:
@@ -121,14 +118,6 @@ func _build_launcher() -> void:
 		d._notifications.add_badge(shortcut, app)
 		shortcut.tooltip_text = "%s (%s)" % [d.tr(app), DesktopKeys.app_shortcut(app)]
 		shortcuts[app] = shortcut
-	keys_hint = TerminalUI.label(d.base, "", 13)
-	keys_hint.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
-	keys_hint.modulate = TerminalUI.SOFT
-	keys_hint.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-	keys_hint.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
-	keys_hint.add_theme_constant_override("shadow_offset_y", 1)
-	d.launcher.visibility_changed.connect(func() -> void: keys_hint.visible = d.launcher.visible and not TouchUI.active())
-	keys_hint.visible = not TouchUI.active()
 
 
 static func app_unlocked(app: String, night: int) -> bool:
@@ -333,12 +322,9 @@ func build_system_menu() -> void:
 	d.main_popup.hide()
 
 
-## The hint above the taskbar and the "minimise all" tooltip name the keys as they are set now.
+## The "minimise all" tooltip names the key as it is set now.
 func update_key_hints() -> void:
 	var d := _desktop
-	if is_instance_valid(keys_hint):
-		keys_hint.text = d.tr("1…8: apps · %s: Dispatch · Esc: minimise all, again to get up · %s: pause") \
-			% [KeyBindings.key_name(KeyBindings.key("dispatch")), KeyBindings.key_name(KeyBindings.key("pause"))]
 	if is_instance_valid(show_desktop_button):
 		show_desktop_button.tooltip_text = d.tr("Minimise all windows (Esc / %s)") % KeyBindings.key_name(KeyBindings.key("minimise_all"))
 

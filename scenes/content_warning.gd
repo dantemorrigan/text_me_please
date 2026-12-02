@@ -65,16 +65,14 @@ func _build() -> void:
 	var actions := HBoxContainer.new()
 	actions.add_theme_constant_override("separation", 14)
 	_layout.add_child(actions)
-	# A switch that shows its state, and one way on: the choice is never hidden in a button caption.
-	soften_button = _button(actions, "", _toggle_soften)
-	soften_button.toggle_mode = true
-	soften_button.button_pressed = GameSettings.soften_scares()
+	# Two plain choices: soften scares and move on, or continue as is. The toggle lives in Settings.
+	soften_button = _button(actions, tr("Soften scares"), _choose_soften)
 	continue_button = _button(actions, tr("Continue"), _confirm)
 	soften_button.focus_neighbor_right = continue_button.get_path()
 	continue_button.focus_neighbor_left = soften_button.get_path()
-	_refresh_soften()
-	var hint := _label(tr("Tap the screen to continue") if TouchUI.active() else tr("Enter: continue · F: switch"), 13, MUTED)
-	hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if TouchUI.active():
+		var hint := _label(tr("Tap the screen to continue"), 13, MUTED)
+		hint.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var track := Control.new()
 	track.custom_minimum_size.y = 2
 	track.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -163,8 +161,7 @@ func _hold_countdown() -> void:
 		_countdown.hide()
 
 
-## F always flips the switch, whichever button has focus (Space is only ever pause in this game,
-## so here it is swallowed); Enter keeps confirming the focused one.
+## Space is only ever pause in this game, so here it is swallowed; Enter confirms the focused button.
 func _input(event: InputEvent) -> void:
 	if not _leaving and event is InputEventKey and event.keycode == KEY_SPACE:
 		get_viewport().set_input_as_handled()
@@ -173,8 +170,7 @@ func _input(event: InputEvent) -> void:
 		return
 	get_viewport().set_input_as_handled()
 	if event.pressed and not event.echo and Time.get_ticks_msec() / 1000.0 - _shown_at >= MIN_SHOW:
-		soften_button.button_pressed = not soften_button.button_pressed
-		_toggle_soften()
+		_choose_soften()
 
 
 func _unhandled_input(event: InputEvent) -> void:
@@ -190,23 +186,12 @@ func _unhandled_input(event: InputEvent) -> void:
 
 
 
-func _toggle_soften() -> void:
+func _choose_soften() -> void:
 	if _leaving:
 		return
-	_hold_countdown()
-	_play(KEY)
-	GameSettings.set_value("accessibility", "soften_scares", soften_button.button_pressed)
+	GameSettings.set_value("accessibility", "soften_scares", true)
 	GameSettings.save()
-	_refresh_soften()
-
-
-func _refresh_soften() -> void:
-	var on := soften_button.button_pressed
-	soften_button.text = "[%s] %s" % ["x" if on else " ", tr("Soften scares")]
-	soften_button.add_theme_color_override("font_color", AMBER if on else INK)
-	soften_button.add_theme_color_override("font_focus_color", AMBER if on else BRIGHT)
-	soften_button.add_theme_color_override("font_hover_color", AMBER if on else BRIGHT)
-	soften_button.add_theme_color_override("font_pressed_color", AMBER if on else BRIGHT)
+	_confirm()
 
 
 func _confirm() -> void:

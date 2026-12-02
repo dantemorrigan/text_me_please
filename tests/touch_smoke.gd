@@ -103,7 +103,6 @@ func _run() -> void:
 	_require(ui.main_button is TouchButton, "TerminalUI buttons must be TouchButtons on touch")
 	var reach := TouchButton.hit_rect(Vector2(30, 30))
 	_require(reach.size.x >= 30.0 + 2.0 * TouchButton.MAX_REACH - 0.1 and reach.position.x < 0.0, "Small buttons must grow their tap area")
-	_require(not ui.taskbar.keys_hint.visible, "The keyboard hint line must stay hidden on touch")
 
 	# ❚❚ on the taskbar, between the clock and "show desktop"; a finger tap pauses.
 	var touch_pause: Button = ui.taskbar.touch_pause
