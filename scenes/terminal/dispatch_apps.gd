@@ -534,12 +534,7 @@ func _log() -> void:
 		var entry := session.journal[index]
 		if log_filter != "All" and entry.kind != log_filter:
 			continue
-		var button := TerminalUI.button(list, tr("%s · %s\n%s") % [entry.time, tr(entry.kind), L10n.t(entry.title)],
-			_select_log.bind(entry), "QueueButton", "", 51)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.set_meta("focus_key", "log/%d" % index)
-		_selected(button, "queue_row", entry == selected_log)
+		_log_row(list, index, entry)
 		count += 1
 	if count == 0:
 		TerminalUI.muted(list, tr("No entries."))
@@ -548,12 +543,68 @@ func _log() -> void:
 		TerminalUI.muted(detail, tr("Select an entry."))
 		return
 	var body := TerminalUI.scrolling(detail)
-	TerminalUI.wrapped(body, L10n.t(selected.title), 17, true)
-	TerminalUI.muted(body, tr("%s · %s") % [selected.time, tr(selected.kind)])
+	var title := JournalView.rich(body, 18, false)
+	title.text = JournalView.paint(JournalView.escape(L10n.t(selected.title)), JournalView.title_color(selected), true)
+	var meta := JournalView.rich(body, 13)
+	meta.text = JournalView.meta_line(session, selected)
+	meta.meta_clicked.connect(_log_link)
 	if not str(selected.detail).is_empty():
-		TerminalUI.wrapped(body, selected.detail)
+		var well := TerminalUI.panel(body, "text_well", 8, 10)
+		var text := JournalView.rich(well, 15)
+		text.text = JournalView.detail_text(session, selected)
+		text.meta_clicked.connect(_log_link)
+	var history := JournalView.case_history(session, str(selected.case_id))
+	if history.size() > 1:
+		TerminalUI.label(body, L10n.t("Хронология заявки %s") % selected.case_id, 13, true).add_theme_color_override(
+			"font_color", TerminalUI.SOFT)
+		var lines := PackedStringArray()
+		for item in history:
+			lines.append(JournalView.history_line(item[0], item[1], item[1] == selected))
+		var timeline := JournalView.rich(body, 13)
+		timeline.text = "\n".join(lines)
+		timeline.meta_clicked.connect(_log_link)
 	if not str(selected.case_id).is_empty():
-		TerminalUI.button(body, tr("Open %s") % selected.case_id, _open_case.bind(selected.case_id))
+		TerminalUI.emphasis(TerminalUI.button(body, tr("Open %s") % selected.case_id, _open_case.bind(selected.case_id)),
+			TerminalUI.BLUE)
+
+
+func _log_row(list: Node, index: int, entry: Dictionary) -> void:
+	var caption := "%s · %s · %s" % [entry.time, JournalView.kind_tag(entry.kind), L10n.t(entry.title)]
+	var button := TerminalUI.button(list, "", _select_log.bind(entry), "QueueButton", "", 51)
+	button.clip_contents = true
+	button.set_meta("focus_key", "log/%d" % index)
+	_selected(button, "queue_row", entry == selected_log)
+	var padding := TerminalUI.button_content(button, caption)
+	var stripe := ColorRect.new()
+	stripe.color = JournalView.kind_color(entry.kind)
+	stripe.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.add_child(stripe)
+	stripe.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	stripe.offset_right = 3
+	var text := JournalView.rich(padding, 13, false)
+	text.text = JournalView.row_text(session, entry)
+	padding.minimum_size_changed.connect(func() -> void:
+		if button.is_inside_tree():
+			button.custom_minimum_size.y = maxf(51.0, padding.get_combined_minimum_size().y), CONNECT_DEFERRED)
+
+
+func _log_link(meta: Variant) -> void:
+	var target := str(meta)
+	var value := target.get_slice(":", 1)
+	match target.get_slice(":", 0):
+		"case":
+			if not session.case_by_id(value).is_empty():
+				_open_case(value)
+		"address":
+			selected_address = value
+			_open_app("Directory")
+		"crew":
+			_open_crew_chat(value)
+		"log":
+			var index := int(value)
+			if index >= 0 and index < session.journal.size():
+				log_filter = "All"
+				_select_log(session.journal[index])
 
 
 func _police() -> void:

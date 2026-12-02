@@ -252,7 +252,7 @@ func _create_incoming_case(source_id: String) -> void:
 		"priority": source.priority, "carried": source.carried, "deadline": source.deadline,
 	})
 	source.case_id = id
-	_record("Dispatches", id, tr("Case opened"))
+	_record("Dispatches", id, tr("Case opened"), "", {"tone": "Open"})
 
 
 func set_case_note(id: String, text: String) -> bool:
@@ -292,7 +292,7 @@ func resolve_case_for_developer(id: String, resolution: String) -> void:
 	var was_closed: bool = record.status == "Closed"
 	record.erase("resolution")
 	_add_message(record.messages, "System", L10n.t("Заявка зачтена в режиме разработчика."))
-	_record("Dispatches", id, L10n.t("Зачтено в режиме разработчика"))
+	_record("Dispatches", id, L10n.t("Зачтено в режиме разработчика"), "", {"tone": "Verified"})
 	settle_case(id, resolution)
 	if was_closed:
 		changed.emit()
@@ -300,7 +300,7 @@ func resolve_case_for_developer(id: String, resolution: String) -> void:
 
 func _mark_case_closed(record: Dictionary) -> void:
 	record.status = "Closed"
-	_record("Dispatches", record.id, tr("Case closed"))
+	_record("Dispatches", record.id, tr("Case closed"), "", {"tone": "Closed"})
 	for report in police_reports:
 		if report.case_id != record.id:
 			continue
@@ -315,7 +315,7 @@ func _mark_case_closed(record: Dictionary) -> void:
 				action.state = "cancelled"
 		var text := L10n.t("%s · Заявка %s закрыта. Запрос на выезд отменён.") % [report.id, record.id]
 		_add_message(police_messages, "System", text, record.id)
-		_record("Dispatches", record.id, L10n.t("Выезд полиции отменён"), text)
+		_record("Dispatches", record.id, L10n.t("Выезд полиции отменён"), text, {"tone": "Cancelled"})
 		notice.emit("Police Line", report.id, L10n.t("Выезд полиции отменён"), text)
 	if not str(record.source_id).is_empty() and call.get("source_id") == record.source_id:
 		end_call()
@@ -379,7 +379,7 @@ func assign_crew(case_id: String, crew_id: String) -> bool:
 	crew.status = "En Route"
 	record.crew = crew_id
 	_add_dispatch("crew", crew_id, record, record.address_id)
-	_record("Dispatches", case_id, tr("%s assigned") % tr(crew_id))
+	_record("Dispatches", case_id, tr("%s assigned") % tr(crew_id), "", {"crew": crew_id, "tone": "Available"})
 	accept_resident_call(case_id)
 	changed.emit()
 	return true
@@ -402,7 +402,7 @@ func return_crew(id: String, recovery_minutes: int = 0) -> void:
 	crew.return_case_id = case_id
 	crew.status = "Returning"
 	_crew_return_due[id] = minute + CREW_RETURN_MINUTES + recovery_minutes
-	_record("Dispatches", case_id, "%s · %s" % [tr(id), tr("Returning")])
+	_record("Dispatches", case_id, "%s · %s" % [tr(id), tr("Returning")], "", {"crew": id, "tone": "Returning"})
 	changed.emit()
 
 
@@ -418,7 +418,7 @@ func add_crew_message(id: String, role: String, text: String, related_case: Vari
 		return false
 	var case_id := crew_case_context(id) if related_case == null else str(related_case)
 	_add_message(crew.messages, role, text, case_id)
-	_record("Messages", case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges())
+	_record("Messages", case_id, tr("%s / %s") % [tr(id), tr(role)], text.strip_edges(), {"crew": id})
 	changed.emit()
 	if role != "Dispatcher":
 		notice.emit("Crews", id, tr(id), text)
@@ -466,7 +466,7 @@ func send_police_report(address_id: String, reason: String, priority: String, ca
 	var refusal := DispatchLanguage.police_refusal(reason, record.get("source_id", ""), police_case(record))
 	var report_id: String = police_reports[0].id
 	_add_message(police_messages, "Dispatcher", "%s · %s" % [report_id, text], case_id)
-	_record("Dispatches", case_id, tr("Report sent to Police Line"), text)
+	_record("Dispatches", case_id, tr("Report sent to Police Line"), text, {"tone": "Sent"})
 	if not accept_resident_call(case_id) and call.get("tag") == "police-desk" and call.get("status") == "Connected":
 		_add_message(call.messages, "Dispatcher", L10n.t("Передал рапорт %s по линии полиции.") % report_id)
 		end_call()
@@ -504,7 +504,7 @@ func deliver_police_reply(id: String, status: String, text: String) -> void:
 		if status == "Unit Dispatched":
 			_add_dispatch("police", id, case_by_id(report.case_id), report.address_id)
 		_add_message(police_messages, "Police Desk", "%s · %s" % [id, text], report.case_id)
-		_record("Dispatches", report.case_id, "%s · %s" % [id, tr(status)], text)
+		_record("Dispatches", report.case_id, "%s · %s" % [id, tr(status)], text, {"tone": status})
 		changed.emit()
 		notice.emit("Police Line", id, L10n.t("Ответ полиции"), text)
 		return
@@ -547,7 +547,7 @@ func _resolve_travel() -> void:
 			crew.status = "Available"
 			crew.erase("return_case_id")
 			_add_message(crew.messages, "Crew", L10n.t("На базе. Готовы к следующему выезду."))
-			_record("Dispatches", "", "%s · %s" % [tr(id), crew_status_label(crew.status)])
+			_record("Dispatches", "", "%s · %s" % [tr(id), crew_status_label(crew.status)], "", {"crew": id, "tone": "Available"})
 			changed.emit()
 			notice.emit("Crews", id, tr(id), L10n.t("Бригада вернулась на базу."))
 
@@ -562,7 +562,7 @@ func _arrive_at_address(action: Dictionary) -> void:
 		crew.status = "On Site"
 		action.state = "on_site"
 		_add_message(crew.messages, "Crew", message, action.case_id)
-		_record("Messages", action.case_id, "%s · %s" % [tr(crew.id), tr("On Site")], message)
+		_record("Messages", action.case_id, "%s · %s" % [tr(crew.id), tr("On Site")], message, {"crew": crew.id})
 		changed.emit()
 		notice.emit("Crews", action.responder, tr(action.responder), message)
 		return
@@ -770,7 +770,7 @@ func end_call() -> void:
 	var source: Dictionary = incoming.get(call.source_id, {})
 	_record("Calls", source.get("case_id", ""), tr("%s call / %s (%s)") % [
 		tr(call.direction), call_party_label(), tr("ended") if call.status == "Connected" else tr("not connected"),
-	], "\n".join(lines))
+	], "\n".join(lines), {} if call.status == "Connected" else {"tone": "Declined"})
 	call.clear()
 	call_changed.emit()
 	changed.emit()
@@ -787,5 +787,9 @@ func _add_message(list: Array, role: String, text: String, case_id: String = "")
 	list.append(entry)
 
 
-func _record(kind: String, id: String, title: String, detail: String = "") -> void:
-	journal.push_front({"time": time_label(), "kind": kind, "case_id": id, "title": title, "detail": detail})
+## One Shift Log line. `extra` may carry "crew" (crew id, linked in the log) and "tone" (a status
+## name from TerminalUI.status_color that colours the entry's title).
+func _record(kind: String, id: String, title: String, detail: String = "", extra: Dictionary = {}) -> void:
+	var entry := {"time": time_label(), "kind": kind, "case_id": id, "title": title, "detail": detail}
+	entry.merge(extra)
+	journal.push_front(entry)
