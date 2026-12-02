@@ -18,9 +18,9 @@ const BLUE := Color("#a9d8f2")
 const CYAN := Color("#8fe3e0")
 const VIOLET := Color("#c9b3ef")
 ## How far a coloured button leans to its accent, per state.
-const TINT := {"normal": 0.20, "hover": 0.32, "pressed": 0.14}
-const HOVER_GLOW := Color(1.16, 1.18, 1.16)
-const PRESS_SCALE := 0.965
+const TINT := {"normal": 0.40, "hover": 0.55, "pressed": 0.28}
+const HOVER_GLOW := Color(1.28, 1.34, 1.32)
+const PRESS_SCALE := 0.94
 const BADGE_INSET := &"badge_inset"
 const BUTTON_STYLES := ["normal", "hover", "pressed", "disabled"]
 
@@ -162,8 +162,8 @@ static func make_theme() -> Theme:
 		for state in ["normal", "hover", "pressed", "disabled"]:
 			theme.set_stylebox(state, kind, box(group + "_" + state, margin, inset))
 		# The pointer and the press show in colour: a cool glow on hover, a warm one when pressed.
-		theme.set_stylebox("hover", kind, tinted_box(group + "_hover", CYAN, 0.16, margin, inset))
-		theme.set_stylebox("pressed", kind, tinted_box(group + "_pressed", AMBER, 0.10, margin, inset))
+		theme.set_stylebox("hover", kind, tinted_box(group + "_hover", CYAN, 0.34, margin, inset))
+		theme.set_stylebox("pressed", kind, tinted_box(group + "_pressed", AMBER, 0.22, margin, inset))
 		theme.set_stylebox("focus", kind, focus_box())
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", INK)
@@ -244,7 +244,7 @@ static func focus_box() -> StyleBoxFlat:
 static func panel(parent: Node, skin: String, edge: int = 8, inset: int = 8) -> PanelContainer:
 	var result := PanelContainer.new()
 	# Section headings lean blue-green so the hierarchy (window → section → content) reads at once.
-	var style := tinted_box(skin, CYAN, 0.12, edge, inset) if skin == "section_header" else box(skin, edge, inset)
+	var style := tinted_box(skin, CYAN, 0.30, edge, inset) if skin == "section_header" else box(skin, edge, inset)
 	result.add_theme_stylebox_override("panel", style)
 	result.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(result)
@@ -366,10 +366,17 @@ static func stripe(button: Control, color: Color) -> void:
 		button.add_child(bar)
 		bar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 		bar.offset_left = 1
-		bar.offset_right = 4
-		bar.offset_top = 2
-		bar.offset_bottom = -2
+		bar.offset_right = 6
+		bar.offset_top = 1
+		bar.offset_bottom = -1
+		var wash := ColorRect.new()
+		wash.name = "StatusWash"
+		wash.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(wash)
+		button.move_child(wash, 0)
+		wash.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	bar.color = color
+	(button.get_node(^"StatusWash") as ColorRect).color = Color(color, 0.10)
 
 
 ## Soft response to the pointer and to presses: the button brightens under the pointer and dips
