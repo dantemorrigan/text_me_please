@@ -21,4 +21,13 @@ for item in scan():
 for item in missing:
     print(f"{item['file']}:{item['line']}: {item['value'][:80]}")
 print(f'{len(missing)} literal(s) without an English translation')
-sys.exit(1 if missing else 0)
+# Godot falls back to English when the current locale has no entry, so a Russian msgid that is only
+# in terminal.en.po shows in English to Russian players. Every Russian msgid needs a Russian entry too.
+ru_have = set()
+for path in ('translations/terminal.ru.po', 'translations/story.ru.po'):
+    ru_have |= set(re.findall(r'^msgid "((?:[^"\\]|\\.)*)"$', open(path, encoding='utf8').read(), re.M))
+no_ru = sorted(m for m in have if re.search('[А-Яа-яЁё]', m) and m not in ru_have)
+for value in no_ru:
+    print(f'terminal.ru.po: no entry for {value[:80]}')
+print(f'{len(no_ru)} Russian msgid(s) without a Russian entry (they would fall back to English)')
+sys.exit(1 if missing or no_ru else 0)
