@@ -67,6 +67,7 @@ func _ready() -> void:
 	_build_settings_list()
 
 	_build_save_panel()
+	_build_version_label()
 	start_button.pressed.connect(_request_new_shift)
 	continue_button.pressed.connect(_show_saves)
 	settings_button.pressed.connect(_open_settings)
@@ -553,6 +554,20 @@ func _on_button_input(event: InputEvent) -> void:
 func _play_feedback(sound: AudioStream) -> void:
 	feedback.stream = sound
 	feedback.play()
+
+
+## Small build tag in the corner of the main menu (source: application/config/version).
+func _build_version_label() -> void:
+	var tag := Label.new()
+	tag.name = "Version"
+	tag.text = GameLog.version()
+	tag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	tag.add_theme_font_size_override("font_size", 12)
+	tag.add_theme_color_override("font_color", Color(0.48, 0.60, 0.53, 0.7))
+	tag.position = Vector2(472.0, 548.0)
+	tag.size = Vector2(200.0, 20.0)
+	main_panel.add_child(tag)
 
 
 func _load_settings() -> void:

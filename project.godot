@@ -11,7 +11,7 @@ config_version=5
 [application]
 
 config/name="Text Me Please"
-config/version="1.0-demo"
+config/version="pre-alpha_0.1.0"
 run/main_scene="res://scenes/studio_intro.tscn"
 config/icon="res://assets/menu/android/launcher.png"
 config/features=PackedStringArray("4.7", "GL Compatibility")
