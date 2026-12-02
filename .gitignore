@@ -3,3 +3,4 @@
 __pycache__/
 builds/
 .test_logs/
+build/
