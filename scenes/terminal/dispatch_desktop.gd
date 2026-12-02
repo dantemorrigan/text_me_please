@@ -241,6 +241,7 @@ func _ready() -> void:
 	if _guide != null:
 		_notifications.center_visibility_changed.connect(briefing.refresh_guide)
 	session.notice.connect(notices.post)
+	session.resident_message_received.connect(notices.receive_resident_message)
 	session.case_closed.connect(notices.clear_case)
 	session.call_changed.connect(calls.call_changed)
 	session.phone_line_received.connect(audio.play_phone_voice)
