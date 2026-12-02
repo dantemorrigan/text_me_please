@@ -14,12 +14,13 @@ const COMPLETE_SHIFT_BONUS := 500
 const MINUTE_SECONDS := float(REAL_SHIFT_SECONDS) / DispatchSession.SHIFT_END
 const INTRO_DELAY_SECONDS := 1.2
 const CAT := "n1-cat"
-const FIRST_CASE_MINUTE := 45
-const CAT_GUIDE_END_MINUTE := 120
+const FIRST_CASE_MINUTE := 30
+const POST_BRIEF_DELAY_MINUTES := 4
+const CAT_GUIDE_END_MINUTE := 95
 const INTRO := "n1-briefing"
 const DEBRIEF := "n1-debrief"
 const DEBRIEF_MINUTE := 326
-const PERSONAL_MESSAGE_MINUTE := 312
+const PERSONAL_MESSAGE_MINUTE := 275
 const RESIDENT_RING_MINUTES := 18
 const SUPPLIES_MINUTE := 180
 const URGENT_CHAT_REMINDER := 22
@@ -39,7 +40,7 @@ const _EVENTS_RU := [
 		"issue": "Нет света на этаже", "crew": "Electric 01", "phone": true,
 		"text": "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, лестницу совсем не видно, это может плохо закончиться.",
 		"done": "Свет на площадке снова горит. Спасибо, теперь можно спуститься."},
-	{"id": "n1-water", "minute": 205, "name": "Марта Кинг", "avatar": "feminine", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
+	{"id": "n1-water", "minute": 185, "name": "Марта Кинг", "avatar": "feminine", "address": "ash-27", "street": "Эш-авеню, 27", "unit": "Квартира 3",
 		"issue": "Нет холодной воды", "crew": "Plumbing 01", "priority": "routine", "phone": true, "voice": "female",
 		"text": "Эш-авеню, 27, третья квартира. Из холодного крана вода не идет, а горячая есть. Поможете?",
 		"done": "Холодная вода пошла. Спасибо вам!"},
@@ -47,7 +48,7 @@ const _EVENTS_RU := [
 static var EVENTS: Array:
 	get:
 		return L10n.data(&"night_one.EVENTS", _EVENTS_RU)
-const CAMERA_FAULTS := {180: 1}
+const CAMERA_FAULTS := {160: 1}
 const _BRIEFING_RU := [
 	{"line": "Доброй ночи. Ну что, выпросил спокойную работу? Поздравляю! Теперь у тебя самые спокойные часы – до 6 утра. Заявки приходят сюда, адрес уже в обращении. Если дом звонил раньше, его прошлые заявки будут в «Справочнике».",
 		"app": "Dispatch", "label": "Диспетчерская", "steps": [
@@ -152,6 +153,7 @@ var debrief_blocked: Callable
 var _intro_due := false
 var _intro_timer: Timer
 var _intro_delay := INTRO_DELAY_SECONDS
+var _first_case_due := -1
 var automatic_story := true
 
 
@@ -235,7 +237,7 @@ func referral_reason(case_id: String) -> String:
 
 
 func checkpoints() -> Dictionary:
-	return {180: L10n.t("Поломка камеры 02"), PERSONAL_MESSAGE_MINUTE: L10n.t("Сообщение Джонни")}
+	return {160: L10n.t("Поломка камеры 02"), PERSONAL_MESSAGE_MINUTE: L10n.t("Сообщение Джонни")}
 
 
 func _scenario_tick(now: int) -> void:
@@ -259,6 +261,7 @@ func snapshot() -> Dictionary:
 		"next_chat_reminder": _next_chat_reminder,
 		"vision_stage": _vision_stage, "next_vision": _next_vision,
 		"intro_due": _intro_due, "intro_delay": _intro_timer.time_left if is_instance_valid(_intro_timer) else 0.0,
+		"first_case_due": _first_case_due,
 	}
 
 
@@ -289,6 +292,7 @@ func restore(data: Dictionary) -> void:
 	_boss_callback = data.boss_callback
 	_intro_due = data.intro_due
 	_intro_delay = data.intro_delay
+	_first_case_due = int(data.get("first_case_due", -1))
 	for event: Dictionary in incidents():
 		_set_case_priority(event)
 	for action in session.dispatch_actions:
@@ -467,6 +471,8 @@ func skip_briefing() -> void:
 		_boss_callback = ""
 	if session.call.get("tag") == INTRO:
 		session.end_call()
+	if automatic_story and session.minute < first_case_minute():
+		_first_case_due = mini(first_case_minute(), session.minute + POST_BRIEF_DELAY_MINUTES)
 	presentation_changed.emit()
 
 
@@ -702,7 +708,8 @@ func _tick() -> void:
 	stamina.awake = maxf(0.0, stamina.awake - delta * (0.18 + (0.05 if stamina.thirst < 30.0 or stamina.full < 30.0 else 0.0)))
 	if automatic_story:
 		for event: Dictionary in incidents():
-			if now >= event.minute and not session.dispatch_suspended:
+			var due: int = _first_case_due if _first_case_due >= 0 and event.id == CAT else int(event.minute)
+			if now >= due and not session.dispatch_suspended:
 				_offer(event)
 	_expire_urgent(now)
 	_scenario_tick(now)
