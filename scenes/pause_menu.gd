@@ -104,7 +104,7 @@ func resume() -> void:
 		if is_instance_valid(player):
 			player.stream_paused = _stream_states[player]
 	_stream_states.clear()
-	if is_instance_valid(_previous_focus) and _previous_focus.is_visible_in_tree():
+	if is_instance_valid(_previous_focus) and _previous_focus.is_inside_tree() and _previous_focus.is_visible_in_tree():
 		_previous_focus.grab_focus()
 	_previous_focus = null
 	resumed.emit()
@@ -204,7 +204,8 @@ func _show_main() -> void:
 		_save_status = _label("", 15, Color(0.55, 0.85, 0.62, 1))
 		_save_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		_save_status.hide()
-	resume_button.grab_focus()
+	if resume_button.is_inside_tree():
+		resume_button.grab_focus()
 
 
 func _save_shift() -> void:

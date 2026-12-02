@@ -7,7 +7,7 @@ signal intercom_changed
 const FIRST_REQUEST := 48
 const FINAL_MESSAGE_MINUTE := 342
 const DITCH := "n4-ditch"
-const DITCH_MINUTE := 273
+const DITCH_MINUTE := 258
 const DELIVERY_WAIT_MINUTES := 44
 const ENTRANCE_GRACE_MINUTES := 8
 
