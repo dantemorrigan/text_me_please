@@ -350,9 +350,10 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 	var fields := TerminalUI.scrolling(card)
 	var identity := TerminalUI.row(fields, 8)
 	_caller_avatar(identity, record, 36)
-	var name := TerminalUI.wrapped(identity, _caller(record), 16, true)
-	name.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	name.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	var header := TerminalUI.column(identity, 1)
+	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	TerminalUI.wrapped(header, _caller(record), 16, true)
+	TerminalUI.muted(header, record.id, 12)
 	var location := str(record.address)
 	if not str(record.unit).is_empty():
 		location = ("%s · %s" % [location, record.unit]) if not location.is_empty() else str(record.unit)
