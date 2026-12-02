@@ -48,7 +48,7 @@ jobs:
               lines = Path(path).read_text(encoding="utf-8").splitlines()
               first_section = next(i for i, line in enumerate(lines) if line.strip().startswith("["))
               parser = configparser.ConfigParser()
-              parser.read_string("\\n".join(lines[first_section:]))
+              parser.read_string("\n".join(lines[first_section:]))
               return parser
 
           project = read_godot_config("project.godot")
