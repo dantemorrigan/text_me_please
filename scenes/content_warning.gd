@@ -14,6 +14,7 @@ const INK := Color(0.68, 0.80, 0.71, 1)
 const BRIGHT := Color(0.86, 0.94, 0.80, 1)
 const MUTED := Color(0.42, 0.54, 0.47, 1)
 const AMBER := Color("#e8c383")
+const ALERT_RED := Color("#e05545")
 const PANEL := Color(0.02, 0.05, 0.035, 1)
 
 var soften_button: Button
@@ -53,8 +54,15 @@ func _build() -> void:
 	_layout.custom_minimum_size.x = _card_width()
 	_layout.add_theme_constant_override("separation", 14)
 	center.add_child(_layout)
-	var heading := _label("[!] " + tr("WARNING"), 22, AMBER)
+	var heading := HBoxContainer.new()
 	heading.name = "Heading"
+	heading.add_theme_constant_override("separation", 10)
+	heading.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layout.add_child(heading)
+	var mark := _make_label("!", 24, ALERT_RED)
+	heading.add_child(mark)
+	var title := _make_label(tr("WARNING"), 22, AMBER)
+	heading.add_child(title)
 	var rule := ColorRect.new()
 	rule.color = Color(0.29, 0.42, 0.34, 0.8)
 	rule.custom_minimum_size.y = 1
@@ -84,15 +92,20 @@ func _build() -> void:
 	_countdown.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 
-func _label(text: String, font_size: int, color: Color) -> Label:
+func _make_label(text: String, font_size: int, color: Color) -> Label:
 	var label := Label.new()
 	label.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	label.text = text
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.add_theme_font_override("font", MONO)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return label
+
+
+func _label(text: String, font_size: int, color: Color) -> Label:
+	var label := _make_label(text, font_size, color)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_layout.add_child(label)
 	return label
 
@@ -138,7 +151,7 @@ func _reveal() -> void:
 	_layout.modulate.a = 0.0
 	var tween := create_tween()
 	tween.tween_property(_layout, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
-	var heading: Label = _layout.get_node("Heading")
+	var heading: Control = _layout.get_node("Heading")
 	var blink := create_tween().set_loops(3)
 	blink.tween_property(heading, "modulate:a", 0.3, 0.25).set_delay(0.35)
 	blink.tween_property(heading, "modulate:a", 1.0, 0.1)
