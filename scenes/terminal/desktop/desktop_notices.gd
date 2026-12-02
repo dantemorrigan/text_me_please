@@ -42,7 +42,8 @@ func receive_resident_message(case_id: String, detail: String) -> void:
 	var record := d.session.case_by_id(case_id)
 	if record.is_empty() or record.get("status") == "Closed":
 		return
-	var title := record.name if not str(record.name).is_empty() else L10n.t("Resident")
+	var resident_name: String = str(record.get("name", ""))
+	var title: String = resident_name if not resident_name.is_empty() else L10n.t("Resident")
 	d._notifications.post("Dispatch", "case/" + case_id, title, detail, false)
 
 
