@@ -3206,3 +3206,6 @@ msgstr "Equipment has better cameras, reinforced locks, a coffee machine, a cool
 
 msgid "Адрес"
 msgstr "Address"
+
+msgid "СВЯЗЬ ПОТЕРЯНА · ФОЛЛСБОРО"
+msgstr "SIGNAL LOST · FALLSBORO"

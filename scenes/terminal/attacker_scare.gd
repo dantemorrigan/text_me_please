@@ -9,33 +9,48 @@ const ATTACK_FRAMES := {
 	"courier": preload("res://assets/terminal/room/scare_courier.jpg"),
 	"coat": preload("res://assets/terminal/room/scare_coat.jpg"),
 }
-const VHS := preload("res://scenes/terminal/peephole.gdshader")
+const SCARE_SHADER := preload("res://scenes/terminal/scare_effect.gdshader")
 const STING := preload("res://assets/audio/horror/door_breach_scare.wav")
 const PRESSURE := preload("res://assets/audio/horror/low_pressure.wav")
+const STATIC_BURST := preload("res://assets/audio/dispatch/crt_static_burst.wav")
+const CRT_OFF := preload("res://assets/audio/dispatch/crt_shutdown.wav")
 
 var outfit := "courier"
 var animate := true
 var preview := false
 var picture: TextureRect
-var _lens := ShaderMaterial.new()
+var _effect := ShaderMaterial.new()
 var _sting: AudioStreamPlayer
 var _leaving := false
+var _shake := 0.0
+var _shake_time := 0.0
+var _base_offset := Vector2.ZERO
 
 
 func _ready() -> void:
 	color = Color.BLACK
 	z_index = 60
 	clip_contents = true
+	set_process(false)
 	if not animate:
 		_show_defeat()
 		return
+	var tex: Texture2D = ATTACK_FRAMES.get(outfit, ATTACK_FRAMES.courier)
 	picture = TextureRect.new()
-	picture.texture = ATTACK_FRAMES.get(outfit, ATTACK_FRAMES.courier)
+	picture.texture = tex
 	picture.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	_lens.shader = VHS
-	_lens.set_shader_parameter("peephole", false)
-	_lens.set_shader_parameter("signal_tear", 0.12)
-	picture.material = _lens
+	_effect.shader = SCARE_SHADER
+	var tex_size := tex.get_size() if tex != null else Vector2(16, 10)
+	_effect.set_shader_parameter("source_aspect", tex_size.x / maxf(tex_size.y, 1.0))
+	_effect.set_shader_parameter("darkness", 0.96)
+	_effect.set_shader_parameter("vignette", 1.35)
+	_effect.set_shader_parameter("flash_amount", 0.0)
+	_effect.set_shader_parameter("aberration", 0.004)
+	_effect.set_shader_parameter("glitch_intensity", 0.06)
+	_effect.set_shader_parameter("static_noise", 0.08)
+	_effect.set_shader_parameter("lunge_blur", 0.0)
+	_effect.set_shader_parameter("collapse", 0.0)
+	picture.material = _effect
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
 	picture.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -44,45 +59,85 @@ func _ready() -> void:
 	_play_attack()
 
 
+func _process(delta: float) -> void:
+	if not is_instance_valid(picture) or _shake <= 0.001:
+		return
+	_shake_time += delta * 58.0
+	var amp := _shake * minf(size.x, size.y) * 0.032
+	picture.position = _base_offset + Vector2(
+		sin(_shake_time * 1.13) * amp + cos(_shake_time * 2.71) * amp * 0.45,
+		cos(_shake_time * 1.47) * amp * 0.75 + sin(_shake_time * 3.19) * amp * 0.35
+	)
+	picture.rotation = sin(_shake_time * 0.91) * 0.048 * _shake
+
+
 func _play_attack() -> void:
 	var in_coat := outfit == "coat"
 	var side := -1.0 if in_coat else 1.0
-	var approach := 0.49 if in_coat else 0.41
-	var shadow := ColorRect.new()
-	shadow.color = Color(0, 0, 0, 0.56)
-	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	add_child(shadow)
-	shadow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Softened scares (GameSettings) keep the scene but play it quieter, with less lunge and tear;
-	# the screen shake setting scales the sideways jolt.
 	var calm := GameSettings.scare_motion(1.0)
+	var softened := GameSettings.soften_scares()
 	var jolt := calm * GameSettings.shake_strength()
-	var lunge := 1.0 + 0.74 * calm
-	var pressure := _sound(PRESSURE, GameSettings.scare_db(-26.0))
-	_sting = _sound(STING, GameSettings.scare_db(-5.0), 0.87 if in_coat else 1.0)
-	pressure.play()
+	var flash_peak := 0.0 if softened else 0.36
+	var lunge := 1.0 + 0.52 * calm
 
-	var sequence := create_tween()
-	sequence.tween_property(shadow, "color:a", 0.28, approach).set_trans(Tween.TRANS_SINE)
-	sequence.parallel().tween_property(picture, "scale", Vector2.ONE * 1.08, approach)
-	sequence.parallel().tween_property(pressure, "volume_db", GameSettings.scare_db(-17.0), approach)
-	sequence.tween_callback(_sting.play)
-	sequence.tween_property(picture, "scale", Vector2.ONE * lunge, 0.18).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
-	sequence.parallel().tween_property(picture, "rotation", side * 0.057 * jolt, 0.18)
-	sequence.parallel().tween_property(picture, "position:x", side * size.x * 0.045 * jolt, 0.18)
-	sequence.parallel().tween_property(_lens, "shader_parameter/signal_tear", 0.12 + 0.86 * calm, 0.14)
-	sequence.parallel().tween_property(shadow, "color:a", 0.08 + 0.32 * (1.0 - calm), 0.18)
-	sequence.parallel().tween_property(pressure, "volume_db", -32.0, 0.18)
-	sequence.tween_property(picture, "position:x", -side * size.x * 0.021 * jolt, 0.09)
-	sequence.parallel().tween_property(_lens, "shader_parameter/signal_tear", 0.12 + 0.32 * calm, 0.09)
-	sequence.tween_property(picture, "position:x", 0.0, 0.19).set_trans(Tween.TRANS_SINE)
-	sequence.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + 0.09), 0.30)
-	sequence.parallel().tween_property(shadow, "color:a", 0.40, 0.30)
-	sequence.tween_property(shadow, "color:a", 1.0, 0.12)
-	sequence.parallel().tween_property(pressure, "volume_db", -60.0, 0.12)
-	sequence.tween_callback(pressure.stop)
-	sequence.tween_interval(0.14)
-	sequence.tween_callback(_show_defeat)
+	var pressure := _sound(PRESSURE, GameSettings.scare_db(-22.0))
+	_sting = _sound(STING, GameSettings.scare_db(-4.0), 0.88 if in_coat else 1.0)
+	var static_sfx := _sound(STATIC_BURST, GameSettings.scare_db(-9.0), 0.92 if in_coat else 1.05)
+	var crt_off_sfx := _sound(CRT_OFF, GameSettings.scare_db(-10.0))
+	pressure.play()
+	set_process(true)
+
+	var seq := create_tween()
+
+	# Beat 0: Pitch-black dread & barely visible silhouette creeping forward (0.00 - 0.30s)
+	var dread := 0.34 if in_coat else 0.28
+	seq.tween_property(_effect, "shader_parameter/darkness", 0.68, dread).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * 1.07, dread).set_trans(Tween.TRANS_SINE)
+	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.05, dread)
+	seq.parallel().tween_property(pressure, "volume_db", GameSettings.scare_db(-12.0), dread)
+
+	# Beat 1: Harsh flash + violent lunge + crisp VHS tear + procedural shake (0.30 - 0.48s)
+	seq.tween_callback(func() -> void:
+		_sting.play()
+		static_sfx.play()
+		_shake = 1.0 * jolt
+		_base_offset = Vector2(side * size.x * 0.018 * jolt, -size.y * 0.012 * jolt)
+	)
+	seq.tween_property(_effect, "shader_parameter/flash_amount", flash_peak, 0.045).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 0.02 + 0.20 * (1.0 - calm), 0.06)
+	seq.parallel().tween_property(_effect, "shader_parameter/vignette", 1.05, 0.06)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * lunge, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.24 * calm, 0.09)
+	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 + 0.005 * calm, 0.07)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.06 + 0.24 * calm, 0.08)
+	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.04 + 0.05 * calm, 0.08)
+
+	# Beat 2: Flash decays into stark horror close-up hold with creeping zoom & subtle glitch (0.48 - 0.94s)
+	seq.tween_property(_effect, "shader_parameter/flash_amount", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.04 * calm, 0.14)
+	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.007 * calm, 0.16)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.12 * calm, 0.18)
+	seq.parallel().tween_property(self, "_shake", 0.35 * jolt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + 0.14 * calm), 0.42).set_trans(Tween.TRANS_SINE)
+	seq.parallel().tween_property(pressure, "volume_db", -28.0, 0.36)
+
+	# Beat 3: CRT signal loss burst + vertical tube collapse into blackout (0.94 - 1.32s)
+	seq.tween_callback(func() -> void:
+		crt_off_sfx.play()
+		_shake = 0.25 * jolt
+	)
+	seq.tween_property(_effect, "shader_parameter/static_noise", 0.72, 0.14)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.75 * calm, 0.14)
+	seq.parallel().tween_property(_effect, "shader_parameter/collapse", 1.0, 0.24).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 1.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	seq.parallel().tween_property(self, "_shake", 0.0, 0.20)
+	seq.parallel().tween_property(pressure, "volume_db", -60.0, 0.22)
+	seq.tween_callback(func() -> void:
+		set_process(false)
+		pressure.stop()
+	)
+	seq.tween_interval(0.22)
+	seq.tween_callback(_show_defeat)
 
 
 func _sound(stream: AudioStream, level: float, pitch: float = 1.0) -> AudioStreamPlayer:
@@ -96,8 +151,10 @@ func _sound(stream: AudioStream, level: float, pitch: float = 1.0) -> AudioStrea
 
 
 func _fit_picture() -> void:
+	if not is_instance_valid(picture):
+		return
 	picture.pivot_offset = picture.size * 0.5
-	_lens.set_shader_parameter("output_aspect", size.x / maxf(size.y, 1.0))
+	_effect.set_shader_parameter("output_aspect", size.x / maxf(size.y, 1.0))
 
 
 func _leave(action: Callable) -> void:
@@ -113,20 +170,73 @@ func _leave(action: Callable) -> void:
 
 
 func _show_defeat() -> void:
+	set_process(false)
 	if is_instance_valid(picture):
 		picture.hide()
+	color = Color("#060203")
+
+	# Subtle dark crimson CRT static backdrop
+	var backdrop := ColorRect.new()
+	backdrop.color = Color("#120506")
+	backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var bg_mat := ShaderMaterial.new()
+	bg_mat.shader = SCARE_SHADER
+	bg_mat.set_shader_parameter("darkness", 0.58)
+	bg_mat.set_shader_parameter("vignette", 1.55)
+	bg_mat.set_shader_parameter("static_noise", 0.14)
+	bg_mat.set_shader_parameter("glitch_intensity", 0.03)
+	bg_mat.set_shader_parameter("aberration", 0.003)
+	backdrop.material = bg_mat
+	add_child(backdrop)
+	backdrop.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 	var center := CenterContainer.new()
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var content := TerminalUI.column(center, 13)
-	var caption := TerminalUI.label(content, L10n.t("ДИСПЕТЧЕР ПОГИБ"), 34, true)
+
+	var card := PanelContainer.new()
+	var frame := StyleBoxFlat.new()
+	frame.bg_color = Color(0.035, 0.012, 0.015, 0.88)
+	frame.border_color = Color("#6e2426")
+	frame.set_border_width_all(1)
+	frame.border_width_top = 2
+	frame.set_content_margin_all(28)
+	card.add_theme_stylebox_override("panel", frame)
+	card.custom_minimum_size = Vector2(440, 0)
+	center.add_child(card)
+
+	var content := TerminalUI.column(card, 14)
+	var tag := TerminalUI.label(content, L10n.t("СВЯЗЬ ПОТЕРЯНА · ФОЛЛСБОРО"), 13, true)
+	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	tag.add_theme_color_override("font_color", Color("#9e5a5c"))
+
+	var rule := ColorRect.new()
+	rule.color = Color("#4d1b1d")
+	rule.custom_minimum_size.y = 1
+	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	content.add_child(rule)
+
+	var caption := TerminalUI.label(content, L10n.t("ДИСПЕТЧЕР ПОГИБ"), 36, true)
 	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_color_override("font_color", Color("#e35455"))
+	caption.add_theme_color_override("font_color", Color("#e8484a"))
+	caption.add_theme_color_override("font_shadow_color", Color(0.55, 0.04, 0.06, 0.75))
+	caption.add_theme_constant_override("shadow_offset_y", 2)
+
 	var primary: Button
 	if preview:
-		primary = TerminalUI.button(content, L10n.t("Вернуться в режим разработчика"), _leave.bind(preview_closed.emit))
+		primary = TerminalUI.button(content, L10n.t("Вернуться в режим разработчика"), _leave.bind(preview_closed.emit), "", "", 42)
 	else:
-		primary = TerminalUI.button(content, L10n.t("Перезапустить ночь"), _leave.bind(retry_requested.emit))
-		TerminalUI.button(content, L10n.t("В главное меню"), _leave.bind(title_requested.emit))
-	TerminalUI.emphasis(primary, TerminalUI.AMBER)
-	primary.grab_focus()
+		primary = TerminalUI.button(content, L10n.t("Перезапустить ночь"), _leave.bind(retry_requested.emit), "", "", 42)
+		TerminalUI.button(content, L10n.t("В главное меню"), _leave.bind(title_requested.emit), "", "", 40)
+	TerminalUI.emphasis(primary, TerminalUI.RED)
+
+	if animate:
+		card.modulate.a = 0.0
+		var reveal := create_tween()
+		reveal.tween_property(card, "modulate:a", 1.0, 0.35).set_trans(Tween.TRANS_SINE)
+		var pulse := create_tween().set_loops()
+		pulse.tween_property(caption, "modulate:a", 0.68, 0.9).set_trans(Tween.TRANS_SINE)
+		pulse.tween_property(caption, "modulate:a", 1.0, 0.9).set_trans(Tween.TRANS_SINE)
+
+	if primary.is_inside_tree():
+		primary.grab_focus()
