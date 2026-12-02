@@ -326,6 +326,9 @@ func build_system_menu() -> void:
 	var off := d._button(items, d.tr("Shut Down…"), d._open_dialog.bind("shutdown", {}), "", "power")
 	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.main_popup.minimum_size_changed.connect(position_system_menu, CONNECT_DEFERRED)
+	d.main_popup.visibility_changed.connect(func() -> void:
+		if d.briefing != null:
+			d.briefing.queue_guide_refresh())
 	position_system_menu()
 	d.main_popup.hide()
 

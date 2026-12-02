@@ -58,6 +58,18 @@ func _run() -> void:
 				continue
 			ui.briefing.refresh_guide()
 			var guide := ui._guide
+			if guide.visible and not ui.main_popup.visible:
+				# The open system menu hides the pointer: it would cover the menu's lower items.
+				ui.taskbar.toggle_main()
+				ui.briefing.refresh_guide()
+				if guide.visible:
+					print("FAIL ", label, L10n.t(" — подсказка поверх открытого «Меню»"))
+					ok = false
+				ui.taskbar.toggle_main()
+				ui.briefing.refresh_guide()
+				if not guide.visible:
+					print("FAIL ", label, L10n.t(" — подсказка не вернулась после «Меню»"))
+					ok = false
 			if not tip.has("action") and not guide.has_next():
 				print("STUCK ", label, L10n.t(" — в подсказке нет кнопки «Дальше»"))
 				ok = false
