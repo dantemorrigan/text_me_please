@@ -27,9 +27,6 @@ func post(app: String, target: String, title: String, detail: String) -> void:
 	var reading := false
 	if d.active_app == app and not is_instance_valid(d.modal) and not d.main_popup.visible:
 		match app:
-			"Dispatch":
-				reading = not apps.showing_personal and target == "case/" + apps.selected_case \
-					and apps.transcript_case != apps.selected_case and _at_end(target)
 			"Crews":
 				reading = target == apps.selected_crew and _at_end("crew/" + target)
 			"Police Line":
