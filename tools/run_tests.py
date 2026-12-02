@@ -120,6 +120,9 @@ def main() -> int:
                     log.write(output)
             results[name].append((passed, seconds, reason))
             print(f"[{round_number}/{args.repeat}] {'PASS' if passed else 'FAIL'} {name} ({seconds:.0f}s){'  ' + reason[:160] if reason else ''}", flush=True)
+            if errors:
+                print("Stopping test run: a shared script failed to compile.", flush=True)
+                return 1
 
     if not args.filters or any(f in "l10n_check" for f in args.filters):
         print("\nRUN l10n_check…", flush=True)
