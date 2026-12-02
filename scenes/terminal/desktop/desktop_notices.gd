@@ -37,6 +37,15 @@ func post(app: String, target: String, title: String, detail: String) -> void:
 	d._notifications.post(app, target, title, preview, reading)
 
 
+func receive_resident_message(case_id: String, detail: String) -> void:
+	var d := _desktop
+	var record := d.session.case_by_id(case_id)
+	if record.is_empty() or record.get("status") == "Closed":
+		return
+	var title := record.name if not str(record.name).is_empty() else L10n.t("Resident")
+	d._notifications.post("Dispatch", "case/" + case_id, title, detail, false)
+
+
 func clear_case(case_id: String) -> void:
 	_desktop._notifications.mark_read("Dispatch", "case/" + case_id)
 
