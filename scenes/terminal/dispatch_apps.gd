@@ -154,6 +154,7 @@ func _dispatch_cases(parent: Node) -> void:
 		if notifications != null:
 			notifications.add_inline_badge(heading_row, "Dispatch", "case/" + case_id)
 		_selected(item, "queue_row", case_id == selected_case)
+		TerminalUI.stripe(item, marker[1])
 	var record := session.case_by_id(selected_case)
 	if record.is_empty():
 		TerminalUI.muted(conversation, tr("Select a request to open the conversation."))
@@ -410,6 +411,7 @@ func _crews() -> void:
 	for crew in session.crews:
 		var entry := TerminalUI.button(list, "", _select_crew.bind(crew.id), "QueueButton", "", 43)
 		var line := _crew_line(TerminalUI.button_content(entry, session.crew_caption(crew)), crew, 14, true)
+		TerminalUI.stripe(entry, TerminalUI.status_color(crew.status))
 		entry.set_meta("focus_key", "crew/" + str(crew.id))
 		if crew.id == "Plumbing 01":
 			entry.set_meta("guide_target", "crews/plumber")
@@ -574,6 +576,7 @@ func _log_row(list: Node, index: int, entry: Dictionary) -> void:
 	button.clip_contents = true
 	button.set_meta("focus_key", "log/%d" % index)
 	_selected(button, "queue_row", entry == selected_log)
+	TerminalUI.stripe(button, JournalView.kind_color(entry.kind))
 	var padding := TerminalUI.button_content(button, caption)
 	var stripe := ColorRect.new()
 	stripe.color = JournalView.kind_color(entry.kind)

@@ -411,6 +411,7 @@ func _tab_button(parent: Node, text: String, key: String) -> Button:
 	button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	button.text = text
 	button.toggle_mode = true
+	TerminalUI.feedback(button)
 	button.custom_minimum_size.y = row_height - 4
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", maxi(14, font_size - 3))
@@ -519,6 +520,7 @@ func _button(parent: Node, text: String, action: Callable) -> Button:
 	button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
 	button.text = text
 	button.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	TerminalUI.feedback(button)
 	button.custom_minimum_size.y = row_height
 	button.add_theme_font_size_override("font_size", font_size)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS

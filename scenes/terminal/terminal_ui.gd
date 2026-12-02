@@ -6,12 +6,21 @@ const SANS := preload("res://assets/terminal/fonts/DejaVuSans.ttf")
 const BOLD := preload("res://assets/terminal/fonts/DejaVuSans-Bold.ttf")
 const ITALIC := preload("res://assets/terminal/fonts/DejaVuSans-Oblique.ttf")
 const MONO := preload("res://assets/menu/fonts/DejaVuSansMono.ttf")
-const INK := Color("#e1e7d5")
-const SOFT := Color("#b1c0b2")
-const AMBER := Color("#e8c383")
-const GREEN := Color("#abe0b2")
-const RED := Color("#f5a19a")
-const BLUE := Color("#b6dcef")
+## The one palette of the terminal UI. Base tones keep the green phosphor look; accents carry
+## meaning and are the same everywhere: RED urgent/danger, AMBER attention/waiting, GREEN done or
+## the main action, BLUE information/calls, CYAN the pointer (hover), VIOLET personal life.
+const INK := Color("#e6ecdb")
+const SOFT := Color("#bccbbd")
+const AMBER := Color("#f0c477")
+const GREEN := Color("#9fe6a8")
+const RED := Color("#ff9a8f")
+const BLUE := Color("#a9d8f2")
+const CYAN := Color("#8fe3e0")
+const VIOLET := Color("#c9b3ef")
+## How far a coloured button leans to its accent, per state.
+const TINT := {"normal": 0.20, "hover": 0.32, "pressed": 0.14}
+const HOVER_GLOW := Color(1.16, 1.18, 1.16)
+const PRESS_SCALE := 0.965
 const BADGE_INSET := &"badge_inset"
 const BUTTON_STYLES := ["normal", "hover", "pressed", "disabled"]
 
@@ -152,11 +161,14 @@ static func make_theme() -> Theme:
 			theme.set_type_variation(kind, "Button")
 		for state in ["normal", "hover", "pressed", "disabled"]:
 			theme.set_stylebox(state, kind, box(group + "_" + state, margin, inset))
+		# The pointer and the press show in colour: a cool glow on hover, a warm one when pressed.
+		theme.set_stylebox("hover", kind, tinted_box(group + "_hover", CYAN, 0.16, margin, inset))
+		theme.set_stylebox("pressed", kind, tinted_box(group + "_pressed", AMBER, 0.10, margin, inset))
 		theme.set_stylebox("focus", kind, focus_box())
 	for state in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 		theme.set_color(state, "Button", INK)
-	theme.set_color("font_hover_color", "Button", Color("#f3f8eb"))
-	theme.set_color("font_disabled_color", "Button", Color("#9ba99d"))
+	theme.set_color("font_hover_color", "Button", Color("#f7fbef"))
+	theme.set_color("font_disabled_color", "Button", Color("#8e9b90"))
 	return theme
 
 
@@ -174,6 +186,35 @@ static func box(name: String, edge: int = 8, inset: int = 8) -> StyleBoxTexture:
 	for side in [SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM]:
 		style.set_texture_margin(side, edge)
 		style.set_content_margin(side, inset)
+	return style
+
+
+static var _tints := {}
+
+
+## A component texture recoloured toward an accent: the fill leans by `amount`, the light bevel
+## edge twice as much, so a coloured button keeps the terminal relief and reads at a glance.
+static func tinted_box(name: String, accent: Color, amount: float, edge: int = 8, inset: int = 8) -> StyleBoxTexture:
+	var key := "%s|%s|%.2f" % [name, accent.to_html(false), amount]
+	if not _tints.has(key):
+		var source := image(name)
+		var picture := source.get_image() if source != null else null
+		if picture == null:
+			return box(name, edge, inset)
+		picture = picture.duplicate()
+		if picture.is_compressed():
+			picture.decompress()
+		picture.convert(Image.FORMAT_RGBA8)
+		for y in picture.get_height():
+			for x in picture.get_width():
+				var pixel := picture.get_pixel(x, y)
+				var lean := amount * (2.2 if pixel.get_luminance() > 0.42 else 1.0)
+				var mixed := pixel.lerp(accent * Color(0.62, 0.62, 0.62, 1.0), clampf(lean, 0.0, 0.9))
+				mixed.a = pixel.a
+				picture.set_pixel(x, y, mixed)
+		_tints[key] = ImageTexture.create_from_image(picture)
+	var style := box(name, edge, inset)
+	style.texture = _tints[key]
 	return style
 
 
@@ -202,7 +243,9 @@ static func focus_box() -> StyleBoxFlat:
 
 static func panel(parent: Node, skin: String, edge: int = 8, inset: int = 8) -> PanelContainer:
 	var result := PanelContainer.new()
-	result.add_theme_stylebox_override("panel", box(skin, edge, inset))
+	# Section headings lean blue-green so the hierarchy (window → section → content) reads at once.
+	var style := tinted_box(skin, CYAN, 0.12, edge, inset) if skin == "section_header" else box(skin, edge, inset)
+	result.add_theme_stylebox_override("panel", style)
 	result.mouse_filter = Control.MOUSE_FILTER_PASS
 	parent.add_child(result)
 	return result
@@ -274,17 +317,95 @@ static func status_label(parent: Node, caption: String, status: String, size: in
 	return result
 
 
-static func emphasis(button: Button, color: Color = GREEN) -> void:
+## Bold accent text; with `fill` the button body takes the accent too (green = do it, red = danger,
+## amber = careful, blue = look/inform), so the main action of a screen stands out.
+static func emphasis(button: Button, color: Color = GREEN, fill: bool = true) -> void:
 	button.add_theme_font_override("font", BOLD)
 	for state in ["font_color", "font_hover_color", "font_focus_color", "font_pressed_color"]:
-		button.add_theme_color_override(state, color)
+		button.add_theme_color_override(state, color.lightened(0.12) if state == "font_hover_color" else color)
+	var group := _skin_group(button)
+	if not fill or group.is_empty() or color.is_equal_approx(INK):
+		return
+	for state in TINT:
+		var style := tinted_box(group + "_" + state, color, TINT[state], 8, 9 if group == "button" else 7)
+		if state == "normal":
+			set_button_normal_style(button, style)
+		else:
+			_set_state_style(button, state, style)
+
+
+static func _skin_group(button: Button) -> String:
+	match button.theme_type_variation:
+		&"", &"Button", &"CallButton":
+			return "button"
+		&"TaskButton":
+			return "task_button"
+		&"TabButton":
+			return "tab"
+	return ""
+
+
+static func _set_state_style(button: Button, state: String, style: StyleBox) -> void:
+	var padding: float = button.get_meta(BADGE_INSET, 0.0)
+	if padding > 0.0:
+		var styles: Dictionary = button.get_meta(&"badge_styles", {})
+		styles[state] = style
+		button.set_meta(&"badge_styles", styles)
+		_apply_button_inset(button, state, style, padding)
+	else:
+		button.add_theme_stylebox_override(state, style)
+
+
+## A coloured edge on the left of a list row: the row's status at a glance (urgent, waiting, done).
+static func stripe(button: Control, color: Color) -> void:
+	var bar := button.get_node_or_null(^"StatusStripe") as ColorRect
+	if bar == null:
+		bar = ColorRect.new()
+		bar.name = "StatusStripe"
+		bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		button.add_child(bar)
+		bar.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+		bar.offset_left = 1
+		bar.offset_right = 4
+		bar.offset_top = 2
+		bar.offset_bottom = -2
+	bar.color = color
+
+
+## Soft response to the pointer and to presses: the button brightens under the pointer and dips
+## a little when pressed, springing back on release. Works the same with a finger.
+static func feedback(button: BaseButton) -> void:
+	if button.has_meta(&"ui_feedback"):
+		return
+	button.set_meta(&"ui_feedback", true)
+	button.resized.connect(func() -> void: button.pivot_offset = button.size * 0.5)
+	button.mouse_entered.connect(func() -> void: _glow(button, not button.disabled))
+	button.mouse_exited.connect(func() -> void: _glow(button, false))
+	button.button_down.connect(func() -> void: _squeeze(button, true))
+	button.button_up.connect(func() -> void: _squeeze(button, false))
+
+
+static func _glow(button: BaseButton, on: bool) -> void:
+	var motion := button.create_tween()
+	motion.tween_property(button, "self_modulate", HOVER_GLOW if on else Color.WHITE, 0.12 if on else 0.22)
+
+
+static func _squeeze(button: BaseButton, down: bool) -> void:
+	if not button.is_inside_tree():
+		return
+	button.pivot_offset = button.size * 0.5
+	var motion := button.create_tween()
+	if down:
+		motion.tween_property(button, "scale", Vector2.ONE * PRESS_SCALE, 0.05)
+	else:
+		motion.tween_property(button, "scale", Vector2.ONE, 0.20).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 
 static func select(button: Button, skin: String, accent: Color = GREEN) -> void:
 	set_button_normal_style(button, box(skin + "_selected", 8, 8))
 	if skin == "queue_row":
 		return
-	emphasis(button, accent)
+	emphasis(button, accent, false)
 	var underline := ColorRect.new()
 	underline.name = "SelectionUnderline"
 	underline.color = accent
@@ -363,6 +484,7 @@ static func button(parent: Node, text: String, action: Callable, kind: String = 
 		result.icon = icon(pictogram, icon_size)
 	if action.is_valid():
 		result.pressed.connect(action)
+	feedback(result)
 	parent.add_child(result)
 	return result
 
