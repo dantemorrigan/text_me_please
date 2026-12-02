@@ -30,6 +30,15 @@ const ROOM_OUTLINES := {
 		Vector2(0.813, 0.771), Vector2(0.820, 0.603), Vector2(0.829, 0.600), Vector2(0.832, 0.581),
 		Vector2(0.812, 0.553), Vector2(0.772, 0.551)],
 }
+## What the highlight draws where the hit area has to dodge a neighbour: the whole doorway or
+## desk as one even shape, so the outline reads like a frame, not a traced cut-out.
+const DISPLAY_OUTLINES := {
+	"generator": [Vector2(0.010, 0.160), Vector2(0.200, 0.160), Vector2(0.197, 0.745), Vector2(0.062, 0.778)],
+	"office_door": [Vector2(0.785, 0.160), Vector2(0.995, 0.160), Vector2(0.985, 0.772), Vector2(0.806, 0.772)],
+	"desk": [Vector2(0.205, 0.566), Vector2(0.600, 0.563), Vector2(0.611, 0.630), Vector2(0.607, 0.657),
+		Vector2(0.588, 0.660), Vector2(0.586, 0.894), Vector2(0.481, 0.894), Vector2(0.479, 0.660),
+		Vector2(0.135, 0.660), Vector2(0.132, 0.633)],
+}
 const DESK_PC_OUTLINE := [Vector2(0.478, 0.226), Vector2(0.679, 0.226), Vector2(0.722, 0.417),
 	Vector2(0.726, 0.695), Vector2(0.762, 0.727), Vector2(0.780, 0.931), Vector2(0.382, 0.931),
 	Vector2(0.390, 0.725), Vector2(0.422, 0.694), Vector2(0.428, 0.372), Vector2(0.456, 0.362)]
@@ -39,6 +48,8 @@ const COUNTER_HIT_OUTLINE := [Vector2(0.611, 0.554), Vector2(0.636, 0.553), Vect
 	Vector2(0.820, 0.603), Vector2(0.810, 0.834), Vector2(0.607, 0.834), Vector2(0.605, 0.665)]
 const INK := Color("#e3dbca")
 const HIGHLIGHT_WIDTH := 1.6
+## Corners of the traced outlines are rounded off so the highlight reads as one smooth shape.
+const CORNER_RADIUS := 9.0
 
 class Hotspot extends Button:
 	var outline := PackedVector2Array()
@@ -155,6 +166,8 @@ func _add_hotspot(parent: Control, caption: String, action: Callable) -> Hotspot
 	hotspot.mouse_exited.connect(_highlights.queue_redraw)
 	hotspot.focus_entered.connect(_highlights.queue_redraw)
 	hotspot.focus_exited.connect(_highlights.queue_redraw)
+	hotspot.button_down.connect(_highlights.queue_redraw)
+	hotspot.button_up.connect(_highlights.queue_redraw)
 	parent.add_child(hotspot)
 	return hotspot
 
@@ -242,7 +255,7 @@ func _layout() -> void:
 	else:
 		for id: String in actions:
 			var outline: Array = _counter_outline if id == "break_room" and not _counter_outline.is_empty() else ROOM_OUTLINES[id]
-			var display_outline: Array = ROOM_OUTLINES.break_room if id == "break_room" else outline
+			var display_outline: Array = ROOM_OUTLINES.break_room if id == "break_room" else DISPLAY_OUTLINES.get(id, outline)
 			_fit_to_art(actions[id], outline, crop, safe, display_outline)
 	TerminalUI.place(_status, bounds.position.x, bounds.end.y - (86.0 if overhead else 50.0),
 		bounds.size.x, 42.0)
@@ -267,6 +280,40 @@ func _fit_to_art(hotspot: Hotspot, outline: Array, crop: Vector2, safe: Rect2, d
 		display_clipped[0] if not display_clipped.is_empty() else PackedVector2Array())
 
 
+## Lit on hover with a mouse, on focus with keys, and only while a finger holds it on touch screens
+## (a finger leaves an emulated hover behind after every tap, so hover means nothing there).
+func is_highlighted(id: String) -> bool:
+	var hotspot: Hotspot = actions.get(id)
+	if hotspot == null or not hotspot.visible or hotspot.disabled:
+		return false
+	if _keyboard_mode:
+		return hotspot.has_focus()
+	if TouchUI.active():
+		return hotspot.is_pressed() or hotspot.get_draw_mode() == BaseButton.DRAW_PRESSED
+	return hotspot.is_hovered()
+
+
+## Each corner of `points` becomes a short curve (quadratic, through the corner's neighbourhood),
+## its size limited to a third of the shorter neighbouring edge so small notches stay intact.
+static func rounded_outline(points: PackedVector2Array, radius: float) -> PackedVector2Array:
+	var count := points.size()
+	var result := PackedVector2Array()
+	for index in count:
+		var corner := points[index]
+		var before := points[(index - 1 + count) % count]
+		var after := points[(index + 1) % count]
+		var r := minf(radius, minf(corner.distance_to(before), corner.distance_to(after)) / 3.0)
+		if r < 0.5:
+			result.append(corner)
+			continue
+		var from := corner.move_toward(before, r)
+		var to := corner.move_toward(after, r)
+		for step in 6:
+			var t := step / 5.0
+			result.append(from.lerp(corner, t).lerp(corner.lerp(to, t), t))
+	return result
+
+
 func _corners(rect: Rect2) -> PackedVector2Array:
 	return PackedVector2Array([rect.position, Vector2(rect.end.x, rect.position.y),
 		rect.end, Vector2(rect.position.x, rect.end.y)])
@@ -277,21 +324,17 @@ func _draw_highlights() -> void:
 		var hotspot := actions[id]
 		if not hotspot.visible or hotspot.disabled:
 			continue
-		var highlighted := hotspot.has_focus() if _keyboard_mode else hotspot.is_hovered()
 		var accent: Color = _alert_colors.get(id, INK)
-		# A finger cannot hover: on touch screens every place to go keeps a faint outline.
-		if highlighted or (TouchUI.active() and id != "room"):
+		if is_highlighted(id) and hotspot.visual_outline.size() >= 3:
 			var points := PackedVector2Array()
-			for point in hotspot.visual_outline:
+			for point in rounded_outline(hotspot.visual_outline, CORNER_RADIUS):
 				points.append(point + hotspot.position)
-			if highlighted:
-				_highlights.draw_colored_polygon(points, Color(accent, 0.12))
-			# Start and end mid-edge so every corner is a proper joint, not two loose line caps.
-			var start := points[0].lerp(points[1], 0.5)
-			var ring := PackedVector2Array([start])
-			ring.append_array(points.slice(1))
-			ring.append_array([points[0], start])
-			_highlights.draw_polyline(ring, Color(accent, 0.36 if highlighted else 0.18), HIGHLIGHT_WIDTH, true)
+			_highlights.draw_colored_polygon(points, Color(accent, 0.08))
+			var ring := points.duplicate()
+			ring.append(points[0])
+			# A soft halo under a thin crisp line: an even glow along the whole shape.
+			_highlights.draw_polyline(ring, Color(accent, 0.10), HIGHLIGHT_WIDTH * 4.0, true)
+			_highlights.draw_polyline(ring, Color(accent, 0.62), HIGHLIGHT_WIDTH, true)
 		if id == "room":
 			var center := hotspot.position + hotspot.size * 0.5
 			_highlights.draw_polyline(PackedVector2Array([center + Vector2(4, -7), center + Vector2(-4, 0),

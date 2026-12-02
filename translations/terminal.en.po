@@ -3167,3 +3167,6 @@ msgstr "Wait by the door: when the blows start, hold it."
 
 msgid "Он идёт к диспетчерской. Встань из-за стола и иди к двери."
 msgstr "He's heading for the dispatch room. Get up from the desk and go to the door."
+
+msgid "Дождись ответа на прошлый вопрос."
+msgstr "Wait for an answer to your last question."

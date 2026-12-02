@@ -172,6 +172,9 @@ func _phone_dialog() -> void:
 					for text in prompts:
 						var question := d._button(choices, text, night.ask_resident.bind(source.case_id, text, true), "CallButton", "", 28)
 						question.alignment = HORIZONTAL_ALIGNMENT_LEFT
+						if night.resident_waiting(source.case_id, true):
+							question.disabled = true
+							question.tooltip_text = L10n.t("Дождись ответа на прошлый вопрос.")
 			var accept := d._button(actions, L10n.t("Принять заявку"), _accept_call_case.bind(source.case_id), "CallButton", "check", 29)
 			accept.disabled = session.dispatch_suspended
 			TerminalUI.emphasis(accept)

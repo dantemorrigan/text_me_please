@@ -12,7 +12,7 @@ func _init(desktop: DispatchDesktop) -> void:
 
 
 static func available() -> bool:
-	return OS.is_debug_build() or OS.get_cmdline_user_args().has("--dev")
+	return OS.is_debug_build() or OS.get_cmdline_user_args().has("--dev") or GameSettings.developer_mode()
 
 
 func open_dialog() -> void:

@@ -2,7 +2,7 @@ class_name DispatchReplies
 extends Node
 
 signal typing_changed(thread: String, speaker: String)
-## A crew or police chat started or stopped waiting for an answer (see thread_busy).
+## A crew, police or caller chat started or stopped waiting for an answer (see thread_busy).
 signal busy_changed(thread: String)
 
 const POLICE_TAG := "police-desk"

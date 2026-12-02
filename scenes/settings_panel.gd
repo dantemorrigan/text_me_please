@@ -16,6 +16,7 @@ const INK := Color(0.68, 0.80, 0.71, 1)
 const BRIGHT := Color(0.86, 0.94, 0.80, 1)
 const MUTED := Color(0.48, 0.60, 0.53, 1)
 const AMBER := Color("#e8c383")
+const RED := Color("#e0574f")
 const SAVE_DELAY := 0.25
 ## Tabs of the list page: key, caption, builder. Each page fits its slot without scrolling.
 const TABS := [
@@ -97,6 +98,8 @@ var _first_focus: Control
 ## Keys tab: the action waiting for its new key ("" when none) and the last message under the list.
 var _capture := ""
 var _keys_note := ""
+var _developer_armed := false
+var _developer_warning: Label
 
 
 func _init() -> void:
@@ -261,6 +264,12 @@ func _build_general() -> void:
 	_section(tr("Support"))
 	var report := _choice(tr("Found a bug?"), tr("Report a Problem"), _show_report)
 	report.set_meta("setting", "report")
+	_section(tr("Developer"))
+	var developer := _choice(tr("Developer mode"), _on_off(GameSettings.developer_mode()), _toggle_developer)
+	developer.set_meta("setting", "developer_mode")
+	_paint_developer(developer, GameSettings.developer_mode())
+	_developer_warning = _hint(tr("Strongly not recommended. Developer tools let you skip and rewind the story and will ruin the game for a normal player. Takes effect from the next shift."))
+	_developer_warning.add_theme_color_override("font_color", RED)
 
 
 ## Every PC key and mouse action, read off DesktopKeys, the room views, the guide and the snake.
@@ -452,9 +461,10 @@ func _section(text: String) -> void:
 	label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 
 
-func _hint(text: String) -> void:
+func _hint(text: String) -> Label:
 	var label := _text(_list, text, maxi(12, font_size - 8), MUTED)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	return label
 
 
 func _text(parent: Node, text: String, size: int, color: Color) -> Label:
@@ -621,6 +631,32 @@ func _toggle_notification_sounds() -> void:
 	var button := _refresh_choice("notification_sounds", _on_off(GameSettings.notification_sounds()))
 	if button != null:
 		_paint_toggle(button, GameSettings.notification_sounds())
+
+
+## Turning developer mode on takes a second press while the button asks to confirm it.
+func _toggle_developer() -> void:
+	if not GameSettings.developer_mode() and not _developer_armed:
+		_developer_armed = true
+		_paint_developer(_refresh_choice("developer_mode", tr("Press again to turn on")), true)
+		return
+	_developer_armed = false
+	set_developer_mode(not GameSettings.developer_mode())
+	_paint_developer(_refresh_choice("developer_mode", _on_off(GameSettings.developer_mode())), GameSettings.developer_mode())
+
+
+func _paint_developer(button: Button, red: bool) -> void:
+	if button == null:
+		return
+	for state in ["font_color", "font_focus_color", "font_hover_color"]:
+		if red:
+			button.add_theme_color_override(state, RED)
+		else:
+			button.remove_theme_color_override(state)
+
+
+func set_developer_mode(on: bool) -> void:
+	GameSettings.set_value("developer", "mode", on)
+	_queue_save()
 
 
 func _toggle_soften() -> void:

@@ -14,6 +14,7 @@ var _label: Label
 var _hide_timer: Timer
 var _press_at := Vector2.ZERO
 var _moved := false
+var _tip_at := Vector2.ZERO
 
 
 func _ready() -> void:
@@ -96,16 +97,28 @@ static func tip_source(control: Control) -> Control:
 
 func show_tip(text: String, at: Vector2) -> void:
 	_label.text = text
-	_label.custom_minimum_size.x = minf(MAX_WIDTH, _label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0)
-	_bubble.reset_size()
+	var width := minf(MAX_WIDTH, _label.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x + 2.0)
+	_label.custom_minimum_size.x = width
+	# A line that fits needs no wrapping; an autowrapped label measured before it knows its width
+	# reports one word per line, which stretched the bubble tall.
+	_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if width >= MAX_WIDTH else TextServer.AUTOWRAP_OFF
+	_tip_at = at
 	_bubble.show()
-	var canvas := get_viewport().get_visible_rect().size
-	var size := _bubble.get_combined_minimum_size()
-	var spot := at + Vector2(-size.x * 0.5, -size.y - 22.0)
-	if spot.y < 8.0:
-		spot.y = at.y + 26.0
-	_bubble.position = spot.clamp(Vector2(8, 8), canvas - size - Vector2(8, 8))
+	_fit()
+	_fit.call_deferred()
 	_hide_timer.start(SHOW_SECONDS)
+
+
+## Shrinks the bubble to its text and keeps it on screen, above the finger when there is room.
+func _fit() -> void:
+	_bubble.size = Vector2.ZERO
+	var size := _bubble.get_combined_minimum_size()
+	_bubble.size = size
+	var canvas := get_viewport().get_visible_rect().size
+	var spot := _tip_at + Vector2(-size.x * 0.5, -size.y - 22.0)
+	if spot.y < 8.0:
+		spot.y = _tip_at.y + 26.0
+	_bubble.position = spot.clamp(Vector2(8, 8), canvas - size - Vector2(8, 8))
 
 
 func is_showing() -> bool:

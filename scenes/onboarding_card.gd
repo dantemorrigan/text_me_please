@@ -20,10 +20,10 @@ const PANEL := Color(0.02, 0.05, 0.035, 1)
 ## Source (English) msgids; translations/terminal.ru.po holds the Russian text.
 const HEADING := "Fallsboro, January 1999"
 const LINES := [
-	"You are the night dispatcher of the Fallsboro emergency service. From midnight until morning, nobody else is in the dispatch room.",
-	"Take calls, find out what happened and send the right crew before time runs out.",
-	"Watch the cameras and decide whom to let in. Not everyone who knocks at night needs help.",
-	"Your boss will call in a moment and walk you through the shift.",
+	"You're the night dispatcher for the Fallsboro emergency service. Your shift starts at midnight, and until morning there's no one else in the dispatch room.",
+	"People call and text when the power goes out, a pipe bursts or something worse happens. Hear them out, figure out what's going on and send the right crew before it's too late.",
+	"Someone may knock on the door at night. Check the cameras before you open it: not everyone who knocks has come for help.",
+	"Your boss will call any minute to show you how things work here.",
 ]
 
 var continue_button: Button

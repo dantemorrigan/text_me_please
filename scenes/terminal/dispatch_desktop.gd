@@ -253,6 +253,8 @@ func _ready() -> void:
 	var replies := DispatchReplies.new()
 	replies.session = session
 	replies.night = night
+	if night != null:
+		night.resident_busy = replies.thread_busy
 	apps.replies = replies
 	add_child(replies)
 	replies.bind()
@@ -394,11 +396,12 @@ func apply_display_settings() -> void:
 ## A crew or police chat started or finished waiting for its answer: redraw the page or the
 ## phone panel whose send buttons depend on it (DispatchReplies.thread_busy).
 func _on_reply_busy_changed(thread: String) -> void:
-	if thread.begins_with("phone/"):
+	if thread.begins_with("phone/") or thread.begins_with("resident-call/"):
 		if _call_panel.visible:
 			calls.call_changed()
 	elif (thread == "police" and active_app == "Police Line") \
-			or (thread == "crew/" + apps.selected_crew and active_app == "Crews"):
+			or (thread == "crew/" + apps.selected_crew and active_app == "Crews") \
+			or (thread == "case/" + apps.selected_case and active_app == "Dispatch"):
 		pages.refresh()
 
 

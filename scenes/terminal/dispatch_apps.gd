@@ -319,6 +319,7 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 	if night != null and night.can_call_boss(record.id):
 		TerminalUI.emphasis(TerminalUI.button(conversation, L10n.t("Перезвонить начальнику"), night.call_boss, "", "phone"))
 	if night != null and editable:
+		var waiting := night.resident_waiting(record.id)
 		var options := night.questions(record.id)
 		if not options.is_empty():
 			var prompts := TerminalUI.column(conversation, 3)
@@ -327,6 +328,7 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 				var prompt := TerminalUI.button(prompts, options[key][0], night.ask_cat.bind(record.id, key), "", "", 30)
 				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
 				prompt.set_meta("guide_target", "question/" + key)
+				_wait_for_answer(prompt, waiting)
 		var resident_prompts := night.resident_prompts(record.id)
 		if not resident_prompts.is_empty():
 			var prompts := TerminalUI.column(conversation, 3)
@@ -334,6 +336,13 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 			for text in resident_prompts:
 				var prompt := TerminalUI.button(prompts, text, night.ask_resident.bind(record.id, text), "", "", 29)
 				prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
+				_wait_for_answer(prompt, waiting)
+
+
+func _wait_for_answer(prompt: Button, waiting: bool) -> void:
+	if waiting:
+		prompt.disabled = true
+		prompt.tooltip_text = L10n.t("Дождись ответа на прошлый вопрос.")
 
 
 func _case_card(card: VBoxContainer, record: Dictionary, source: Dictionary, editable: bool) -> void:

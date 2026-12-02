@@ -125,6 +125,30 @@ func _one_message_at_a_time() -> void:
 	session.advance_minutes(NightOne.FIRST_CASE_MINUTE - session.minute)
 	await process_frame
 	var case_id: String = session.incoming[NightOne.CAT].case_id
+	# Callers: a second question waits until the first one is answered (chat and quick questions).
+	var asked := func() -> int:
+		return session.case_by_id(case_id).messages.filter(func(message: Dictionary) -> bool: return message.role == "Dispatcher").size()
+	var keys: Array = NightOne.CAT_QUESTIONS.keys()
+	ui.night.ask_cat(case_id, keys[0])
+	var after_question: int = asked.call()
+	_require(replies.thread_busy("case/" + case_id), "Lena must be answering the first question")
+	ui.night.ask_cat(case_id, keys[1])
+	for text in ui.night.resident_prompts(case_id):
+		ui.night.ask_resident(case_id, text)
+	_require(asked.call() == after_question, "A second question to a caller must wait for the answer")
+	ui.apps.show_case(case_id, false)
+	ui.open_app("Dispatch")
+	await process_frame
+	await process_frame
+	var question_buttons := ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
+		return button.text == NightOne.CAT_QUESTIONS[keys[1]][0])
+	_require(not question_buttons.is_empty() and question_buttons.all(func(button: Button) -> bool: return button.disabled),
+		"Quick questions must wait while the caller is typing")
+	await _wait_until(func() -> bool: return not replies.thread_busy("case/" + case_id), 6.0, "Lena must answer")
+	await process_frame
+	question_buttons = ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
+		return button.text == NightOne.CAT_QUESTIONS[keys[1]][0])
+	_require(not question_buttons.is_empty() and not question_buttons[0].disabled, "Quick questions come back after the answer")
 	for key: String in NightOne.CAT_QUESTIONS:
 		session.add_case_message(case_id, "Resident", NightOne.CAT_QUESTIONS[key][1])
 	await _wait_until(func() -> bool: return not replies.thread_busy("case/" + case_id), 6.0, "Lena must finish typing")

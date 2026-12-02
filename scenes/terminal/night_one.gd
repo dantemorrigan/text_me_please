@@ -144,6 +144,8 @@ var _next_chat_reminder := 0
 var _vision_stage := 0
 var _next_vision := SUPPLIES_MINUTE
 var can_show_vision: Callable
+## (thread) -> bool: the caller is still typing an answer, so the next question has to wait.
+var resident_busy: Callable
 var _fatigue_cue := 0
 var _boss_callback := ""
 var debrief_blocked: Callable
@@ -518,7 +520,7 @@ func questions(case_id: String) -> Dictionary:
 
 
 func ask_cat(case_id: String, key: String) -> void:
-	if not questions(case_id).has(key):
+	if not questions(case_id).has(key) or resident_waiting(case_id):
 		return
 	var lines: Array = CAT_QUESTIONS[key]
 	session.add_case_message(case_id, "Dispatcher", lines[0])
@@ -556,8 +558,16 @@ func resident_prompts(case_id: String) -> Array[String]:
 	return prompts
 
 
+## One question at a time: the caller answers the last one before the next can be sent.
+func resident_waiting(case_id: String, phone: bool = false) -> bool:
+	if not resident_busy.is_valid():
+		return false
+	var thread := "resident-call/" + str(session.call.get("serial", "")) if phone else "case/" + case_id
+	return bool(resident_busy.call(thread))
+
+
 func ask_resident(case_id: String, text: String, phone: bool = false) -> void:
-	if text not in resident_prompts(case_id):
+	if text not in resident_prompts(case_id) or resident_waiting(case_id, phone):
 		return
 	if not phone:
 		session.add_case_message(case_id, "Dispatcher", text)

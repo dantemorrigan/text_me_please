@@ -1236,17 +1236,17 @@ msgstr "Каждый запас пополняет свою шкалу: вода
 msgid "Fallsboro, January 1999"
 msgstr "Фоллсборо, январь 1999"
 
-msgid "You are the night dispatcher of the Fallsboro emergency service. From midnight until morning, nobody else is in the dispatch room."
-msgstr "Вы — ночной диспетчер аварийной службы Фоллсборо. С полуночи до утра в диспетчерской больше никого нет."
+msgid "You're the night dispatcher for the Fallsboro emergency service. Your shift starts at midnight, and until morning there's no one else in the dispatch room."
+msgstr "Ты — ночной диспетчер аварийной службы Фоллсборо. Смена начинается в полночь, и до самого утра в диспетчерской больше никого не будет."
 
-msgid "Take calls, find out what happened and send the right crew before time runs out."
-msgstr "Принимайте звонки, выясняйте, что случилось, и отправляйте нужную бригаду, пока не вышло время."
+msgid "People call and text when the power goes out, a pipe bursts or something worse happens. Hear them out, figure out what's going on and send the right crew before it's too late."
+msgstr "Жители звонят и пишут, когда у них гаснет свет, прорывает трубу или случается что-то похуже. Выслушай, разберись, что произошло, и отправь нужную бригаду, пока не стало поздно."
 
-msgid "Watch the cameras and decide whom to let in. Not everyone who knocks at night needs help."
-msgstr "Следите за камерами и решайте, кому открывать дверь. Не каждый, кто стучит ночью, просит о помощи."
+msgid "Someone may knock on the door at night. Check the cameras before you open it: not everyone who knocks has come for help."
+msgstr "Ночью в дверь могут постучать. Прежде чем открыть, посмотри в камеры: не каждый, кто стучит, пришёл за помощью."
 
-msgid "Your boss will call in a moment and walk you through the shift."
-msgstr "Сейчас позвонит начальник и введёт вас в курс дела."
+msgid "Your boss will call any minute to show you how things work here."
+msgstr "Скоро позвонит начальник и расскажет, как тут всё устроено."
 
 msgid "Tap Continue when ready"
 msgstr "Нажмите «Продолжить», когда будете готовы"
@@ -1498,3 +1498,18 @@ msgstr "Тапай по кнопке или по двери как можно ч
 
 msgid "Держи дверь: тапай как можно чаще."
 msgstr "Держи дверь: тапай как можно чаще."
+
+msgid "Developer"
+msgstr "Разработчик"
+
+msgid "Developer mode"
+msgstr "Режим разработчика"
+
+msgid "Press again to turn on"
+msgstr "Нажми ещё раз, чтобы включить"
+
+msgid "Strongly not recommended. Developer tools let you skip and rewind the story and will ruin the game for a normal player. Takes effect from the next shift."
+msgstr "Категорически не рекомендуется. Инструменты разработчика позволяют пропускать и перематывать сюжет и испортят игру обычному игроку. Включится со следующей смены."
+
+msgid "Дождись ответа на прошлый вопрос."
+msgstr "Дождись ответа на прошлый вопрос."

@@ -20,6 +20,7 @@ const DEFAULTS := {
 	"audio": {"music": 0.32, "ambience": 0.13, "effects": 0.38, "voices": 0.38, "notification_sounds": true},
 	"display": {"crt": 1.0, "shake": 1.0, "text_scale": 1.0},
 	"accessibility": {"soften_scares": false},
+	"developer": {"mode": false},
 }
 ## Text size steps for the terminal: [scale, English label].
 const TEXT_SCALES: Array[Array] = [[1.0, "Normal"], [1.15, "Large"], [1.3, "Extra large"]]
@@ -116,6 +117,11 @@ static func text_scale_index() -> int:
 ## A terminal font size scaled by the text size setting.
 static func font(size: int) -> int:
 	return roundi(size * text_scale())
+
+
+## Developer tools (F6 lab, Start menu entry) in a release build; off by default, never for players.
+static func developer_mode() -> bool:
+	return bool(value("developer", "mode"))
 
 
 static func soften_scares() -> bool:
