@@ -405,6 +405,9 @@ func _tab_button(parent: Node, text: String, key: String) -> Button:
 	button.custom_minimum_size.y = row_height - 4
 	button.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	button.add_theme_font_size_override("font_size", maxi(14, font_size - 3))
+	# Tabs share the row by caption width, so a long one («Управление») is not cut on a narrow panel.
+	var caption := button.get_theme_font("font").get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, maxi(14, font_size - 3)).x
+	button.size_flags_stretch_ratio = maxf(1.0, caption + 24.0)
 	button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	button.clip_text = true
 	button.set_meta("setting", "tab_" + key)
