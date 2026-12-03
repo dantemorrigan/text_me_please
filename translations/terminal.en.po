@@ -3212,3 +3212,30 @@ msgstr "SIGNAL LOST · FALLSBORO"
 
 msgid "Связь потеряна"
 msgstr "Signal Lost"
+
+msgid "Мистер Синий Кот: «Не смотри на дверь. Играй дальше.»"
+msgstr "Mr. Blue Cat: \"Don't look at the door. Keep playing.\""
+
+msgid "Мистер Синий Кот: «Ты слышишь, как тикают часы? Это не часы.»"
+msgstr "Mr. Blue Cat: \"Hear the clock ticking? That's not the clock.\""
+
+msgid "Мистер Синий Кот: «Кто-то стоял на лестнице, пока ты собирал метки.»"
+msgstr "Mr. Blue Cat: \"Someone was standing on the stairs while you played.\""
+
+msgid "Мистер Синий Кот: «Синий кот всегда сидит у окна.»"
+msgstr "Mr. Blue Cat: \"The blue cat is always sitting by the window.\""
+
+msgid "НЕ ОДИН"
+msgstr "NOT ALONE"
+
+msgid "НЕ ОБОРАЧИВАЙСЯ"
+msgstr "DON'T TURN AROUND"
+
+msgid "ОН У ДВЕРИ"
+msgstr "HE'S AT THE DOOR"
+
+msgid "СМОТРИ НАЗАД"
+msgstr "LOOK BEHIND YOU"
+
+msgid "КТО-ТО СМОТРИТ"
+msgstr "SOMEONE IS WATCHING"

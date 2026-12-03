@@ -57,6 +57,8 @@ var _courier_waiting := false
 var _glitch: ColorRect
 var _glitch_timer: Timer
 var _glitch_audio: AudioStreamPlayer
+var _phantom_tween: Tween
+var _phantom_active := false
 var _feed_material: ShaderMaterial
 var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
@@ -219,6 +221,7 @@ func _refresh() -> void:
 	var online := connection == SurveillanceSystem.SignalState.ONLINE
 	var restarting := connection == SurveillanceSystem.SignalState.RESTARTING
 	if index != _viewed_index:
+		_clear_phantom()
 		_viewed_index = index
 		for i in range(tabs.size()):
 			if i == index:
@@ -509,7 +512,54 @@ func _request_restart() -> void:
 
 
 func _update_timestamp() -> void:
+	if _phantom_active:
+		return
 	timestamp.text = "%s  %s" % [session.date, session.time_label()]
+
+
+## Brief, non-screamer diegetic anomaly on Camera 02 or 03: a fleeting shadow and glitched timestamp
+## that vanishes after half a second (or the moment the player switches channels).
+func trigger_phantom_flicker() -> bool:
+	if not is_inside_tree() or _phantom_active or system.selected not in [1, 2]:
+		return false
+	if system.signal_state(system.selected) != SurveillanceSystem.SignalState.ONLINE:
+		return false
+	var third := night_two as NightThree
+	if system.selected == 1 and third != null and (third.intruder_in_corridor() or third.visitor_at_office_door()):
+		return false
+	_phantom_active = true
+	var idx := system.selected
+	if idx == 1:
+		_feed_material.set_shader_parameter("corridor_figure_visible", true)
+	else:
+		picture.modulate = Color(0.62, 0.72, 0.68, 1.0)
+	timestamp.text = "??/??/1999  --:--" if idx == 2 else ("%s  %s" % [session.date, L10n.t("НЕ ОДИН")])
+	timestamp.add_theme_color_override("font_color", TerminalUI.AMBER)
+	var saved_vol := _glitch_audio.volume_db
+	_glitch_audio.volume_db = -24.0
+	_glitch_audio.play()
+	_phantom_tween = create_tween()
+	_phantom_tween.tween_interval(0.55)
+	_phantom_tween.tween_callback(func() -> void:
+		_glitch_audio.volume_db = saved_vol
+		_clear_phantom()
+	)
+	return true
+
+
+func _clear_phantom() -> void:
+	if _phantom_tween != null and _phantom_tween.is_valid():
+		_phantom_tween.kill()
+	_phantom_tween = null
+	if not _phantom_active:
+		return
+	_phantom_active = false
+	if is_instance_valid(picture):
+		picture.modulate = Color.WHITE
+	if is_instance_valid(timestamp):
+		timestamp.remove_theme_color_override("font_color")
+		_update_timestamp()
+	_refresh_visitor()
 
 
 func _channel_number(index: int) -> String:

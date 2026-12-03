@@ -182,6 +182,7 @@ func refresh_night() -> void:
 	d.taskbar.refresh_needs()
 	d.room.refresh_status()
 	d.room.update_door_alarm()
+	d.fatigue.maybe_trigger_os_anomaly()
 	var chapter := d.night.brief_demo()
 	var demo := not chapter.is_empty()
 	var third := d.night as NightThree

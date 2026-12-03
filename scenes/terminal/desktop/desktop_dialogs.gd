@@ -142,6 +142,7 @@ func open(kind: String, context: Dictionary) -> void:
 		"snake":
 			_snake_game = SnakeGame.new()
 			_snake_game.initial_round = _snake_round
+			_snake_game.eerie_mode = d.night != null and (d.night is NightTwo or d.night.stamina.awake < 70.0 or d.session.minute >= 150)
 			_snake_game.food_collected.connect(d.audio.play_cue.bind("report_confirmed"))
 			d.modal_body.add_child(_snake_game)
 			d._button(d.modal_buttons, L10n.t("К работе"), close)

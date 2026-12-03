@@ -10,6 +10,12 @@ const ROWS := 14
 const CELL := 20.0
 const SCORES_PATH := "user://snake_scores.cfg"
 const POINTS_PER_FOOD := 10
+const BLUE_CAT_WHISPERS := [
+	"Мистер Синий Кот: «Не смотри на дверь. Играй дальше.»",
+	"Мистер Синий Кот: «Ты слышишь, как тикают часы? Это не часы.»",
+	"Мистер Синий Кот: «Кто-то стоял на лестнице, пока ты собирал метки.»",
+	"Мистер Синий Кот: «Синий кот всегда сидит у окна.»",
+]
 
 class Playfield extends Control:
 	var game: SnakeGame
@@ -30,18 +36,25 @@ class Playfield extends Control:
 				draw_rect(Rect2(center - side - Vector2.ONE, Vector2(3, 3)), Color("#263c2b"))
 		if game.food.x >= 0:
 			var center := (Vector2(game.food) + Vector2(0.5, 0.5)) * SnakeGame.CELL
+			var eerie := game.is_whispering()
 			draw_colored_polygon(PackedVector2Array([
 				center + Vector2(0, -7), center + Vector2(7, 0),
 				center + Vector2(0, 7), center + Vector2(-7, 0),
-			]), TerminalUI.AMBER)
+			]), TerminalUI.BLUE if eerie else TerminalUI.AMBER)
+			if eerie:
+				draw_rect(Rect2(center - Vector2(1, 4), Vector2(2, 8)), Color("#0a151b"))
 
 var initial_round: Dictionary = {}
+var eerie_mode := false
 var body: Array[Vector2i] = []
 var heading := Vector2i.RIGHT
 var food := Vector2i(-1, -1)
 var score := 0
 var best := 0
 var phase := Round.READY
+var _food_count := 0
+var _whisper := ""
+var _whisper_until := 0
 var _turns: Array[Vector2i] = []
 var _timer: Timer
 var _field: Playfield
@@ -211,6 +224,11 @@ func _tick() -> void:
 	body.push_front(next)
 	if growing:
 		score += POINTS_PER_FOOD
+		_food_count += 1
+		if eerie_mode and _food_count % 3 == 0:
+			var idx := ((_food_count / 3) - 1) % BLUE_CAT_WHISPERS.size()
+			_whisper = L10n.t(BLUE_CAT_WHISPERS[idx])
+			_whisper_until = Time.get_ticks_msec() + 2100
 		if score > best:
 			best = score
 			_scores.set_value("snake", "best", best)
@@ -244,16 +262,27 @@ func _end_round(result: Round) -> void:
 	_refresh()
 
 
+func is_whispering() -> bool:
+	return not _whisper.is_empty() and Time.get_ticks_msec() < _whisper_until
+
+
 func _refresh() -> void:
 	_score_label.text = L10n.t("Счёт %d") % score
 	_best_label.text = L10n.t("Рекорд %d") % best
 	_restart.visible = phase in [Round.RUNNING, Round.PAUSED]
+	var whispering := is_whispering()
+	if not whispering:
+		_status.remove_theme_color_override("font_color")
 	match phase:
 		Round.READY:
 			_status.text = L10n.t("Стрелки, WASD или свайпы по полю. Собирай жёлтые метки.")
 			_action.text = L10n.t("Играть")
 		Round.RUNNING:
-			_status.text = L10n.t("Жёлтая метка даёт 10 очков.")
+			if whispering:
+				_status.text = _whisper
+				_status.add_theme_color_override("font_color", TerminalUI.BLUE)
+			else:
+				_status.text = L10n.t("Жёлтая метка даёт 10 очков.")
 			_action.text = L10n.t("Пауза")
 		Round.PAUSED:
 			_status.text = L10n.t("Партия на паузе.")

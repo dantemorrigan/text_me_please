@@ -8,9 +8,23 @@ const FATIGUE_SOUNDS := {
 	NightOne.FatigueCue.WHISPER: [preload("res://assets/audio/horror/distant_voice.wav"), -19.0],
 }
 
+const CLOCK_GLITCHES := [
+	"??/??/1999  03:33",
+	"01/17/1999  --:--",
+	"НЕ ОБОРАЧИВАЙСЯ",
+]
+const TITLE_GLITCHES := [
+	"ОН У ДВЕРИ",
+	"СМОТРИ НАЗАД",
+	"КТО-ТО СМОТРИТ",
+]
+
 var _desktop: DispatchDesktop
 var _eyelids: ColorRect
 var _sleep_motion: Tween
+var _anomaly_tween: Tween
+var _next_os_anomaly := 115
+var _anomaly_index := 0
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -93,10 +107,92 @@ func _notify_door_noise(kind: NightOne.FatigueCue) -> void:
 		_desktop.notices.post("Cameras", "channel/1", noise, detail)
 
 
+## Subtle, non-screamer diegetic OS anomalies during late hours or tiredness:
+## fleeting shadow on cameras 02/03, cold wallpaper dim on the bare desktop, or a brief clock/title glitch.
+func maybe_trigger_os_anomaly() -> void:
+	var d := _desktop
+	if d.night == null or not d.night.automatic_story or not d.night._finished_briefing or d.session.is_ended():
+		return
+	if d.shutting_down or d.rebooting or d._microsleep or d._fatigue_vision.active() or is_instance_valid(d.modal):
+		return
+	if _anomaly_tween != null and _anomaly_tween.is_valid():
+		return
+	var now := d.session.minute
+	var eligible: bool = (d.night is NightTwo and now >= _next_os_anomaly) \
+		or (now >= 170 and float(d.night.stamina.awake) < 68.0 and now >= _next_os_anomaly)
+	if not eligible:
+		return
+	_next_os_anomaly = now + 42
+	_anomaly_index += 1
+	if d.active_app == "Cameras" and is_instance_valid(d.camera_view):
+		if d.camera_view.trigger_phantom_flicker():
+			return
+	if d.active_app.is_empty():
+		_play_wallpaper_chill()
+	elif _anomaly_index % 2 == 0 and is_instance_valid(d.window_title):
+		_play_title_glitch()
+	elif is_instance_valid(d.clock):
+		_play_clock_glitch()
+
+
+func _play_wallpaper_chill() -> void:
+	var d := _desktop
+	if not is_instance_valid(d.wallpaper):
+		return
+	var player := d.audio.fatigue
+	if is_instance_valid(player) and not player.playing:
+		player.stream = FATIGUE_SOUNDS[NightOne.FatigueCue.WHISPER][0]
+		player.volume_db = GameSettings.scare_db(-26.0)
+		player.play()
+	_anomaly_tween = d.create_tween()
+	_anomaly_tween.tween_property(d.wallpaper, "modulate", Color(0.42, 0.50, 0.56, 1.0), 0.35).set_trans(Tween.TRANS_SINE)
+	_anomaly_tween.tween_interval(0.95)
+	_anomaly_tween.tween_property(d.wallpaper, "modulate", Color.WHITE, 0.55).set_trans(Tween.TRANS_SINE)
+
+
+func _play_clock_glitch() -> void:
+	var d := _desktop
+	var raw: String = CLOCK_GLITCHES[_anomaly_index % CLOCK_GLITCHES.size()]
+	var text := L10n.t(raw) if raw == "НЕ ОБОРАЧИВАЙСЯ" else raw
+	d.clock.text = text
+	d.clock.add_theme_color_override("font_color", Color("#d97c75"))
+	_anomaly_tween = d.create_tween()
+	_anomaly_tween.tween_interval(0.85)
+	_anomaly_tween.tween_callback(func() -> void:
+		if is_instance_valid(d.clock):
+			d.clock.remove_theme_color_override("font_color")
+			d.taskbar.update_clock()
+	)
+
+
+func _play_title_glitch() -> void:
+	var d := _desktop
+	var saved_app := d.active_app
+	d.window_title.text = L10n.t(TITLE_GLITCHES[_anomaly_index % TITLE_GLITCHES.size()])
+	d.window_title.add_theme_color_override("font_color", TerminalUI.AMBER)
+	_anomaly_tween = d.create_tween()
+	_anomaly_tween.tween_interval(0.75)
+	_anomaly_tween.tween_callback(func() -> void:
+		if is_instance_valid(d.window_title):
+			d.window_title.remove_theme_color_override("font_color")
+			if d.active_app == saved_app and not saved_app.is_empty():
+				d.window_title.text = d.tr(saved_app)
+	)
+
+
 func stop() -> void:
 	var d := _desktop
 	if _sleep_motion != null:
 		_sleep_motion.kill()
+	if _anomaly_tween != null:
+		_anomaly_tween.kill()
+		_anomaly_tween = null
+	if is_instance_valid(d.wallpaper):
+		d.wallpaper.modulate = Color.WHITE
+	if is_instance_valid(d.clock):
+		d.clock.remove_theme_color_override("font_color")
+	if is_instance_valid(d.window_title):
+		d.window_title.remove_theme_color_override("font_color")
 	d._microsleep = false
 	if _eyelids != null:
 		_eyelids.color.a = 0.0
