@@ -262,6 +262,18 @@ func _end_round(result: Round) -> void:
 	_refresh()
 
 
+func trigger_whisper() -> void:
+	eerie_mode = true
+	_food_count = maxi(_food_count + 3, 3)
+	var idx := ((_food_count / 3) - 1) % BLUE_CAT_WHISPERS.size()
+	_whisper = L10n.t(BLUE_CAT_WHISPERS[idx])
+	_whisper_until = Time.get_ticks_msec() + 3000
+	if phase == Round.READY:
+		phase = Round.RUNNING
+		_timer.start(_interval())
+	_refresh()
+
+
 func is_whispering() -> bool:
 	return not _whisper.is_empty() and Time.get_ticks_msec() < _whisper_until
 

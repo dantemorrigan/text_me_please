@@ -204,6 +204,11 @@ func _build_catalog() -> void:
 	_add("reboot", 3, L10n.t("Перезагрузка терминала"))
 	_add("scare/courier", 3, L10n.t("Предпросмотр скримера · курьер"))
 	_add("scare/coat", 3, L10n.t("Предпросмотр скримера · человек в плаще"))
+	_add("anomaly/camera", 3, L10n.t("Аномалия ОС · тень на камере 02"))
+	_add("anomaly/wallpaper", 3, L10n.t("Аномалия ОС · потемнение обоев"))
+	_add("anomaly/clock", 3, L10n.t("Аномалия ОС · глитч часов"))
+	_add("anomaly/title", 3, L10n.t("Аномалия ОС · глитч заголовка окна"))
+	_add("anomaly/snake", 3, L10n.t("Аномалия ОС · Змейка (Синий Кот)"))
 	_add("finish", 3, L10n.t("Завершение смены по текущим результатам"))
 	if desktop.shop_account.shift == 1:
 		_add("message/johnny", 3, L10n.t("Сообщение Джонни"))
@@ -498,6 +503,10 @@ func _perform(id: String) -> String:
 			desktop._reboot_terminal()
 		"scare":
 			desktop._show_attacker(value, true, true)
+		"anomaly":
+			if desktop.modal_kind == "developer":
+				desktop._close_dialog(false)
+			desktop.fatigue.trigger_anomaly(value)
 		"finish":
 			session.finish_shift()
 		"message":

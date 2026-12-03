@@ -3239,3 +3239,18 @@ msgstr "LOOK BEHIND YOU"
 
 msgid "КТО-ТО СМОТРИТ"
 msgstr "SOMEONE IS WATCHING"
+
+msgid "Аномалия ОС · тень на камере 02"
+msgstr "OS Anomaly · shadow on Camera 02"
+
+msgid "Аномалия ОС · потемнение обоев"
+msgstr "OS Anomaly · wallpaper chill"
+
+msgid "Аномалия ОС · глитч часов"
+msgstr "OS Anomaly · clock glitch"
+
+msgid "Аномалия ОС · глитч заголовка окна"
+msgstr "OS Anomaly · window title glitch"
+
+msgid "Аномалия ОС · Змейка (Синий Кот)"
+msgstr "OS Anomaly · Snake (Blue Cat)"

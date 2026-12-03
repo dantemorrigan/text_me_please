@@ -135,6 +135,34 @@ func maybe_trigger_os_anomaly() -> void:
 		_play_clock_glitch()
 
 
+func trigger_anomaly(kind: String) -> void:
+	var d := _desktop
+	if _anomaly_tween != null and _anomaly_tween.is_valid():
+		_anomaly_tween.kill()
+		_anomaly_tween = null
+	_anomaly_index += 1
+	match kind:
+		"camera":
+			d.surveillance.select(1)
+			d.open_app("Cameras")
+			if is_instance_valid(d.camera_view):
+				d.camera_view.trigger_phantom_flicker()
+		"wallpaper":
+			d.taskbar.minimise_all()
+			_play_wallpaper_chill()
+		"clock":
+			_play_clock_glitch()
+		"title":
+			if d.active_app.is_empty():
+				d.open_app("Dispatch")
+			if is_instance_valid(d.window_title):
+				_play_title_glitch()
+		"snake":
+			d._open_dialog("snake", {})
+			if is_instance_valid(d.dialogs._snake_game):
+				d.dialogs._snake_game.trigger_whisper()
+
+
 func _play_wallpaper_chill() -> void:
 	var d := _desktop
 	if not is_instance_valid(d.wallpaper):
