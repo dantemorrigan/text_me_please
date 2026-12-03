@@ -3289,3 +3289,97 @@ msgstr "Start the test shift to play back scenes and events."
 
 msgid "Резервное питание замков."
 msgstr "Locks on backup power."
+
+
+msgid "Мейпл-стрит"
+msgstr "Maple St"
+
+msgid "Сидар-стрит"
+msgstr "Cedar St"
+
+msgid "Эш-авеню"
+msgstr "Ash Ave"
+
+msgid "Бёрч-стрит"
+msgstr "Birch St"
+
+msgid "Лейк-роуд"
+msgstr "Lake Rd"
+
+msgid "Уэст-стрит"
+msgstr "West St"
+
+msgid "Милл-стрит"
+msgstr "Mill St"
+
+msgid "Парк-авеню"
+msgstr "Park Ave"
+
+msgid "Оук-роуд"
+msgstr "Oak Rd"
+
+msgid "Гроув-стрит"
+msgstr "Grove St"
+
+msgid "САНТ-01"
+msgstr "PLUMB-01"
+
+msgid "ЭЛЕКТР-01"
+msgstr "ELEC-01"
+
+msgid "ГАЗ-01"
+msgstr "GAS-01"
+
+msgid "ДИСПЕТЧЕРСКАЯ"
+msgstr "DISPATCH HQ"
+
+msgid "КАРТА ФОЛЛСБОРО"
+msgstr "FALLSBORO MAP"
+
+msgid "Центр"
+msgstr "Center"
+
+msgid "Вернуть камеру к диспетчерской"
+msgstr "Return camera to Dispatch HQ"
+
+msgid "НЕТ ПИТАНИЯ · КАРТА НЕДОСТУПНА"
+msgstr "NO POWER · MAP UNAVAILABLE"
+
+msgid "Сигнал ГИС-модуля потерян. Восстановите генератор, чтобы вернуть работу карты."
+msgstr "GIS module signal lost. Restore the generator to bring the map back online."
+
+msgid "Заявок: %d · На выезде: %d"
+msgstr "Cases: %d · Deployed: %d"
+
+msgid "ПОЛИЦИЯ"
+msgstr "POLICE"
+
+msgid "На месте"
+msgstr "On site"
+
+msgid "На базу"
+msgstr "Returning"
+
+msgid " · %dм"
+msgstr " · %dm"
+
+msgid "Входящий звонок на линии диспетчера."
+msgstr "Incoming call on the dispatch line."
+
+msgid "Ответить на звонок"
+msgstr "Answer call"
+
+msgid "Бригада: "
+msgstr "Crew: "
+
+msgid "Открыть чат"
+msgstr "Open chat"
+
+msgid "Открыть бригаду"
+msgstr "Open crew"
+
+msgid "Патруль полиции"
+msgstr "Police patrol"
+
+msgid "Карта города"
+msgstr "City Map"

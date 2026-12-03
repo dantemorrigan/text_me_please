@@ -93,8 +93,14 @@ func handle(event: InputEvent) -> bool:
 	var plain := not (key.ctrl_pressed or key.alt_pressed or key.meta_pressed)
 	if plain and _press_tagged(key.keycode):
 		return true
+	if plain and not key.shift_pressed and key.keycode == KEY_M \
+			and d.modal_kind not in ["snake", "developer"] and not is_instance_valid(d.modal):
+		d.toggle_city_map()
+		return true
 	if plain and not key.shift_pressed and key.keycode == KeyBindings.key("dispatch") \
 			and d.modal_kind not in ["snake", "developer"]:
+		if d.is_city_map_open():
+			d.close_city_map()
 		open_dispatch()
 		return true
 	if plain and not key.shift_pressed and (key.keycode == KeyBindings.key("pause") or key.keycode == KEY_PAUSE) \

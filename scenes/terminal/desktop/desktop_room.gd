@@ -258,6 +258,8 @@ func refresh_power() -> void:
 func _on_power_changed() -> void:
 	var d := _desktop
 	refresh_power()
+	if is_instance_valid(d._city_map):
+		d._city_map.refresh_power()
 	d.taskbar.update_line_status()
 	var outage := (d.night as NightTwo).outage
 	if outage != _power_was_out:

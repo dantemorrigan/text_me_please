@@ -216,6 +216,8 @@ func _show_emergency_mode() -> void:
 	var d := _desktop
 	d.surveillance.doors_without_power = true
 	d.surveillance.changed.emit()
+	if is_instance_valid(d._city_map):
+		d._city_map.refresh_power()
 	var wash := ColorRect.new()
 	wash.name = "EmergencyDisplay"
 	wash.color = Color(0.56, 0.025, 0.015, 0.34)
@@ -251,6 +253,8 @@ func _show_emergency_mode() -> void:
 		else:
 			d.surveillance.doors_without_power = false
 			d.surveillance.changed.emit()
+		if is_instance_valid(d._city_map):
+			d._city_map.refresh_power()
 		if d.shutting_down:
 			return
 		d.audio.phone.stream_paused = false

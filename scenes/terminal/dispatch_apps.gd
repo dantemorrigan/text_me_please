@@ -3,8 +3,11 @@ extends RefCounted
 
 signal request_modal(kind: String, context: Dictionary)
 signal open_application(app: String)
+signal map_requested
 signal rendered(page: Control)
 signal channel_opened(app: String, target: String)
+
+const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 
 var session: DispatchSession
 var night: NightOne
@@ -84,8 +87,8 @@ func render(app: String, page: Control) -> void:
 
 func _dispatch() -> void:
 	var layout := TerminalUI.column(_page, 6)
+	var tabs := TerminalUI.row(layout, 6)
 	if personal_inbox != null:
-		var tabs := TerminalUI.row(layout, 4)
 		var work := TerminalUI.button(tabs, L10n.t("Заявки"), _switch_dispatch_tab.bind(false), "TabButton", "log", 28)
 		work.set_meta("guide_target", "dispatch/work")
 		var personal := TerminalUI.button(tabs, L10n.t("Личное"), _switch_dispatch_tab.bind(true), "TabButton", "chat", 28)
@@ -93,9 +96,16 @@ func _dispatch() -> void:
 		if notifications != null:
 			notifications.add_badge(work, "Dispatch", "", false)
 			notifications.add_badge(personal, "Dispatch", PersonalInbox.TARGET)
-		if showing_personal:
-			_personal(layout)
-			return
+	var spacer := Control.new()
+	spacer.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	tabs.add_child(spacer)
+	var map_btn := TerminalUI.button(tabs, L10n.t("Карта города"), map_requested.emit, "", "address", 34)
+	map_btn.custom_minimum_size.x = 196
+	DesktopKeys.tag(map_btn, KEY_M)
+	TerminalUI.emphasis(map_btn, Color("#54d89b"))
+	if personal_inbox != null and showing_personal:
+		_personal(layout)
+		return
 	_dispatch_cases(layout)
 
 

@@ -73,6 +73,7 @@ func _run() -> void:
 	await _uncollected_orders()
 	await _controls()
 	await _tutorial()
+	await _city_map_sync_and_outage()
 	await _needs_bars()
 	print("PLAYTEST REGRESSION ", "FAILED" if _failed else "OK")
 	quit(1 if _failed else 0)
@@ -460,4 +461,34 @@ func _needs_bars() -> void:
 		meter.set_values(ui.night.stamina)
 		_require(is_equal_approx(meter.values.thirst, 20.0) and is_equal_approx(meter.values.awake, 90.0), "Bars follow the stamina values")
 		_require(ui._safe_rect.encloses(meter.get_global_rect()), "The bars fit on screen")
+	await _finish(ui)
+
+
+## 3D City Map: M hotkey opens/closes, syncs active cases & moving crews, and blacks out during power outage.
+func _city_map_sync_and_outage() -> void:
+	var ui := _start(2)
+	var night := ui.night as NightTwo
+	await _key(ui, KEY_M)
+	_require(ui.is_city_map_open(), "M key must open the 3D city map")
+	await process_frame
+	# Advance to a case and assign a crew so both pin and 3D moving unit appear
+	ui.session.advance_minutes(105 - ui.session.minute)
+	var case_id := ""
+	for record: Dictionary in ui.session.cases:
+		if record.status != "Closed" and CityMapView.ADDRESS_LAYOUT.has(str(record.get("address_id", ""))):
+			case_id = str(record.id)
+			break
+	if not case_id.is_empty():
+		ui.session.assign_crew(case_id, "Plumbing 01")
+		await process_frame
+		await process_frame
+		_require(ui._city_map._pin_buttons.has("case:" + case_id), "City map must show a live pin for active cases")
+		_require(ui._city_map._unit_nodes.has("crew:Plumbing 01"), "City map must spawn a 3D moving unit for dispatched crews")
+	# Power outage must blur and disable the map
+	night._start_outage("generator")
+	await process_frame
+	_require(ui._city_map._outage_overlay.visible and not ui._city_map._hud.visible,
+		"Power outage must block the city map HUD and show the outage interference overlay")
+	await _key(ui, KEY_M)
+	_require(not ui.is_city_map_open(), "M key must close the 3D city map")
 	await _finish(ui)
