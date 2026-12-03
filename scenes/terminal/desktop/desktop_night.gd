@@ -228,7 +228,7 @@ func refresh_guide() -> void:
 	# The open system menu sits where the hints point (taskbar, lower desktop icons): the pointer
 	# would cover its bottom items, so it waits until the menu closes.
 	var menu_open := is_instance_valid(d.main_popup) and d.main_popup.visible
-	if d.shutting_down or d.night == null or d._notifications.center_is_open() or menu_open:
+	if d.shutting_down or d.night == null or d._notifications.center_is_open() or menu_open or d.is_city_map_open():
 		d._guide.point_to(null)
 		return
 	var cat_source: Dictionary = d.session.incoming.get(NightOne.CAT, {})

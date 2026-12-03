@@ -114,8 +114,8 @@ func _onboarding() -> void:
 	var expected := "Fallsboro, January 1999" if GameLocale.current() == "en" else "Фоллсборо, январь 1999"
 	_require(heading != null and heading.text == expected, "Onboarding heading must be translated: " + heading.text)
 	for index in OnboardingCard.LINES.size():
-		var line: Label = card.find_child("Line%d" % index, true, false)
-		_require(line != null and line.text == TranslationServer.translate(OnboardingCard.LINES[index]),
+		var line: RichTextLabel = card.find_child("Line%d" % index, true, false)
+		_require(line != null and line.get_parsed_text() == TranslationServer.translate(OnboardingCard.LINES[index]),
 			"Onboarding line %d must be shown translated" % index)
 	_press(KEY_ENTER)
 	await process_frame

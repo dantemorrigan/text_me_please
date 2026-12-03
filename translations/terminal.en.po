@@ -3397,3 +3397,34 @@ msgstr "The \"City Map\" button (or M key) opens the 3D map of Fallsboro showing
 
 msgid "Кнопка «Карта города» открывает 3D-карту Фоллсборо: там видны заявки, звонки и движение бригад."
 msgstr "The \"City Map\" button opens the 3D map of Fallsboro showing active cases, calls, and moving crews."
+
+
+msgid "ночной диспетчер"
+msgstr "night dispatcher"
+
+msgid "в полночь"
+msgstr "at midnight"
+
+msgid "больше никого не будет"
+msgstr "no one else in the dispatch room"
+
+msgid "гаснет свет, прорывает трубу"
+msgstr "power goes out, a pipe bursts"
+
+msgid "отправь нужную бригаду"
+msgstr "send the right crew"
+
+msgid "пока не стало поздно"
+msgstr "before it's too late"
+
+msgid "постучать"
+msgstr "knock on the door"
+
+msgid "посмотри в камеры"
+msgstr "Check the cameras"
+
+msgid "не каждый, кто стучит, пришёл за помощью"
+msgstr "not everyone who knocks has come for help"
+
+msgid "начальник"
+msgstr "Your boss"

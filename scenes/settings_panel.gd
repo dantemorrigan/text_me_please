@@ -104,7 +104,7 @@ var _developer_warning: Label
 
 func _init() -> void:
 	name = "SettingsPanel"
-	add_theme_constant_override("separation", 10)
+	add_theme_constant_override("separation", 8)
 
 
 func _ready() -> void:
@@ -177,17 +177,25 @@ func show_list() -> void:
 	var bar := HBoxContainer.new()
 	bar.add_theme_constant_override("separation", 6)
 	add_child(bar)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	scroll.follow_focus = true
+	scroll.custom_minimum_size.y = list_height
+	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	add_child(scroll)
 	var stack := MarginContainer.new()
-	stack.custom_minimum_size.y = list_height
-	stack.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	add_child(stack)
+	stack.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	stack.add_theme_constant_override("margin_right", 4)
+	scroll.add_child(stack)
 	_tab_buttons.clear()
 	_pages.clear()
 	for entry in tabs():
 		var button := _tab_button(bar, tr(entry[1]), entry[0])
 		_tab_buttons[entry[0]] = button
 		_list = VBoxContainer.new()
-		_list.add_theme_constant_override("separation", 6)
+		_list.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		_list.add_theme_constant_override("separation", 5)
 		stack.add_child(_list)
 		_pages[entry[0]] = _list
 		call(entry[2])

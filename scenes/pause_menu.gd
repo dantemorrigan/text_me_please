@@ -225,8 +225,8 @@ func _show_settings() -> void:
 	_settings = SettingsPanel.new()
 	_settings.font_size = 20
 	_settings.caption_width = 220
-	_settings.row_height = 42
-	_settings.list_height = clampf(get_viewport_rect().size.y - 250.0, 200.0, 420.0)
+	_settings.row_height = 38
+	_settings.list_height = clampf(get_viewport_rect().size.y - 280.0, 180.0, 360.0)
 	_settings.back_requested.connect(_show_main)
 	_settings.language_changed.connect(func() -> void:
 		if host != null and host.has_method("note_language_changed"):

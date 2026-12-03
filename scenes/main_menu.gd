@@ -218,16 +218,16 @@ func _open_settings() -> void:
 
 ## Autowrapped hints report a wide minimum size for one frame; pin the list to its slot.
 func _fit_settings_list() -> void:
-	settings_list.fixed_rect = Rect2(112, 34, 576, 530)
-	TerminalUI.place(settings_list, 112, 34, 576, 530)
+	settings_list.fixed_rect = Rect2(112, 24, 576, 512)
+	TerminalUI.place(settings_list, 112, 24, 576, 512)
 
 
 func _build_settings_list() -> void:
 	settings_list = SettingsPanel.new()
-	settings_list.font_size = 22
-	settings_list.caption_width = 250
-	settings_list.row_height = 42
-	settings_list.list_height = 400
+	settings_list.font_size = 21
+	settings_list.caption_width = 240
+	settings_list.row_height = 38
+	settings_list.list_height = 340
 	settings_panel.add_child(settings_list)
 	_fit_settings_list()
 	settings_list.back_requested.connect(_show_main.bind(settings_button))

@@ -9,6 +9,8 @@ signal finished
 
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 const MONO := preload("res://assets/terminal/fonts/SourceSans3-Regular.ttf")
+const FONT_BOLD := preload("res://assets/terminal/fonts/SourceSans3-Bold.ttf")
+const FONT_ITALIC := preload("res://assets/terminal/fonts/SourceSans3-Italic.ttf")
 const TICK := preload("res://assets/audio/sfx/relay_tick.wav")
 const KEY := preload("res://assets/audio/sfx/key_enter.wav")
 const MIN_SHOW := 0.6
@@ -59,15 +61,17 @@ func _build() -> void:
 	_layout = VBoxContainer.new()
 	_layout.add_theme_constant_override("separation", 14)
 	center.add_child(_layout)
-	_label(tr(HEADING), 22, AMBER).name = "Heading"
+	var heading := _label(tr(HEADING), 24, AMBER)
+	heading.add_theme_font_override("font", FONT_BOLD)
+	heading.name = "Heading"
 	var rule := ColorRect.new()
-	rule.color = Color(0.29, 0.42, 0.34, 0.8)
+	rule.color = Color("#e8c383", 0.45)
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layout.add_child(rule)
 	for index in LINES.size():
-		var line := _label(tr(LINES[index]), 19 if index == 0 else 16, BRIGHT if index == 0 else INK)
-		line.name = "Line%d" % index
+		var rich := _rich_line(index, tr(LINES[index]), 19 if index == 0 else 16, BRIGHT if index == 0 else INK)
+		rich.name = "Line%d" % index
 	continue_button = Button.new()
 	continue_button.name = "Continue"
 	continue_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -94,6 +98,71 @@ func _build() -> void:
 				_play(TICK))
 	_layout.add_child(continue_button)
 	_label(TouchUI.pick(tr("Enter: continue"), tr("Tap Continue when ready")), 13, MUTED).name = "Hint"
+
+
+func _rich_line(index: int, plain: String, font_size: int, color: Color) -> RichTextLabel:
+	var rtl := RichTextLabel.new()
+	rtl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.selection_enabled = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rtl.add_theme_font_override("normal_font", MONO)
+	rtl.add_theme_font_override("bold_font", FONT_BOLD)
+	rtl.add_theme_font_override("italics_font", FONT_ITALIC)
+	rtl.add_theme_font_override("bold_italics_font", FONT_BOLD)
+	rtl.add_theme_font_size_override("normal_font_size", font_size)
+	rtl.add_theme_font_size_override("bold_font_size", font_size)
+	rtl.add_theme_font_size_override("italics_font_size", font_size)
+	rtl.add_theme_font_size_override("bold_italics_font_size", font_size)
+	rtl.add_theme_color_override("default_color", color)
+	rtl.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rtl.text = _format_line(index, plain)
+	if index == 2:
+		var box := PanelContainer.new()
+		var st := StyleBoxFlat.new()
+		st.bg_color = Color(0.14, 0.04, 0.04, 0.32)
+		st.border_color = Color("#d96464", 0.78)
+		st.border_width_left = 3
+		st.content_margin_left = 12
+		st.content_margin_right = 10
+		st.content_margin_top = 8
+		st.content_margin_bottom = 8
+		box.add_theme_stylebox_override("panel", st)
+		box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		box.add_child(rtl)
+		_layout.add_child(box)
+	else:
+		_layout.add_child(rtl)
+	return rtl
+
+
+func _format_line(index: int, plain: String) -> String:
+	var styled := plain
+	match index:
+		0:
+			styled = _accent(styled, ["ночной диспетчер", "night dispatcher"], "[color=#e8c383][b]%s[/b][/color]")
+			styled = _accent(styled, ["в полночь", "at midnight"], "[u]%s[/u]")
+			styled = _accent(styled, ["больше никого не будет", "no one else in the dispatch room"], "[color=#e6968a][i]%s[/i][/color]")
+		1:
+			styled = _accent(styled, ["гаснет свет, прорывает трубу", "power goes out, a pipe bursts"], "[i]%s[/i]")
+			styled = _accent(styled, ["отправь нужную бригаду", "send the right crew"], "[color=#7ee0a8][b][u]%s[/u][/b][/color]")
+			styled = _accent(styled, ["пока не стало поздно", "before it's too late"], "[color=#e8c383][i]%s[/i][/color]")
+		2:
+			styled = _accent(styled, ["постучать", "knock on the door"], "[color=#e8c383][b]%s[/b][/color]")
+			styled = _accent(styled, ["посмотри в камеры", "Check the cameras"], "[color=#86d9e8][b][u]%s[/u][/b][/color]")
+			styled = _accent(styled, ["не каждый, кто стучит, пришёл за помощью", "not everyone who knocks has come for help"], "[color=#eb7575][i]%s[/i][/color]")
+		3:
+			styled = "[i]" + _accent(styled, ["начальник", "Your boss"], "[color=#e8c383][b]%s[/b][/color]") + "[/i]"
+	return styled
+
+
+func _accent(text: String, phrases: Array[String], pattern: String) -> String:
+	for phrase in phrases:
+		if text.contains(phrase):
+			return text.replace(phrase, pattern % phrase)
+	return text
 
 
 func _label(text: String, font_size: int, color: Color) -> Label:

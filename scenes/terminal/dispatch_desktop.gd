@@ -560,6 +560,7 @@ func open_city_map() -> void:
 	_notifications.close_center()
 	main_popup.hide()
 	_city_map.open_map()
+	briefing.refresh_guide()
 	audio.click()
 
 
@@ -567,6 +568,7 @@ func close_city_map() -> void:
 	if not is_city_map_open():
 		return
 	_city_map.close_map()
+	briefing.queue_guide_refresh()
 	audio.click()
 
 
