@@ -392,13 +392,15 @@ func _refresh_door(index: int, online: bool) -> void:
 			lock_button.remove_theme_stylebox_override(style)
 		else:
 			lock_button.add_theme_stylebox_override(style, _lock_styles[style])
-	door_button.disabled = not system.can_control_door(index) or is_locked
-	lock_button.disabled = not system.can_control_door(index) or is_open or (not is_locked and not system.can_engage_lock(index))
+	var outage_blocked := night_two != null and night_two.outage and not system.emergency_doors
+	var can_control := system.can_control_door(index) and not outage_blocked
+	door_button.disabled = not can_control or is_locked
+	lock_button.disabled = not can_control or is_open or (not is_locked and not system.can_engage_lock(index))
 	var door_color := TerminalUI.SOFT
 	if observation_only:
 		door_label.text = tr("Observation Only")
 		door_hint.text = ""
-	elif (not online and not system.can_control_door(index)) or system.doors_without_power:
+	elif (not online and not can_control) or system.doors_without_power or outage_blocked:
 		door_label.text = tr("Door Status Unavailable")
 		door_hint.text = ""
 		door_color = TerminalUI.AMBER
@@ -409,6 +411,8 @@ func _refresh_door(index: int, online: bool) -> void:
 			door_hint.text = tr("Close the door before locking.")
 		elif is_locked:
 			door_hint.text = tr("Unlock the door before opening.")
+		elif system.emergency_doors:
+			door_hint.text = L10n.t("Резервное питание замков.")
 		else:
 			door_hint.text = ""
 	door_label.add_theme_color_override("font_color", door_color)

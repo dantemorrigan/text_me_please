@@ -3285,3 +3285,7 @@ msgstr "Test shift · %s"
 
 msgid "Запустите тестовую смену, чтобы воспроизводить сцены и события."
 msgstr "Start the test shift to play back scenes and events."
+
+
+msgid "Резервное питание замков."
+msgstr "Locks on backup power."

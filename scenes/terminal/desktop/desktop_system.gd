@@ -214,6 +214,8 @@ func reboot_terminal() -> void:
 
 func _show_emergency_mode() -> void:
 	var d := _desktop
+	d.surveillance.doors_without_power = true
+	d.surveillance.changed.emit()
 	var wash := ColorRect.new()
 	wash.name = "EmergencyDisplay"
 	wash.color = Color(0.56, 0.025, 0.015, 0.34)
@@ -244,6 +246,11 @@ func _show_emergency_mode() -> void:
 		wash.hide()
 		wash.queue_free()
 		reboot_recovery = false
+		if d.night is NightTwo:
+			(d.night as NightTwo)._update_door_power()
+		else:
+			d.surveillance.doors_without_power = false
+			d.surveillance.changed.emit()
 		if d.shutting_down:
 			return
 		d.audio.phone.stream_paused = false

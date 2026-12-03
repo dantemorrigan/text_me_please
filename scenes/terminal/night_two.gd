@@ -635,8 +635,13 @@ func _reserve_target() -> String:
 
 
 func _update_door_power() -> void:
-	surveillance.emergency_doors = outage and _active_reserve == "doors"
-	surveillance.doors_without_power = outage and not surveillance.emergency_doors
+	var next_emergency := outage and _active_reserve == "doors"
+	var next_without_power := outage and not next_emergency
+	var changed := surveillance.emergency_doors != next_emergency or surveillance.doors_without_power != next_without_power
+	surveillance.emergency_doors = next_emergency
+	surveillance.doors_without_power = next_without_power
+	if changed:
+		surveillance.changed.emit()
 
 
 func _reinforced_lock(door: String) -> bool:

@@ -149,20 +149,16 @@ func _ditch_patrol() -> void:
 	await _finish(ui)
 
 
-## Hallucinated knocks, scratches and blows at the door raise a notice just like real ones.
+## Hallucinated knocks, scratches and blows are diegetic audio only and must not trigger camera alerts.
 func _door_noise_alerts() -> void:
 	var ui := _start(3)
-	var expected := {
-		NightOne.FatigueCue.KNOCK: L10n.t("Стук в дверь диспетчерской"),
-		NightOne.FatigueCue.SCRATCH: L10n.t("Скребутся в дверь диспетчерской"),
-		NightOne.FatigueCue.BANG: L10n.t("Удар в дверь диспетчерской"),
-	}
-	for cue: NightOne.FatigueCue in expected:
+	for cue: NightOne.FatigueCue in [NightOne.FatigueCue.KNOCK, NightOne.FatigueCue.SCRATCH, NightOne.FatigueCue.BANG]:
 		ui.audio.fatigue.stop()
 		ui.audio.office_knock.stop()
 		ui._notifications._previews.clear()
 		ui.fatigue.play_misperception(cue)
-		_require(_has_notice(ui, "Cameras", "channel/1", expected[cue]), "Hallucinated door noise must be announced: " + str(expected[cue]))
+		_require(ui.audio.fatigue.playing, "Hallucinated door noise must still play its sound: " + str(cue))
+		_require(ui._notifications._previews.is_empty(), "Hallucinated door noise must not raise a camera notification: " + str(cue))
 	ui.audio.fatigue.stop()
 	await _finish(ui)
 
