@@ -209,6 +209,7 @@ func _build_catalog() -> void:
 	_add("anomaly/clock", 3, L10n.t("Аномалия ОС · глитч часов"))
 	_add("anomaly/title", 3, L10n.t("Аномалия ОС · глитч заголовка окна"))
 	_add("anomaly/snake", 3, L10n.t("Аномалия ОС · Змейка (Синий Кот)"))
+	_add("anomaly/blue_cat", 3, L10n.t("Аномалия ОС · Синий кот на камере 03"))
 	_add("finish", 3, L10n.t("Завершение смены по текущим результатам"))
 	if desktop.shop_account.shift == 1:
 		_add("message/johnny", 3, L10n.t("Сообщение Джонни"))

@@ -3266,3 +3266,6 @@ msgstr "\"Someone was standing on the stairs while you played.\""
 
 msgid "«Я всегда сижу у окна.»"
 msgstr "\"I'm always sitting by the window.\""
+
+msgid "Аномалия ОС · Синий кот на камере 03"
+msgstr "OS Anomaly · Blue Cat on Camera 03"

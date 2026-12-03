@@ -65,6 +65,7 @@ func _open_cameras() -> void:
 	view.restart_requested.connect(d.room.restart_camera)
 	view.order_received.connect(d.notices.on_order_received)
 	view.intercom_requested.connect(d._open_dialog.bind("delivery_intercom", {}))
+	view.blue_cat_clicked.connect(d.fatigue.trigger_blue_cat_lunge)
 	d.page.add_child(view)
 	for index in range(view.tabs.size()):
 		d._notifications.add_badge(view.tabs[index], "Cameras", "channel/" + str(index))

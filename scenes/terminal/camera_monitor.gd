@@ -4,6 +4,7 @@ extends VBoxContainer
 signal restart_requested(index: int)
 signal order_received
 signal intercom_requested
+signal blue_cat_clicked
 
 const ASSETS := "res://assets/terminal/cameras/"
 const FRAME := preload("res://assets/terminal/cameras/components/camera_frame_544x408.png")
@@ -60,6 +61,7 @@ var _glitch_audio: AudioStreamPlayer
 var _phantom_tween: Tween
 var _phantom_active := false
 var _phantom_channel := -1
+var _blue_cat_hotspot: Button
 var _feed_material: ShaderMaterial
 var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
@@ -148,6 +150,19 @@ func _build_monitor(parent: Node) -> void:
 	_glitch_audio.stream = SIGNAL_GLITCH_SOUND
 	add_child(_glitch_audio)
 	_texture(screen, FRAME)
+	_blue_cat_hotspot = Button.new()
+	_blue_cat_hotspot.flat = true
+	_blue_cat_hotspot.focus_mode = Control.FOCUS_NONE
+	_blue_cat_hotspot.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	for st in ["normal", "hover", "pressed", "focus", "disabled"]:
+		_blue_cat_hotspot.add_theme_stylebox_override(st, StyleBoxEmpty.new())
+	_blue_cat_hotspot.anchor_left = 0.55
+	_blue_cat_hotspot.anchor_top = 0.52
+	_blue_cat_hotspot.anchor_right = 0.76
+	_blue_cat_hotspot.anchor_bottom = 0.88
+	_blue_cat_hotspot.pressed.connect(func() -> void: blue_cat_clicked.emit())
+	_blue_cat_hotspot.hide()
+	screen.add_child(_blue_cat_hotspot)
 	var bottom_tag := _tag(screen)
 	bottom_tag.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_RIGHT)
 	bottom_tag.offset_left = -169
@@ -314,6 +329,9 @@ func _refresh_feed(index: int, online: bool) -> void:
 	_glitch.hide()
 	video.paused = false
 	picture.texture = system.feed(index, _courier_waiting) if online else null
+	if is_instance_valid(_blue_cat_hotspot):
+		_blue_cat_hotspot.visible = index == 2 and online and picture.texture != null \
+			and picture.texture.resource_path.ends_with("cam_03_blue_cat.jpg")
 	var clip := system.feed_video(index, _courier_waiting) if online else null
 	if clip == video.stream:
 		return

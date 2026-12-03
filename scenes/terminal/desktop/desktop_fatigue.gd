@@ -11,6 +11,12 @@ const FATIGUE_SOUNDS := {
 const MICRO_STATIC := preload("res://assets/audio/horror/static_burst.wav")
 const MICRO_PRESSURE := preload("res://assets/audio/horror/low_pressure.wav")
 const MICRO_SQUELCH := preload("res://assets/audio/dispatch/radio_squelch.wav")
+const BLUE_CAT_SIT := preload("res://assets/terminal/cameras/feeds/cam_03_blue_cat.jpg")
+const BLUE_CAT_LUNGE := preload("res://assets/terminal/cameras/feeds/cam_03_blue_cat_lunge.jpg")
+const SCARE_SHADER := preload("res://scenes/terminal/scare_effect.gdshader")
+const CAT_STING := preload("res://assets/audio/horror/door_breach_scare.wav")
+const CAT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
+const CAT_POWER_OFF := preload("res://assets/audio/dispatch/computer_power_off.wav")
 const CLOCK_GLITCHES := [
 	"??/??/1999  03:33",
 	"01/17/1999  --:--",
@@ -28,6 +34,11 @@ var _sleep_motion: Tween
 var _anomaly_tween: Tween
 var _next_os_anomaly := 115
 var _anomaly_index := 0
+var blue_cat_active := false
+var _blue_cat_rolled := false
+var _blue_cat_until := -1
+var _blue_cat_overlay: ColorRect
+var _blue_cat_tween: Tween
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -122,6 +133,13 @@ func maybe_trigger_os_anomaly() -> void:
 	if _anomaly_tween != null and _anomaly_tween.is_valid():
 		return
 	var now := d.session.minute
+	if blue_cat_active and _blue_cat_until > 0 and now >= _blue_cat_until:
+		clear_blue_cat()
+	if not _blue_cat_rolled and not blue_cat_active and now >= 105 \
+			and d.surveillance.signal_state(2) == SurveillanceSystem.SignalState.ONLINE:
+		_blue_cat_rolled = true
+		if randf() < 0.22:
+			spawn_blue_cat(now + 30)
 	var eligible: bool = (d.night is NightTwo and now >= _next_os_anomaly) \
 		or (now >= 170 and float(d.night.stamina.awake) < 68.0 and now >= _next_os_anomaly)
 	if not eligible:
@@ -166,6 +184,109 @@ func trigger_anomaly(kind: String) -> void:
 			d._open_dialog("snake", {})
 			if is_instance_valid(d.dialogs._snake_game):
 				d.dialogs._snake_game.trigger_whisper()
+		"blue_cat":
+			spawn_blue_cat(d.session.minute + 45)
+			d.surveillance.set_online(2, true)
+			d.surveillance.select(2)
+			d.open_app("Cameras")
+
+
+func spawn_blue_cat(until_minute: int = -1) -> void:
+	blue_cat_active = true
+	_blue_cat_until = until_minute
+	_desktop.surveillance.set_feed(2, BLUE_CAT_SIT, null)
+
+
+func clear_blue_cat() -> void:
+	if not blue_cat_active:
+		return
+	blue_cat_active = false
+	_blue_cat_until = -1
+	_desktop.surveillance.set_feed(2, null, null)
+
+
+## Triggered if the player clicks directly on the eerie Blue Cat sitting on Camera 03:
+## lunges into the lens with a sharp jumpscare, knocks Camera 03 offline and cuts the generator/power.
+func trigger_blue_cat_lunge() -> void:
+	var d := _desktop
+	if d.shutting_down or d.rebooting or is_instance_valid(_blue_cat_overlay):
+		return
+	clear_blue_cat()
+	var calm := GameSettings.scare_motion(1.0)
+	var softened := GameSettings.soften_scares()
+	var overlay := ColorRect.new()
+	overlay.color = Color.BLACK
+	overlay.z_index = 58
+	overlay.clip_contents = true
+	overlay.mouse_filter = Control.MOUSE_FILTER_STOP
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	d.add_child(overlay)
+	_blue_cat_overlay = overlay
+
+	var pic := TextureRect.new()
+	pic.texture = BLUE_CAT_LUNGE
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var mat := ShaderMaterial.new()
+	mat.shader = SCARE_SHADER
+	mat.set_shader_parameter("source_aspect", 4.0 / 3.0)
+	mat.set_shader_parameter("output_aspect", d.size.x / maxf(d.size.y, 1.0))
+	mat.set_shader_parameter("darkness", 0.05)
+	mat.set_shader_parameter("vignette", 1.10)
+	mat.set_shader_parameter("flash_amount", 0.0 if softened else 0.42)
+	mat.set_shader_parameter("aberration", 0.004 + 0.008 * calm)
+	mat.set_shader_parameter("glitch_intensity", 0.12 + 0.30 * calm)
+	mat.set_shader_parameter("static_noise", 0.06)
+	mat.set_shader_parameter("lunge_blur", 0.26 * calm)
+	mat.set_shader_parameter("collapse", 0.0)
+	pic.material = mat
+	overlay.add_child(pic)
+	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	pic.pivot_offset = d.size * 0.5
+	pic.scale = Vector2.ONE * 0.92
+
+	var sting := _spawn_scare_sfx(overlay, CAT_STING, GameSettings.scare_db(-4.0), 1.24)
+	var burst := _spawn_scare_sfx(overlay, MICRO_STATIC, GameSettings.scare_db(-6.0), 1.08)
+	var cut := _spawn_scare_sfx(overlay, CAT_CUT, GameSettings.scare_db(-5.0), 1.0)
+	var power_off := _spawn_scare_sfx(overlay, CAT_POWER_OFF, GameSettings.scare_db(-6.0), 1.0)
+	sting.play()
+	burst.play()
+
+	_blue_cat_tween = d.create_tween()
+	_blue_cat_tween.tween_property(pic, "scale", Vector2.ONE * (1.0 + 0.46 * calm), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/flash_amount", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_blue_cat_tween.tween_interval(0.26)
+	_blue_cat_tween.tween_callback(func() -> void:
+		cut.play()
+		power_off.play()
+	)
+	_blue_cat_tween.tween_property(mat, "shader_parameter/static_noise", 0.80, 0.14)
+	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/collapse", 1.0, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/darkness", 1.0, 0.24)
+	_blue_cat_tween.tween_callback(_finish_blue_cat_lunge)
+
+
+func _spawn_scare_sfx(parent: Node, stream: AudioStream, db: float, pitch: float) -> AudioStreamPlayer:
+	var p := AudioStreamPlayer.new()
+	p.stream = stream
+	p.bus = &"Effects"
+	p.volume_db = db
+	p.pitch_scale = pitch
+	parent.add_child(p)
+	return p
+
+
+func _finish_blue_cat_lunge() -> void:
+	var d := _desktop
+	if is_instance_valid(_blue_cat_overlay):
+		_blue_cat_overlay.queue_free()
+	_blue_cat_overlay = null
+	_blue_cat_tween = null
+	d.surveillance.set_online(2, false)
+	if d.night is NightTwo and not (d.night as NightTwo).outage:
+		(d.night as NightTwo)._start_outage("generator")
+	elif not d.rebooting:
+		d._reboot_terminal()
 
 
 func play_snake_whisper_cue() -> void:
@@ -232,6 +353,13 @@ func stop() -> void:
 	if _anomaly_tween != null:
 		_anomaly_tween.kill()
 		_anomaly_tween = null
+	if _blue_cat_tween != null:
+		_blue_cat_tween.kill()
+		_blue_cat_tween = null
+	if is_instance_valid(_blue_cat_overlay):
+		_blue_cat_overlay.queue_free()
+		_blue_cat_overlay = null
+	clear_blue_cat()
 	if is_instance_valid(d.wallpaper):
 		d.wallpaper.modulate = Color.WHITE
 	if is_instance_valid(d.clock):
