@@ -101,6 +101,7 @@ func _dispatch() -> void:
 	tabs.add_child(spacer)
 	var map_btn := TerminalUI.button(tabs, L10n.t("Карта города"), map_requested.emit, "", "address", 34)
 	map_btn.custom_minimum_size.x = 196
+	map_btn.set_meta("guide_target", "dispatch/map")
 	DesktopKeys.tag(map_btn, KEY_M)
 	TerminalUI.emphasis(map_btn, Color("#54d89b"))
 	if personal_inbox != null and showing_personal:
