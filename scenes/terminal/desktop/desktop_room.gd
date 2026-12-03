@@ -19,6 +19,7 @@ var _power_was_out := false
 var _door_alarm_title: Label
 var _door_alarm_fill: StyleBoxFlat
 var _restore_call := false
+var _pantry: PantryView
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -38,10 +39,18 @@ func bind_night(second: NightTwo) -> void:
 
 
 func begin_night() -> void:
+	ensure_pantry()
 	var second := _desktop.night as NightTwo
 	if second != null:
 		_power_was_out = second.outage
 		refresh_power()
+
+
+func ensure_pantry() -> PantryView:
+	if not is_instance_valid(_pantry):
+		_pantry = PantryView.new()
+		_desktop.add_child(_pantry)
+	return _pantry
 
 
 # --- Room views ---------------------------------------------------------------------------
@@ -81,6 +90,8 @@ func return_to_desk() -> void:
 func clear_view() -> void:
 	var d := _desktop
 	d.audio.activity.stop()
+	if is_instance_valid(_pantry):
+		_pantry.stop_animations()
 	for view: Node in d.modal.get_children():
 		d.modal.remove_child(view)
 		view.queue_free()
@@ -138,6 +149,8 @@ func _show_view(previous: String = "") -> void:
 			var view := DispatchRoomView.new()
 			d._room_view = view
 			view.overhead = d.modal_kind == "desk"
+			if not view.overhead:
+				view.pantry = ensure_pantry()
 			view.session = d.session
 			view.shift_clock = d.clock_timer
 			view.shop = d.shop_account
@@ -158,6 +171,8 @@ func _build_shift_activity(kind: String) -> void:
 	d._room_activity = activity
 	activity.night = d.night
 	activity.generator = kind == "generator"
+	if not activity.generator:
+		activity.pantry = ensure_pantry()
 	activity.generator_practice = activity.generator and generator_practice_active()
 	activity.usable_rect = d._safe_rect
 	activity.cue.connect(d.audio.activity_cue)

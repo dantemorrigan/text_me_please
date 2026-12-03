@@ -4,6 +4,13 @@ extends Node
 enum View { ROOM, COUNTER, CUPBOARD, BREWER }
 
 const MODELS := "res://assets/terminal/room/pantry/"
+const MODEL_SCENES := {
+	"coffee_bag": preload("res://assets/terminal/room/pantry/coffee_bag.glb"),
+	"coffee_machine": preload("res://assets/terminal/room/pantry/coffee_machine.glb"),
+	"open_cabinet": preload("res://assets/terminal/room/pantry/open_cabinet.glb"),
+	"water_cooler": preload("res://assets/terminal/room/pantry/water_cooler.glb"),
+	"water_jug": preload("res://assets/terminal/room/pantry/water_jug.glb"),
+}
 const FRAME := Vector2i(1008, 630)
 const CAMERA_HEIGHT := 6.3
 const DISPLAY_JUGS := 3
@@ -132,11 +139,19 @@ func show_stock(material: ShaderMaterial, account: ShopAccount, view: View, dark
 			var height := 0.282 if close else 0.115
 			var dispenser := _place("water_cooler", origin, height, 1.0, 0.05)
 			if has_water:
-				_bottle = (load(MODELS + "water_jug.glb") as PackedScene).instantiate() as Node3D
+				_bottle = (MODEL_SCENES["water_jug"] as PackedScene).instantiate() as Node3D
 				dispenser.add_child(_bottle)
 				_bottle.position.y = COOLER_SEAT
 	if machine or cooler or view == View.CUPBOARD:
 		_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
+
+
+func stop_animations() -> void:
+	if _refill_motion != null and _refill_motion.is_running():
+		_refill_motion.kill()
+		_look.clear()
+	if is_instance_valid(_viewport):
+		_viewport.render_target_update_mode = SubViewport.UPDATE_DISABLED
 
 
 func animate_refill(id: String) -> void:
@@ -233,7 +248,7 @@ func _build_bean_hatch() -> void:
 
 ## The bag comes in from the side, the lid opens, beans fall into the hatch and the lid closes.
 func _animate_beans() -> void:
-	var bag := (load(MODELS + "coffee_bag.glb") as PackedScene).instantiate() as Node3D
+	var bag := (MODEL_SCENES["coffee_bag"] as PackedScene).instantiate() as Node3D
 	bag.scale = Vector3.ONE * 0.51
 	bag.position = Vector3(0.62, 1.04, HATCH.z)
 	_machine.add_child(bag)
@@ -339,7 +354,10 @@ func _prop_mesh(parent: Node3D, mesh: PrimitiveMesh, material: Material, at: Vec
 
 
 func _place(id: String, point: Vector2, height: float, model_height: float, yaw: float = 0.0, depth: float = 0.0, tilt: float = 0.10) -> Node3D:
-	var model := (load(MODELS + id + ".glb") as PackedScene).instantiate() as Node3D
+	var scene: PackedScene = MODEL_SCENES.get(id) as PackedScene
+	if scene == null:
+		scene = load(MODELS + id + ".glb") as PackedScene
+	var model := scene.instantiate() as Node3D
 	model.position = Vector3((point.x - 0.5) * CAMERA_HEIGHT * float(FRAME.x) / FRAME.y,
 		(0.5 - point.y) * CAMERA_HEIGHT, depth)
 	model.rotation = Vector3(tilt, yaw, 0.0)

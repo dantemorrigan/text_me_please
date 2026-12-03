@@ -110,8 +110,14 @@ func stop_all() -> void:
 		player.stop()
 
 
+static var _sound_cache: Dictionary = {}
+
+
 static func cue(filename: String) -> AudioStream:
-	return load(SOUND_PATH + filename + ".wav") as AudioStream
+	var path := SOUND_PATH + filename + ".wav"
+	if not _sound_cache.has(path):
+		_sound_cache[path] = load(path) as AudioStream
+	return _sound_cache[path]
 
 
 func play_cue(filename: String) -> void:
@@ -119,7 +125,10 @@ func play_cue(filename: String) -> void:
 
 
 static func event(filename: String) -> AudioStream:
-	return load(EVENT_PATH + filename + ".wav") as AudioStream
+	var path := EVENT_PATH + filename + ".wav"
+	if not _sound_cache.has(path):
+		_sound_cache[path] = load(path) as AudioStream
+	return _sound_cache[path]
 
 
 func play_event(filename: String) -> void:

@@ -8,6 +8,14 @@ signal motion_changed(active: bool)
 signal return_requested
 
 const ROOM := "res://assets/terminal/room/"
+const ROOM_TEXTURES := {
+	"break_corner": preload("res://assets/terminal/room/break_corner.jpg"),
+	"break_corner_locked": preload("res://assets/terminal/room/break_corner_locked.jpg"),
+	"break_corner_open": preload("res://assets/terminal/room/break_corner_open.jpg"),
+	"break_coffee_empty": preload("res://assets/terminal/room/break_coffee_empty.jpg"),
+	"break_machine_empty": preload("res://assets/terminal/room/break_machine_empty.jpg"),
+	"generator_room": preload("res://assets/terminal/room/generator_room.jpg"),
+}
 const LIQUID_ATLAS := preload("res://assets/terminal/room/break_liquid.webp")
 const STOCK_ATLAS := preload("res://assets/terminal/room/break_stock.webp")
 const STOCK_REGION := Vector4(511.0, 324.0, 458.0, 259.0)
@@ -25,6 +33,7 @@ const BEIGE := Color("#e3dbca")
 const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 
 var night: NightOne
+var pantry: PantryView
 var generator := false
 var generator_practice := false
 var practice_load_reset := false
@@ -109,8 +118,11 @@ func _ready() -> void:
 	]:
 		_choices.append(OfficeDoorView.room_action(_hotspots, choice[0], choice[1]))
 	if not generator:
-		_pantry = PantryView.new()
-		add_child(_pantry)
+		if is_instance_valid(pantry):
+			_pantry = pantry
+		else:
+			_pantry = PantryView.new()
+			add_child(_pantry)
 		_needs = NeedsMeter.new()
 		_hotspots.add_child(_needs)
 		_cupboard_button = OfficeDoorView.room_action(_hotspots, L10n.t("Открыть шкафчик"), _open_cupboard)
@@ -215,7 +227,8 @@ func _present_art(name: String) -> void:
 	if _art == name:
 		return
 	_art = name
-	_picture.texture = load(ROOM + name + ".jpg") as Texture2D
+	var tex: Texture2D = ROOM_TEXTURES.get(name) as Texture2D
+	_picture.texture = tex if tex != null else load(ROOM + name + ".jpg") as Texture2D
 	_surface.set_shader_parameter("fill_cup", _in_coffee and not _local_coffee)
 	var beam := Vector4(0.27, 0.57, 0.43, 0.49)
 	if generator:

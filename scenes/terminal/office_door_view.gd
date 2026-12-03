@@ -8,6 +8,11 @@ signal return_requested
 const DesktopKeys := preload("res://scenes/terminal/desktop/desktop_keys.gd")
 const CHANNEL := 1
 const ROOM_ASSETS := "res://assets/terminal/room/"
+const WIDE_ART := preload("res://assets/terminal/room/office_door_closed.jpg")
+const AJAR_ART := preload("res://assets/terminal/room/office_door_ajar.jpg")
+const LATCHED_ART := preload("res://assets/terminal/room/office_door_latched.jpg")
+const EMPTY_ART := preload("res://assets/terminal/room/peephole_empty.jpg")
+const OCCUPIED_ART := preload("res://assets/terminal/room/peephole_occupied.jpg")
 const FIGURE_LAYER := preload("res://assets/terminal/room/peephole_figure_layer.png")
 const PHANTOM_ATLAS := preload("res://assets/terminal/hallucinations/door_zombie.webp")
 const FIGURE_CYCLE_SECONDS := 8.0
@@ -49,11 +54,11 @@ var _shake: Tween
 
 
 func _ready() -> void:
-	_wide = load(ROOM_ASSETS + "office_door_closed.jpg") as Texture2D
-	_ajar = load(ROOM_ASSETS + "office_door_ajar.jpg") as Texture2D
-	_latched = load(ROOM_ASSETS + "office_door_latched.jpg") as Texture2D
-	_empty = load(ROOM_ASSETS + "peephole_empty.jpg") as Texture2D
-	_occupied = load(ROOM_ASSETS + "peephole_occupied.jpg") as Texture2D
+	_wide = WIDE_ART
+	_ajar = AJAR_ART
+	_latched = LATCHED_ART
+	_empty = EMPTY_ART
+	_occupied = OCCUPIED_ART
 	_lens.shader = LENS
 	_lens.set_shader_parameter("figure_layer", FIGURE_LAYER)
 	_lens.set_shader_parameter("phantom_atlas", PHANTOM_ATLAS)

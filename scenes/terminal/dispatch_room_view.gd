@@ -77,6 +77,7 @@ var session: DispatchSession
 var shift_clock: Timer
 var shop: ShopAccount
 var surveillance: SurveillanceSystem
+var pantry: PantryView
 var usable_rect: Rect2:
 	set(value):
 		usable_rect = value
@@ -139,8 +140,11 @@ func _ready() -> void:
 	_layout()
 	set_process(not overhead)
 	if not overhead:
-		_pantry = PantryView.new()
-		add_child(_pantry)
+		if is_instance_valid(pantry):
+			_pantry = pantry
+		else:
+			_pantry = PantryView.new()
+			add_child(_pantry)
 		_lens.set_shader_parameter("wall_clock_face", CLOCK_DIAL)
 		_lens.set_shader_parameter("stock_atlas", ROOM_STOCK)
 		_lens.set_shader_parameter("stock_region", ROOM_STOCK_REGION)
