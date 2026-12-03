@@ -3254,3 +3254,15 @@ msgstr "OS Anomaly · window title glitch"
 
 msgid "Аномалия ОС · Змейка (Синий Кот)"
 msgstr "OS Anomaly · Snake (Blue Cat)"
+
+msgid "«Не смотри на дверь. Играй дальше.»"
+msgstr "\"Don't look at the door. Keep playing.\""
+
+msgid "«Ты слышишь, как тикают часы? Это не часы.»"
+msgstr "\"Hear the clock ticking? That's not the clock.\""
+
+msgid "«Кто-то стоял на лестнице, пока ты собирал метки.»"
+msgstr "\"Someone was standing on the stairs while you played.\""
+
+msgid "«Я всегда сижу у окна.»"
+msgstr "\"I'm always sitting by the window.\""

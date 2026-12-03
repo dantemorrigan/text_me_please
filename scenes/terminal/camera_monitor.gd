@@ -59,6 +59,7 @@ var _glitch_timer: Timer
 var _glitch_audio: AudioStreamPlayer
 var _phantom_tween: Tween
 var _phantom_active := false
+var _phantom_channel := -1
 var _feed_material: ShaderMaterial
 var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
@@ -220,7 +221,7 @@ func _refresh() -> void:
 	var connection := system.signal_state(index)
 	var online := connection == SurveillanceSystem.SignalState.ONLINE
 	var restarting := connection == SurveillanceSystem.SignalState.RESTARTING
-	if index != _viewed_index:
+	if index != _viewed_index or (_phantom_active and index != _phantom_channel):
 		_clear_phantom()
 		_viewed_index = index
 		for i in range(tabs.size()):
@@ -528,18 +529,19 @@ func trigger_phantom_flicker() -> bool:
 	if system.selected == 1 and third != null and (third.intruder_in_corridor() or third.visitor_at_office_door()):
 		return false
 	_phantom_active = true
+	_phantom_channel = system.selected
 	var idx := system.selected
 	if idx == 1:
 		_feed_material.set_shader_parameter("corridor_figure_visible", true)
 	else:
-		picture.modulate = Color(0.62, 0.72, 0.68, 1.0)
+		picture.modulate = Color(0.58, 0.68, 0.64, 1.0)
 	timestamp.text = "??/??/1999  --:--" if idx == 2 else ("%s  %s" % [session.date, L10n.t("НЕ ОДИН")])
 	timestamp.add_theme_color_override("font_color", TerminalUI.AMBER)
 	var saved_vol := _glitch_audio.volume_db
-	_glitch_audio.volume_db = -24.0
+	_glitch_audio.volume_db = GameSettings.scare_db(-17.0)
 	_glitch_audio.play()
 	_phantom_tween = create_tween()
-	_phantom_tween.tween_interval(0.55)
+	_phantom_tween.tween_interval(1.15)
 	_phantom_tween.tween_callback(func() -> void:
 		_glitch_audio.volume_db = saved_vol
 		_clear_phantom()
@@ -554,6 +556,9 @@ func _clear_phantom() -> void:
 	if not _phantom_active:
 		return
 	_phantom_active = false
+	_phantom_channel = -1
+	if _feed_material != null:
+		_feed_material.set_shader_parameter("corridor_figure_visible", false)
 	if is_instance_valid(picture):
 		picture.modulate = Color.WHITE
 	if is_instance_valid(timestamp):

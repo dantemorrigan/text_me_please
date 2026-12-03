@@ -2,6 +2,7 @@ class_name SnakeGame
 extends VBoxContainer
 
 signal food_collected
+signal whisper_triggered
 
 enum Round { READY, RUNNING, PAUSED, LOST, WON }
 
@@ -11,10 +12,10 @@ const CELL := 20.0
 const SCORES_PATH := "user://snake_scores.cfg"
 const POINTS_PER_FOOD := 10
 const BLUE_CAT_WHISPERS := [
-	"Мистер Синий Кот: «Не смотри на дверь. Играй дальше.»",
-	"Мистер Синий Кот: «Ты слышишь, как тикают часы? Это не часы.»",
-	"Мистер Синий Кот: «Кто-то стоял на лестнице, пока ты собирал метки.»",
-	"Мистер Синий Кот: «Синий кот всегда сидит у окна.»",
+	"«Не смотри на дверь. Играй дальше.»",
+	"«Ты слышишь, как тикают часы? Это не часы.»",
+	"«Кто-то стоял на лестнице, пока ты собирал метки.»",
+	"«Я всегда сижу у окна.»",
 ]
 
 class Playfield extends Control:
@@ -228,7 +229,8 @@ func _tick() -> void:
 		if eerie_mode and _food_count % 3 == 0:
 			var idx := ((_food_count / 3) - 1) % BLUE_CAT_WHISPERS.size()
 			_whisper = L10n.t(BLUE_CAT_WHISPERS[idx])
-			_whisper_until = Time.get_ticks_msec() + 2100
+			_whisper_until = Time.get_ticks_msec() + 2600
+			whisper_triggered.emit()
 		if score > best:
 			best = score
 			_scores.set_value("snake", "best", best)
@@ -268,6 +270,7 @@ func trigger_whisper() -> void:
 	var idx := ((_food_count / 3) - 1) % BLUE_CAT_WHISPERS.size()
 	_whisper = L10n.t(BLUE_CAT_WHISPERS[idx])
 	_whisper_until = Time.get_ticks_msec() + 3000
+	whisper_triggered.emit()
 	if phase == Round.READY:
 		phase = Round.RUNNING
 		_timer.start(_interval())

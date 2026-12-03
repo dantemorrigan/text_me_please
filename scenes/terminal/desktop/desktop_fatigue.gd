@@ -8,6 +8,9 @@ const FATIGUE_SOUNDS := {
 	NightOne.FatigueCue.WHISPER: [preload("res://assets/audio/horror/distant_voice.wav"), -19.0],
 }
 
+const MICRO_STATIC := preload("res://assets/audio/horror/static_burst.wav")
+const MICRO_PRESSURE := preload("res://assets/audio/horror/low_pressure.wav")
+const MICRO_SQUELCH := preload("res://assets/audio/dispatch/radio_squelch.wav")
 const CLOCK_GLITCHES := [
 	"??/??/1999  03:33",
 	"01/17/1999  --:--",
@@ -84,6 +87,7 @@ func play_misperception(kind: NightOne.FatigueCue) -> void:
 		return
 	var sound: Array = FATIGUE_SOUNDS[kind]
 	player.stream = sound[0]
+	player.pitch_scale = 1.0
 	player.volume_db = sound[1] if kind == NightOne.FatigueCue.KNOCK else GameSettings.scare_db(sound[1])
 	player.play()
 
@@ -126,6 +130,7 @@ func maybe_trigger_os_anomaly() -> void:
 	_anomaly_index += 1
 	if d.active_app == "Cameras" and is_instance_valid(d.camera_view):
 		if d.camera_view.trigger_phantom_flicker():
+			_play_micro_cue(FATIGUE_SOUNDS[NightOne.FatigueCue.WHISPER][0], -21.0, 0.92)
 			return
 	if d.active_app.is_empty():
 		_play_wallpaper_chill()
@@ -145,8 +150,8 @@ func trigger_anomaly(kind: String) -> void:
 		"camera":
 			d.surveillance.select(1)
 			d.open_app("Cameras")
-			if is_instance_valid(d.camera_view):
-				d.camera_view.trigger_phantom_flicker()
+			if is_instance_valid(d.camera_view) and d.camera_view.trigger_phantom_flicker():
+				_play_micro_cue(FATIGUE_SOUNDS[NightOne.FatigueCue.WHISPER][0], -21.0, 0.92)
 		"wallpaper":
 			d.taskbar.minimise_all()
 			_play_wallpaper_chill()
@@ -163,15 +168,25 @@ func trigger_anomaly(kind: String) -> void:
 				d.dialogs._snake_game.trigger_whisper()
 
 
+func play_snake_whisper_cue() -> void:
+	_play_micro_cue(MICRO_SQUELCH, -19.0, 0.78)
+
+
+func _play_micro_cue(stream: AudioStream, db: float, pitch: float = 1.0) -> void:
+	var player := _desktop.audio.fatigue
+	if not is_instance_valid(player) or player.playing:
+		return
+	player.stream = stream
+	player.pitch_scale = pitch
+	player.volume_db = GameSettings.scare_db(db)
+	player.play()
+
+
 func _play_wallpaper_chill() -> void:
 	var d := _desktop
 	if not is_instance_valid(d.wallpaper):
 		return
-	var player := d.audio.fatigue
-	if is_instance_valid(player) and not player.playing:
-		player.stream = FATIGUE_SOUNDS[NightOne.FatigueCue.WHISPER][0]
-		player.volume_db = GameSettings.scare_db(-26.0)
-		player.play()
+	_play_micro_cue(MICRO_PRESSURE, -22.0, 0.90)
 	_anomaly_tween = d.create_tween()
 	_anomaly_tween.tween_property(d.wallpaper, "modulate", Color(0.42, 0.50, 0.56, 1.0), 0.35).set_trans(Tween.TRANS_SINE)
 	_anomaly_tween.tween_interval(0.95)
@@ -180,12 +195,13 @@ func _play_wallpaper_chill() -> void:
 
 func _play_clock_glitch() -> void:
 	var d := _desktop
+	_play_micro_cue(MICRO_SQUELCH, -20.0, 0.85)
 	var raw: String = CLOCK_GLITCHES[_anomaly_index % CLOCK_GLITCHES.size()]
 	var text := L10n.t(raw) if raw == "НЕ ОБОРАЧИВАЙСЯ" else raw
 	d.clock.text = text
 	d.clock.add_theme_color_override("font_color", Color("#d97c75"))
 	_anomaly_tween = d.create_tween()
-	_anomaly_tween.tween_interval(0.85)
+	_anomaly_tween.tween_interval(0.95)
 	_anomaly_tween.tween_callback(func() -> void:
 		if is_instance_valid(d.clock):
 			d.clock.remove_theme_color_override("font_color")
@@ -195,11 +211,12 @@ func _play_clock_glitch() -> void:
 
 func _play_title_glitch() -> void:
 	var d := _desktop
+	_play_micro_cue(MICRO_STATIC, -19.0, 0.82)
 	var saved_app := d.active_app
 	d.window_title.text = L10n.t(TITLE_GLITCHES[_anomaly_index % TITLE_GLITCHES.size()])
 	d.window_title.add_theme_color_override("font_color", TerminalUI.AMBER)
 	_anomaly_tween = d.create_tween()
-	_anomaly_tween.tween_interval(0.75)
+	_anomaly_tween.tween_interval(0.85)
 	_anomaly_tween.tween_callback(func() -> void:
 		if is_instance_valid(d.window_title):
 			d.window_title.remove_theme_color_override("font_color")
