@@ -3209,3 +3209,6 @@ msgstr "Address"
 
 msgid "СВЯЗЬ ПОТЕРЯНА · ФОЛЛСБОРО"
 msgstr "SIGNAL LOST · FALLSBORO"
+
+msgid "Связь потеряна"
+msgstr "Signal Lost"

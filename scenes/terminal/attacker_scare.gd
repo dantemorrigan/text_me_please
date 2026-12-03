@@ -12,8 +12,12 @@ const ATTACK_FRAMES := {
 const SCARE_SHADER := preload("res://scenes/terminal/scare_effect.gdshader")
 const STING := preload("res://assets/audio/horror/door_breach_scare.wav")
 const PRESSURE := preload("res://assets/audio/horror/low_pressure.wav")
+const HORROR_STATIC := preload("res://assets/audio/horror/static_burst.wav")
+const REBOOT_CUT := preload("res://assets/audio/horror/reboot_cut.wav")
+const MUFFLED_SCREAM := preload("res://assets/audio/horror/dispatcher_muffled_scream.wav")
 const STATIC_BURST := preload("res://assets/audio/dispatch/crt_static_burst.wav")
 const CRT_OFF := preload("res://assets/audio/dispatch/crt_shutdown.wav")
+const POWER_OFF := preload("res://assets/audio/dispatch/computer_power_off.wav")
 
 var outfit := "courier"
 var animate := true
@@ -82,8 +86,12 @@ func _play_attack() -> void:
 
 	var pressure := _sound(PRESSURE, GameSettings.scare_db(-22.0))
 	_sting = _sound(STING, GameSettings.scare_db(-4.0), 0.88 if in_coat else 1.0)
-	var static_sfx := _sound(STATIC_BURST, GameSettings.scare_db(-9.0), 0.92 if in_coat else 1.05)
-	var crt_off_sfx := _sound(CRT_OFF, GameSettings.scare_db(-10.0))
+	var horror_static := _sound(HORROR_STATIC, GameSettings.scare_db(-7.0), 0.96 if in_coat else 1.04)
+	var static_sfx := _sound(STATIC_BURST, GameSettings.scare_db(-6.0), 0.92 if in_coat else 1.05)
+	var scream_sfx := _sound(MUFFLED_SCREAM, GameSettings.scare_db(-11.0), 0.95 if in_coat else 1.02)
+	var cut_sfx := _sound(REBOOT_CUT, GameSettings.scare_db(-5.0))
+	var crt_off_sfx := _sound(CRT_OFF, GameSettings.scare_db(-6.0))
+	var power_off_sfx := _sound(POWER_OFF, GameSettings.scare_db(-6.0))
 	pressure.play()
 	set_process(true)
 
@@ -96,9 +104,10 @@ func _play_attack() -> void:
 	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.05, dread)
 	seq.parallel().tween_property(pressure, "volume_db", GameSettings.scare_db(-12.0), dread)
 
-	# Beat 1: Harsh flash + violent lunge + crisp VHS tear + procedural shake (0.30 - 0.48s)
+	# Beat 1: Harsh flash + violent lunge + crisp VHS tear + static burst + procedural shake (0.30 - 0.48s)
 	seq.tween_callback(func() -> void:
 		_sting.play()
+		horror_static.play()
 		static_sfx.play()
 		_shake = 1.0 * jolt
 		_base_offset = Vector2(side * size.x * 0.018 * jolt, -size.y * 0.012 * jolt)
@@ -112,7 +121,8 @@ func _play_attack() -> void:
 	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.06 + 0.24 * calm, 0.08)
 	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.04 + 0.05 * calm, 0.08)
 
-	# Beat 2: Flash decays into stark horror close-up hold with creeping zoom & subtle glitch (0.48 - 0.94s)
+	# Beat 2: Flash decays into stark horror close-up hold + distant muffled dispatcher scream (0.48 - 0.94s)
+	seq.tween_callback(scream_sfx.play)
 	seq.tween_property(_effect, "shader_parameter/flash_amount", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.04 * calm, 0.14)
 	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.007 * calm, 0.16)
@@ -121,9 +131,12 @@ func _play_attack() -> void:
 	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + 0.14 * calm), 0.42).set_trans(Tween.TRANS_SINE)
 	seq.parallel().tween_property(pressure, "volume_db", -28.0, 0.36)
 
-	# Beat 3: CRT signal loss burst + vertical tube collapse into blackout (0.94 - 1.32s)
+	# Beat 3: Heavy static + power-down + CRT tube collapse into blackout (0.94 - 1.38s)
 	seq.tween_callback(func() -> void:
+		cut_sfx.play()
+		power_off_sfx.play()
 		crt_off_sfx.play()
+		static_sfx.play()
 		_shake = 0.25 * jolt
 	)
 	seq.tween_property(_effect, "shader_parameter/static_noise", 0.72, 0.14)
@@ -132,6 +145,7 @@ func _play_attack() -> void:
 	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 1.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	seq.parallel().tween_property(self, "_shake", 0.0, 0.20)
 	seq.parallel().tween_property(pressure, "volume_db", -60.0, 0.22)
+	seq.parallel().tween_property(scream_sfx, "volume_db", -34.0, 0.30)
 	seq.tween_callback(func() -> void:
 		set_process(false)
 		pressure.stop()
@@ -205,22 +219,18 @@ func _show_defeat() -> void:
 	card.custom_minimum_size = Vector2(440, 0)
 	center.add_child(card)
 
-	var content := TerminalUI.column(card, 14)
-	var tag := TerminalUI.label(content, L10n.t("СВЯЗЬ ПОТЕРЯНА · ФОЛЛСБОРО"), 13, true)
-	tag.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	tag.add_theme_color_override("font_color", Color("#9e5a5c"))
+	var content := TerminalUI.column(card, 16)
+	var caption := TerminalUI.label(content, L10n.t("Связь потеряна"), 36, true)
+	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	caption.add_theme_color_override("font_color", Color("#e8484a"))
+	caption.add_theme_color_override("font_shadow_color", Color(0.55, 0.04, 0.06, 0.75))
+	caption.add_theme_constant_override("shadow_offset_y", 2)
 
 	var rule := ColorRect.new()
 	rule.color = Color("#4d1b1d")
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	content.add_child(rule)
-
-	var caption := TerminalUI.label(content, L10n.t("ДИСПЕТЧЕР ПОГИБ"), 36, true)
-	caption.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	caption.add_theme_color_override("font_color", Color("#e8484a"))
-	caption.add_theme_color_override("font_shadow_color", Color(0.55, 0.04, 0.06, 0.75))
-	caption.add_theme_constant_override("shadow_offset_y", 2)
 
 	var primary: Button
 	if preview:
