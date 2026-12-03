@@ -112,8 +112,8 @@ func begin_shift(number: int, carryover: Dictionary = {}) -> void:
 	changed.emit()
 
 
-func offer() -> void:
-	if _shift != 1 or _offered:
+func offer(force: bool = false) -> void:
+	if (not force and _shift != 1) or _offered:
 		return
 	_offered = true
 	waiting_for_reply = true
@@ -136,8 +136,8 @@ func reboot_pending() -> bool:
 	return _angry and _phase in [ReplyPhase.TYPING, ReplyPhase.EMOTE, ReplyPhase.REBOOT]
 
 
-func offer_crash_photo() -> void:
-	if _shift != 2 or _offered:
+func offer_crash_photo(force: bool = false) -> void:
+	if (not force and _shift != 2) or (not force and _offered):
 		return
 	_offered = true
 	messages.append({"text": L10n.t("1 вложение"), "outgoing": false, "time": session.time_label(), "attachment": true})
@@ -189,7 +189,7 @@ func _restore_blue_cat(data: Dictionary) -> void:
 
 
 func update_blue_cat(force: bool = false) -> void:
-	if _shift != 3 or session.is_ended() or _blue_cat_beat >= BLUE_CAT_MINUTES.size():
+	if (not force and _shift != 3) or session.is_ended() or _blue_cat_beat >= BLUE_CAT_MINUTES.size():
 		return
 	if typing or (not force and session.minute < maxi(BLUE_CAT_MINUTES[_blue_cat_beat], _blue_cat_last_beat + 32)):
 		return

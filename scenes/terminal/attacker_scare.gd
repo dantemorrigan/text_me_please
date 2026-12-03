@@ -80,12 +80,14 @@ func _play_attack() -> void:
 	var side := -1.0 if in_coat else 1.0
 	var calm := GameSettings.scare_motion(1.0)
 	var softened := GameSettings.soften_scares()
-	var jolt := calm * GameSettings.shake_strength()
+	var jolt := 0.0 if softened else calm * GameSettings.shake_strength()
 	var flash_peak := 0.0 if softened else 0.36
-	var lunge := 1.0 + 0.52 * calm
+	var lunge := 1.0 + (0.14 if softened else 0.52 * calm)
+	var lunge_time := 0.30 if softened else 0.17
+	var collapse_noise := 0.24 if softened else 0.72
 
 	var pressure := _sound(PRESSURE, GameSettings.scare_db(-22.0))
-	_sting = _sound(STING, GameSettings.scare_db(-4.0), 0.88 if in_coat else 1.0)
+	_sting = _sound(STING, GameSettings.scare_db(-7.0 if softened else -4.0), 0.88 if in_coat else 1.0)
 	var horror_static := _sound(HORROR_STATIC, GameSettings.scare_db(-7.0), 0.96 if in_coat else 1.04)
 	var static_sfx := _sound(STATIC_BURST, GameSettings.scare_db(-6.0), 0.92 if in_coat else 1.05)
 	var scream_sfx := _sound(MUFFLED_SCREAM, GameSettings.scare_db(-11.0), 0.95 if in_coat else 1.02)
@@ -100,7 +102,7 @@ func _play_attack() -> void:
 	# Beat 0: Pitch-black dread & barely visible silhouette creeping forward (0.00 - 0.30s)
 	var dread := 0.34 if in_coat else 0.28
 	seq.tween_property(_effect, "shader_parameter/darkness", 0.68, dread).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
-	seq.parallel().tween_property(picture, "scale", Vector2.ONE * 1.07, dread).set_trans(Tween.TRANS_SINE)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (1.03 if softened else 1.07), dread).set_trans(Tween.TRANS_SINE)
 	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.05, dread)
 	seq.parallel().tween_property(pressure, "volume_db", GameSettings.scare_db(-12.0), dread)
 
@@ -113,22 +115,22 @@ func _play_attack() -> void:
 		_base_offset = Vector2(side * size.x * 0.018 * jolt, -size.y * 0.012 * jolt)
 	)
 	seq.tween_property(_effect, "shader_parameter/flash_amount", flash_peak, 0.045).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_OUT)
-	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 0.02 + 0.20 * (1.0 - calm), 0.06)
-	seq.parallel().tween_property(_effect, "shader_parameter/vignette", 1.05, 0.06)
-	seq.parallel().tween_property(picture, "scale", Vector2.ONE * lunge, 0.17).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.24 * calm, 0.09)
-	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 + 0.005 * calm, 0.07)
-	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.06 + 0.24 * calm, 0.08)
+	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 0.24 if softened else 0.02 + 0.20 * (1.0 - calm), 0.14 if softened else 0.06)
+	seq.parallel().tween_property(_effect, "shader_parameter/vignette", 1.18 if softened else 1.05, 0.06)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * lunge, lunge_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.04 if softened else 0.24 * calm, 0.09)
+	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 if softened else 0.002 + 0.005 * calm, 0.07)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.05 if softened else 0.06 + 0.24 * calm, 0.08)
 	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.04 + 0.05 * calm, 0.08)
 
 	# Beat 2: Flash decays into stark horror close-up hold + distant muffled dispatcher scream (0.48 - 0.94s)
 	seq.tween_callback(scream_sfx.play)
 	seq.tween_property(_effect, "shader_parameter/flash_amount", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.04 * calm, 0.14)
-	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.007 * calm, 0.16)
-	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.12 * calm, 0.18)
+	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.02 if softened else 0.04 * calm, 0.14)
+	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 if softened else 0.007 * calm, 0.16)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.04 if softened else 0.12 * calm, 0.18)
 	seq.parallel().tween_property(self, "_shake", 0.35 * jolt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + 0.14 * calm), 0.42).set_trans(Tween.TRANS_SINE)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + (0.04 if softened else 0.14 * calm)), 0.42).set_trans(Tween.TRANS_SINE)
 	seq.parallel().tween_property(pressure, "volume_db", -28.0, 0.36)
 
 	# Beat 3: Heavy static + power-down + CRT tube collapse into blackout (0.94 - 1.38s)
@@ -139,10 +141,11 @@ func _play_attack() -> void:
 		static_sfx.play()
 		_shake = 0.25 * jolt
 	)
-	seq.tween_property(_effect, "shader_parameter/static_noise", 0.72, 0.14)
-	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.75 * calm, 0.14)
-	seq.parallel().tween_property(_effect, "shader_parameter/collapse", 1.0, 0.24).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 1.0, 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
+	seq.tween_property(_effect, "shader_parameter/static_noise", collapse_noise, 0.14)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.08 if softened else 0.75 * calm, 0.14)
+	if not softened:
+		seq.parallel().tween_property(_effect, "shader_parameter/collapse", 1.0, 0.24).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	seq.parallel().tween_property(_effect, "shader_parameter/darkness", 1.0, 0.30 if softened else 0.26).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN)
 	seq.parallel().tween_property(self, "_shake", 0.0, 0.20)
 	seq.parallel().tween_property(pressure, "volume_db", -60.0, 0.22)
 	seq.parallel().tween_property(scream_sfx, "volume_db", -34.0, 0.30)

@@ -3269,3 +3269,19 @@ msgstr "\"I'm always sitting by the window.\""
 
 msgid "Аномалия ОС · Синий кот на камере 03"
 msgstr "OS Anomaly · Blue Cat on Camera 03"
+
+
+msgid "Единая универсальная песочница: доступны все приложения, комнаты, камеры, оборудование и события всех ночей."
+msgstr "Single universal sandbox: all apps, rooms, cameras, equipment, and events from every night are available."
+
+msgid "Перезапустить тестовую смену"
+msgstr "Restart test shift"
+
+msgid "Запустить тестовую смену"
+msgstr "Start test shift"
+
+msgid "Тестовая смена · %s"
+msgstr "Test shift · %s"
+
+msgid "Запустите тестовую смену, чтобы воспроизводить сцены и события."
+msgstr "Start the test shift to play back scenes and events."

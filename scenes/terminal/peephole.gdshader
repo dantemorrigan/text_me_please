@@ -30,6 +30,7 @@ uniform float image_aspect = 1.6;
 uniform sampler2D figure_layer : source_color, filter_linear, repeat_disable;
 uniform bool phantom_visible = false;
 uniform float phantom_time = 0.0;
+uniform float phantom_dissolve : hint_range(0.0, 1.0) = 0.0;
 uniform sampler2D phantom_atlas : source_color, filter_linear, repeat_disable;
 // Hover light: the silhouette of the object under the pointer (in the photograph's pixels) glows.
 uniform sampler2D hover_mask : hint_default_black, filter_linear, repeat_disable;
@@ -52,15 +53,33 @@ vec2 figure_sample(vec2 lens) {
 }
 
 vec4 phantom_sample(vec2 lens) {
+	float d = clamp(phantom_dissolve, 0.0, 1.0);
+	float d2 = d * d;
 	float sway = 0.010 * sin(phantom_time * 4.0);
-	vec2 local = (lens - vec2(0.52 + sway, 0.97)) / vec2(0.79, 1.60) + 0.5;
+	float wave = sin(lens.y * 46.0 + phantom_time * 16.0) * 0.042 * d
+		+ sin(lens.y * 118.0 - phantom_time * 26.0) * 0.020 * d2;
+	float band = floor(lens.y * 54.0);
+	float tear_seed = fract(sin(dot(vec2(band, floor(phantom_time * 14.0)), vec2(127.1, 311.7))) * 43758.5453);
+	float tear = (tear_seed - 0.5) * 0.13 * d2;
+	vec2 warped = lens + vec2(wave + tear, -0.040 * d2);
+	vec2 local = (warped - vec2(0.52 + sway, 0.97)) / vec2(0.79 * (1.0 + 0.12 * d), 1.60 * (1.0 + 0.18 * d2)) + 0.5;
 	float frame = floor(mod(max(0.0, phantom_time - 0.60) * 8.0, 10.0));
 	vec2 cell = vec2(mod(frame, 5.0), floor(frame / 5.0));
 	vec2 cell_uv = clamp(local, vec2(0.004), vec2(0.996));
 	vec4 actor = texture(phantom_atlas, (cell_uv + cell) / vec2(5.0, 2.0));
+	if (d > 0.001) {
+		vec2 shift = vec2(0.024 * d, 0.006 * d2);
+		vec2 uv_r = clamp(local + shift, vec2(0.004), vec2(0.996));
+		vec2 uv_b = clamp(local - shift, vec2(0.004), vec2(0.996));
+		actor.r = texture(phantom_atlas, (uv_r + cell) / vec2(5.0, 2.0)).r;
+		actor.b = texture(phantom_atlas, (uv_b + cell) / vec2(5.0, 2.0)).b;
+	}
 	float inside = step(0.0, local.x) * step(local.x, 1.0) * step(0.0, local.y) * step(local.y, 1.0);
-	actor.a *= inside;
-	actor.rgb *= vec3(0.40, 0.55, 0.55);
+	float grain = fract(sin(dot(floor(local * vec2(74.0, 52.0)) + vec2(floor(phantom_time * 12.0), 3.0), vec2(127.1, 311.7))) * 43758.5453);
+	float erode = smoothstep(d * 1.15 - 0.22, d * 1.15 + 0.16, grain);
+	float fade = (1.0 - smoothstep(0.0, 1.0, d)) * mix(1.0, erode, 0.58 * d);
+	actor.a *= inside * fade;
+	actor.rgb *= vec3(0.40, 0.55, 0.55) * mix(1.0, 0.42, d);
 	return actor;
 }
 

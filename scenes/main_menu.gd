@@ -284,7 +284,7 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	header.hide()
 	_stop_menu_music()
 	_show_gameplay(true)
-	await _play_shift_intro(1 if carried_account == null else carried_account.shift, data.is_empty())
+	await _play_shift_intro(1 if carried_account == null else carried_account.shift, data.is_empty(), not lab_settings.is_empty())
 	if quitting:
 		return
 	desktop = DESKTOP.instantiate() as DispatchDesktop
@@ -314,7 +314,7 @@ func _start_shift(data: Dictionary = {}, carried_account: ShopAccount = null, an
 	_starting_shift = false
 
 
-func _play_shift_intro(number: int, new_night: bool) -> void:
+func _play_shift_intro(number: int, new_night: bool, test_shift: bool = false) -> void:
 	var card: Control = $Shift/NightCard
 	var line: ColorRect = $Shift/Phosphor
 	var boot: Control = $Shift/Boot
@@ -324,7 +324,7 @@ func _play_shift_intro(number: int, new_night: bool) -> void:
 	line.hide()
 	card.visible = new_night
 	if new_night:
-		night_number.text = tr("Night %d") % number
+		night_number.text = L10n.t("Тестовая смена") if test_shift else tr("Night %d") % number
 		card.modulate.a = 0.0
 		var title := create_tween().set_trans(Tween.TRANS_SINE)
 		title.tween_property(card, "modulate:a", 1.0, 0.18)

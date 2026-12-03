@@ -2,6 +2,7 @@ class_name FatigueVision
 extends Control
 
 signal door_presence_changed(present: bool)
+signal door_dissolve_changed(amount: float)
 
 const FLOOD_SHADER := preload("res://scenes/terminal/fatigue_flood.gdshader")
 const WHALE := preload("res://assets/terminal/hallucinations/underwater_whale.webp")
@@ -12,6 +13,7 @@ const SCRATCHES := preload("res://assets/audio/horror/phantom_zombie_scratches.w
 const GROWL := preload("res://assets/audio/horror/phantom_zombie_growl.wav")
 
 var door_present := false
+var door_dissolve := 0.0
 var _flood: ColorRect
 var _flood_material: ShaderMaterial
 var _sequence: Tween
@@ -59,6 +61,7 @@ func play_flood() -> void:
 
 func play_door_visit() -> void:
 	stop()
+	_set_dissolve(0.0)
 	_set_presence(true)
 	_play(_bed, BREATH_IN, -24.0)
 	_sequence = create_tween()
@@ -66,8 +69,10 @@ func play_door_visit() -> void:
 	_sequence.tween_callback(_play.bind(_visitor, SCRATCHES, -12.0))
 	_sequence.tween_interval(0.80)
 	_sequence.tween_callback(_play.bind(_bed, GROWL, -13.0))
-	_sequence.tween_interval(4.45)
+	_sequence.tween_interval(3.05)
+	_sequence.tween_method(_set_dissolve, 0.0, 1.0, 1.40).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN)
 	_sequence.tween_callback(_set_presence.bind(false))
+	_sequence.tween_callback(_set_dissolve.bind(0.0))
 	_sequence.tween_callback(_play.bind(_bed, BREATH_OUT, -25.0))
 	_sequence.tween_interval(3.15)
 	_sequence.tween_callback(stop)
@@ -85,6 +90,14 @@ func _set_presence(present: bool) -> void:
 	door_presence_changed.emit(present)
 
 
+func _set_dissolve(amount: float) -> void:
+	var clamped := clampf(amount, 0.0, 1.0)
+	if is_equal_approx(door_dissolve, clamped):
+		return
+	door_dissolve = clamped
+	door_dissolve_changed.emit(door_dissolve)
+
+
 func _play(player: AudioStreamPlayer, clip: AudioStream, level: float, pitch: float = 1.0) -> void:
 	player.stream = clip
 	player.volume_db = GameSettings.scare_db(level)
@@ -99,4 +112,5 @@ func stop() -> void:
 	_flood.hide()
 	_bed.stop()
 	_visitor.stop()
+	_set_dissolve(0.0)
 	_set_presence(false)

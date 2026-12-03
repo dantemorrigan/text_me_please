@@ -195,7 +195,9 @@ func _build_office_view() -> void:
 	d.modal.add_child(view)
 	view.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	d._fatigue_vision.door_presence_changed.connect(view.set_phantom_visible)
+	d._fatigue_vision.door_dissolve_changed.connect(view.set_phantom_dissolve)
 	view.set_phantom_visible(d._fatigue_vision.door_present)
+	view.set_phantom_dissolve(d._fatigue_vision.door_dissolve)
 
 
 # --- Emergency power ----------------------------------------------------------------------

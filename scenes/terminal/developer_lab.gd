@@ -6,12 +6,8 @@ static var TABS: Array:
 	get:
 		return L10n.data(&"developer_lab.TABS", _TABS_RU)
 const MAX_STEPS := 64
-const PRESETS := {
-	1: ["case/n1-cat", "call/connect", "time/15"],
-	2: ["load/90", "room/generator"],
-	3: ["outage/generator", "courier/uniform", "time/15", "room/office_door"],
-	4: ["delivery/number", "intercom"],
-}
+const UNIVERSAL_SHIFT := ShopAccount.LAST_CAMPAIGN_SHIFT
+const SANDBOX_PRESET := ["gear/all", "outage/generator", "courier/uniform", "delivery/number", "intercom"]
 const _VIEWS_RU := {
 	"room": "Каморка", "desk": "Стол сверху", "office_door": "Дверь диспетчерской",
 	"break_room": "Стойка припасов", "generator": "Генератор",
@@ -37,7 +33,6 @@ static var FATIGUE: Dictionary:
 var desktop: DispatchDesktop
 var queues: Dictionary = {}
 var _tab := 0
-var _night_choice := 0
 var _automatic := false
 var _query := ""
 var _timer: Timer
@@ -53,7 +48,6 @@ var _message := ""
 
 func _ready() -> void:
 	queues = desktop.developer_settings.get("queues", {})
-	_night_choice = desktop.shop_account.shift
 	_automatic = desktop.developer_settings.get("automatic", false)
 	_timer = Timer.new()
 	_timer.one_shot = true
@@ -101,15 +95,10 @@ func _render() -> void:
 
 
 func _build_shift_tab() -> void:
+	TerminalUI.muted(_content, L10n.t("Единая универсальная песочница: доступны все приложения, комнаты, камеры, оборудование и события всех ночей."), 13)
 	var row := TerminalUI.row(_content)
-	var nights := OptionButton.new()
-	nights.name = "DeveloperNightChoice"
-	row.add_child(nights)
-	for shift in range(1, ShopAccount.LAST_CAMPAIGN_SHIFT + 1):
-		nights.add_item(L10n.t("Ночь %d") % shift, shift)
-	nights.select(nights.get_item_index(_night_choice))
-	nights.item_selected.connect(func(index: int) -> void: _night_choice = nights.get_item_id(index))
-	var launch := desktop._button(row, L10n.t("Тестовая смена"), _launch, "", "developer")
+	var label := L10n.t("Перезапустить тестовую смену") if _sandbox() else L10n.t("Запустить тестовую смену")
+	var launch := desktop._button(row, label, _launch, "", "developer")
 	launch.name = "DeveloperLaunch"
 	var scheduled := CheckBox.new()
 	scheduled.text = L10n.t("События по расписанию")
@@ -120,7 +109,7 @@ func _build_shift_tab() -> void:
 
 
 func _launch() -> void:
-	desktop.developer_night_requested.emit(_night_choice, _automatic, queues)
+	desktop.developer_night_requested.emit(UNIVERSAL_SHIFT, _automatic, queues)
 
 
 func _build_action_list() -> void:
@@ -211,7 +200,8 @@ func _build_catalog() -> void:
 	_add("anomaly/snake", 3, L10n.t("Аномалия ОС · Змейка (Синий Кот)"))
 	_add("anomaly/blue_cat", 3, L10n.t("Аномалия ОС · Синий кот на камере 03"))
 	_add("finish", 3, L10n.t("Завершение смены по текущим результатам"))
-	if desktop.shop_account.shift == 1:
+	var universal := _sandbox()
+	if universal or desktop.shop_account.shift == 1:
 		_add("message/johnny", 3, L10n.t("Сообщение Джонни"))
 		_add("message/angry", 3, L10n.t("Ответить Джонни «Да»"))
 		_add("message/calm", 3, L10n.t("Ответить Джонни «Нет»"))
@@ -223,7 +213,7 @@ func _build_catalog() -> void:
 		_add("power/restore", 3, L10n.t("Восстановить питание"))
 		_add("door/0", 3, L10n.t("Переключить электрозамок · наружная дверь"))
 		_add("door/1", 3, L10n.t("Переключить электрозамок · дверь диспетчерской"))
-	if night is NightTwo and not night is NightThree:
+	if night is NightTwo and (universal or not night is NightThree):
 		_add("visitor/stranger", 3, L10n.t("Незнакомец у наружной двери"))
 		_add("visitor/sleeper", 3, L10n.t("Спящий человек в коридоре"))
 		_add("message/photo", 3, L10n.t("Анонимное вложение"))
@@ -235,7 +225,7 @@ func _build_catalog() -> void:
 		_add("intruder/coat", 3, L10n.t("Попытка взлома · человек в плаще уже в коридоре"))
 		_add("death/courier", 3, L10n.t("Гибель диспетчера · курьер"))
 		_add("death/coat", 3, L10n.t("Гибель диспетчера · человек в плаще"))
-	if night is NightThree and not night is NightFour:
+	if night is NightThree and (universal or not night is NightFour):
 		_add("message/cat", 3, L10n.t("Следующее сообщение Мистера Синего Кота"))
 	if night is NightFour:
 		_add("courier/coat", 3, L10n.t("Ложный курьер в плаще"))
@@ -272,7 +262,7 @@ func _sandbox() -> bool:
 
 
 func _steps() -> Array:
-	var key := desktop.shop_account.shift
+	var key := "sandbox"
 	if not queues.has(key):
 		queues[key] = []
 	return queues[key]
@@ -285,9 +275,9 @@ func _show_status() -> void:
 		_status.text = _message
 	elif _sandbox():
 		var mode := L10n.t("по расписанию") if desktop.night.automatic_story else L10n.t("ручной запуск событий")
-		_status.text = L10n.t("Тестовая ночь %d · %s") % [desktop.shop_account.shift, mode]
+		_status.text = L10n.t("Тестовая смена · %s") % mode
 	else:
-		_status.text = L10n.t("Запустите тестовую ночь, чтобы воспроизводить сцены и события.")
+		_status.text = L10n.t("Запустите тестовую смену, чтобы воспроизводить сцены и события.")
 
 
 func _report(message: String) -> void:
@@ -319,7 +309,7 @@ func _build_queue() -> void:
 	var edit := TerminalUI.row(_content, 4)
 	var preset := desktop._button(edit, L10n.t("Добавить пример"), _append_preset)
 	var clear := desktop._button(edit, L10n.t("Очистить"), _clear_sequence)
-	preset.disabled = _running or not PRESETS.has(desktop.shop_account.shift)
+	preset.disabled = _running
 	clear.disabled = _running or _steps().is_empty()
 	TerminalUI.muted(_content, L10n.t("Секунды перед каждым шагом. «Шаг» выполняет его сразу. Для повторения одноразовых событий запустите ночь с начала."), 13)
 	for index in range(_steps().size()):
@@ -346,7 +336,7 @@ func _build_queue() -> void:
 
 
 func _append_preset() -> void:
-	for id: String in PRESETS.get(desktop.shop_account.shift, []):
+	for id: String in SANDBOX_PRESET:
 		_add_step(id)
 	_render()
 
@@ -635,9 +625,9 @@ func _show_desktop(id: String, value: String, fourth: NightFour) -> String:
 func _personal_message(value: String, inbox: PersonalInbox) -> String:
 	var before := inbox.messages.size()
 	match value:
-		"johnny": inbox.offer()
+		"johnny": inbox.offer(true)
 		"angry", "calm": inbox.answer(value == "angry")
-		"photo": inbox.offer_crash_photo()
+		"photo": inbox.offer_crash_photo(true)
 		"cat": inbox.update_blue_cat(true)
 		"final": inbox.offer_final_blue_cat_message()
 	return L10n.t("Сообщение уже показано или ожидается ответ.") if before == inbox.messages.size() else ""

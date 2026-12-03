@@ -231,38 +231,44 @@ func trigger_blue_cat_lunge() -> void:
 	mat.shader = SCARE_SHADER
 	mat.set_shader_parameter("source_aspect", 4.0 / 3.0)
 	mat.set_shader_parameter("output_aspect", d.size.x / maxf(d.size.y, 1.0))
-	mat.set_shader_parameter("darkness", 0.05)
-	mat.set_shader_parameter("vignette", 1.10)
+	mat.set_shader_parameter("darkness", 0.36 if softened else 0.05)
+	mat.set_shader_parameter("vignette", 1.25 if softened else 1.10)
 	mat.set_shader_parameter("flash_amount", 0.0 if softened else 0.42)
-	mat.set_shader_parameter("aberration", 0.004 + 0.008 * calm)
-	mat.set_shader_parameter("glitch_intensity", 0.12 + 0.30 * calm)
-	mat.set_shader_parameter("static_noise", 0.06)
-	mat.set_shader_parameter("lunge_blur", 0.26 * calm)
+	mat.set_shader_parameter("aberration", 0.002 if softened else 0.004 + 0.008 * calm)
+	mat.set_shader_parameter("glitch_intensity", 0.05 if softened else 0.12 + 0.30 * calm)
+	mat.set_shader_parameter("static_noise", 0.05 if softened else 0.06)
+	mat.set_shader_parameter("lunge_blur", 0.04 if softened else 0.26 * calm)
 	mat.set_shader_parameter("collapse", 0.0)
 	pic.material = mat
 	overlay.add_child(pic)
 	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	pic.pivot_offset = d.size * 0.5
-	pic.scale = Vector2.ONE * 0.92
+	pic.scale = Vector2.ONE * (0.98 if softened else 0.92)
 
-	var sting := _spawn_scare_sfx(overlay, CAT_STING, GameSettings.scare_db(-4.0), 1.24)
-	var burst := _spawn_scare_sfx(overlay, MICRO_STATIC, GameSettings.scare_db(-6.0), 1.08)
+	var sting := _spawn_scare_sfx(overlay, CAT_STING, GameSettings.scare_db(-8.0 if softened else -4.0), 1.02 if softened else 1.24)
+	var burst := _spawn_scare_sfx(overlay, MICRO_STATIC, GameSettings.scare_db(-9.0 if softened else -6.0), 1.08)
 	var cut := _spawn_scare_sfx(overlay, CAT_CUT, GameSettings.scare_db(-5.0), 1.0)
 	var power_off := _spawn_scare_sfx(overlay, CAT_POWER_OFF, GameSettings.scare_db(-6.0), 1.0)
 	sting.play()
 	burst.play()
 
+	var target_scale := 1.12 if softened else (1.0 + 0.46 * calm)
+	var lunge_duration := 0.28 if softened else 0.16
 	_blue_cat_tween = d.create_tween()
-	_blue_cat_tween.tween_property(pic, "scale", Vector2.ONE * (1.0 + 0.46 * calm), 0.16).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
-	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/flash_amount", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_blue_cat_tween.tween_property(pic, "scale", Vector2.ONE * target_scale, lunge_duration).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+	if softened:
+		_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/darkness", 0.22, lunge_duration).set_trans(Tween.TRANS_SINE)
+	else:
+		_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/flash_amount", 0.0, 0.16).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_blue_cat_tween.tween_interval(0.26)
 	_blue_cat_tween.tween_callback(func() -> void:
 		cut.play()
 		power_off.play()
 	)
-	_blue_cat_tween.tween_property(mat, "shader_parameter/static_noise", 0.80, 0.14)
-	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/collapse", 1.0, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
-	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/darkness", 1.0, 0.24)
+	_blue_cat_tween.tween_property(mat, "shader_parameter/static_noise", 0.26 if softened else 0.80, 0.14)
+	if not softened:
+		_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/collapse", 1.0, 0.22).set_trans(Tween.TRANS_EXPO).set_ease(Tween.EASE_IN)
+	_blue_cat_tween.parallel().tween_property(mat, "shader_parameter/darkness", 1.0, 0.30 if softened else 0.24)
 	_blue_cat_tween.tween_callback(_finish_blue_cat_lunge)
 
 

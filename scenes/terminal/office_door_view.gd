@@ -198,7 +198,13 @@ func set_phantom_visible(present: bool) -> void:
 	_phantom_present = present
 	_phantom_time = 0.0
 	_lens.set_shader_parameter("phantom_time", 0.0)
+	if not present:
+		_lens.set_shader_parameter("phantom_dissolve", 0.0)
 	_refresh()
+
+
+func set_phantom_dissolve(amount: float) -> void:
+	_lens.set_shader_parameter("phantom_dissolve", clampf(amount, 0.0, 1.0))
 
 
 func _refresh() -> void:
