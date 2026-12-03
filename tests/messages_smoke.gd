@@ -163,6 +163,17 @@ func _resident_case_notifications() -> void:
 		return entry.app == "Dispatch" and entry.target == "case/" + case_id and entry.detail == "Я всё ещё жду ответа."),
 		"The notification center must show the resident's latest message")
 	_require(ui.audio.notice.playing, "A resident follow-up must play the notification sound")
+	# Final thank-you + emoji when a crew closes the case must remain unread with the text preview intact.
+	ui._notifications.mark_read("Dispatch", "case/" + case_id)
+	ui._notifications._next_chime_at = 0
+	session.add_case_message(case_id, "Resident", L10n.t("Плюша со мной! Спасибо вам огромное."))
+	session.add_case_message(case_id, "Resident", ":smile:")
+	session.settle_case(case_id, "resolved")
+	_require(int(ui._notifications.unread.get("Dispatch", {}).get("case/" + case_id, 0)) == 1,
+		"Closing a resolved case must keep the resident's final message unread")
+	_require(ui._notifications._previews.any(func(entry: Dictionary) -> bool:
+		return entry.app == "Dispatch" and entry.target == "case/" + case_id and entry.detail == L10n.t("Плюша со мной! Спасибо вам огромное.")),
+		"A trailing emoji must not overwrite the resident's final message preview")
 	await _finish(ui)
 
 

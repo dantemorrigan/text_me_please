@@ -331,7 +331,7 @@ func _restore_desktop(data: Dictionary) -> void:
 	apps.selected_crew = data.selected_crew
 	_notifications.restore(data.unread, data.get("notification_previews", []))
 	for record: Dictionary in session.cases:
-		if record.status == "Closed":
+		if record.status == "Closed" and record.get("resolution", "") not in ["resolved", "failed", "expired"]:
 			notices.clear_case(record.id)
 	notices.restore(data)
 	if session.is_ended():

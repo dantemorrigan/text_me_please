@@ -40,14 +40,22 @@ func post(app: String, target: String, title: String, detail: String) -> void:
 func receive_resident_message(case_id: String, detail: String) -> void:
 	var d := _desktop
 	var record := d.session.case_by_id(case_id)
-	if record.is_empty() or record.get("status") == "Closed":
+	if record.is_empty():
+		return
+	var target := "case/" + case_id
+	var is_emoji := detail in [":cry:", ":sad:", ":smile:"]
+	if is_emoji and int(d._notifications.unread.get("Dispatch", {}).get(target, 0)) > 0:
 		return
 	var resident_name: String = str(record.get("name", ""))
 	var title: String = resident_name if not resident_name.is_empty() else L10n.t("Resident")
-	d._notifications.post("Dispatch", "case/" + case_id, title, detail, false)
+	var preview := L10n.t("Отправлен смайлик") if is_emoji else detail
+	d._notifications.post("Dispatch", target, title, preview, false)
 
 
 func clear_case(case_id: String) -> void:
+	var record := _desktop.session.case_by_id(case_id)
+	if record.get("resolution", "") in ["resolved", "failed", "expired"]:
+		return
 	_desktop._notifications.mark_read("Dispatch", "case/" + case_id)
 
 

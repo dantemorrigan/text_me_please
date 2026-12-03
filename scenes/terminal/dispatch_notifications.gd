@@ -17,7 +17,7 @@ const BADGE_GAP := 3
 const TOAST_WIDTH := 308.0
 const CENTER_WIDTH := 344.0
 const CENTER_HEIGHT := 356.0
-const CHIME_INTERVAL_MS := 3800
+const CHIME_INTERVAL_MS := 450
 ## Badge target that counts every topic of an app, personal messages included.
 const ALL_TOPICS := "*"
 
@@ -25,6 +25,9 @@ var unread: Dictionary[String, Dictionary] = {}
 var _badges: Dictionary = {}
 var _previews: Array[Dictionary] = []
 var _next_chime_at := 0
+var _last_chime_key := ""
+var _pending_chime: Array = []
+var _chime_timer: Timer
 var _center_button: Button
 var _center: PanelContainer
 var _notice_list: VBoxContainer
@@ -42,6 +45,10 @@ var _connected_call_width := 0.0
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	z_index = 17
+	_chime_timer = Timer.new()
+	_chime_timer.one_shot = true
+	_chime_timer.timeout.connect(_flush_pending_chime)
+	add_child(_chime_timer)
 	_build_center()
 	_call_toast = TerminalUI.panel(self, "dialog", 8, 10)
 	_call_toast.custom_minimum_size.x = TOAST_WIDTH
@@ -195,12 +202,32 @@ func post(app: String, target: String, title: String, detail: String, already_op
 	_refresh_unread()
 
 
-## One chime per CHIME_INTERVAL_MS, so a burst of messages does not rattle.
+## One chime per CHIME_INTERVAL_MS so rapid bursts from the same thread do not rattle;
+## a chime from a different app/target within the cooldown is queued briefly instead of dropped.
 func _ring(soft: bool, app: String, target: String, title: String) -> void:
 	var now := Time.get_ticks_msec()
+	var key := app + "|" + target
 	if now >= _next_chime_at:
 		_next_chime_at = now + CHIME_INTERVAL_MS
+		_last_chime_key = key
+		_pending_chime.clear()
+		if is_instance_valid(_chime_timer):
+			_chime_timer.stop()
 		chime.emit(soft, app, target, title)
+	elif key != _last_chime_key and is_inside_tree() and is_instance_valid(_chime_timer):
+		_pending_chime = [soft, app, target, title]
+		if _chime_timer.is_stopped():
+			_chime_timer.start(maxf(0.05, float(_next_chime_at - now) / 1000.0))
+
+
+func _flush_pending_chime() -> void:
+	if _pending_chime.is_empty():
+		return
+	var queued := _pending_chime
+	_pending_chime = []
+	_next_chime_at = Time.get_ticks_msec() + CHIME_INTERVAL_MS
+	_last_chime_key = str(queued[1]) + "|" + str(queued[2])
+	chime.emit(queued[0], queued[1], queued[2], queued[3])
 
 
 func mark_read(app: String, target: String = "") -> void:
