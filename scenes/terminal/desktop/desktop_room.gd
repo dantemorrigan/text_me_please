@@ -145,6 +145,8 @@ func _show_view(previous: String = "") -> void:
 			_build_shift_activity(d.modal_kind)
 			if d.modal_kind == "break_room":
 				d._notifications.mark_read(L10n.t("Запасы"))
+			elif d.modal_kind == "generator":
+				d._notifications.mark_read("Dispatch", "generator")
 		"room", "desk":
 			var view := DispatchRoomView.new()
 			d._room_view = view
@@ -258,8 +260,6 @@ func refresh_power() -> void:
 func _on_power_changed() -> void:
 	var d := _desktop
 	refresh_power()
-	if is_instance_valid(d._city_map):
-		d._city_map.refresh_power()
 	d.taskbar.update_line_status()
 	var outage := (d.night as NightTwo).outage
 	if outage != _power_was_out:

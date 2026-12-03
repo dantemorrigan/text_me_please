@@ -126,10 +126,13 @@ func open(kind: String, context: Dictionary) -> void:
 			d._button(d.modal_buttons, d.tr("Return to Title"), d.system.return_title)
 			cancel_button().grab_focus()
 		"note":
+			d._notifications.mark_read("Dispatch", "case/" + str(context.get("id", "")))
 			d.forms.note_dialog(context.get("id", ""))
 		"assign":
+			d._notifications.mark_read("Dispatch", "case/" + str(context.get("id", "")))
 			d.forms.assignment_dialog(context)
 		"report":
+			d._notifications.mark_read("Dispatch", "case/" + str(context.get("id", "")))
 			d.forms.report_dialog(context)
 		"close_case":
 			d.forms.close_case_dialog(context)

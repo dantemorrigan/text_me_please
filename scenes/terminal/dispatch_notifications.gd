@@ -263,12 +263,19 @@ func _refresh_unread() -> void:
 func _refresh_counters() -> void:
 	var work := 0
 	var personal := 0
-	for app in unread:
-		for target: String in unread[app]:
+	for app in unread.keys():
+		var topics: Dictionary = unread[app]
+		for target: String in topics.keys():
+			var count := int(topics[target])
+			if count <= 0:
+				topics.erase(target)
+				continue
 			if app == "Dispatch" and target == PersonalInbox.TARGET:
-				personal += int(unread[app][target])
+				personal += count
 			else:
-				work += int(unread[app][target])
+				work += count
+		if topics.is_empty():
+			unread.erase(app)
 	_set_count(_work_counter, work + personal, 99)
 	_center_button.tooltip_text = L10n.t("Уведомления · Непрочитанных: %d") % (work + personal)
 	_center_button.accessibility_name = _center_button.tooltip_text

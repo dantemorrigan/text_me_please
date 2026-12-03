@@ -92,7 +92,6 @@ var shutting_down := false
 var rebooting := false
 var developer_settings: Dictionary = {}
 var _developer_lab: DeveloperLab
-var _city_map: CityMapView
 
 var screen_content: Control
 var wallpaper: TextureRect
@@ -234,6 +233,10 @@ func _ready() -> void:
 	session.clock_changed.connect(pages.update_shop)
 	session.clock_changed.connect(monitor.record)
 	session.changed.connect(pages.refresh)
+	session.clock_changed.connect(func() -> void:
+		if active_app == "Dispatch" and not apps.selected_case.is_empty():
+			pages.refresh()
+	)
 	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(taskbar.update_notification_tasks)
@@ -248,7 +251,6 @@ func _ready() -> void:
 	session.phone_line_received.connect(audio.play_phone_voice)
 	apps.open_application.connect(open_app)
 	apps.request_modal.connect(_open_dialog)
-	apps.map_requested.connect(open_city_map)
 	apps.rendered.connect(_connect_page_audio)
 	if night != null:
 		apps.rendered.connect(func(_page: Control) -> void: briefing.refresh_night.call_deferred())
@@ -276,7 +278,6 @@ func _ready() -> void:
 		night.begin()
 		room.begin_night()
 		briefing.refresh_night()
-	_build_city_map()
 	var returned := shop_account.unclaimed_notice()
 	if not restoring and not returned.is_empty():
 		notices.post("Shop", "orders", returned.title, returned.detail)
@@ -436,8 +437,6 @@ func escape_step() -> bool:
 					_room_activity.go_back()
 			_:
 				room.move_to("room")
-	elif is_city_map_open():
-		close_city_map()
 	elif is_instance_valid(modal):
 		_close_dialog()
 	elif main_popup.visible:
@@ -472,8 +471,6 @@ func android_back() -> void:
 func open_app(app_name: String) -> void:
 	if not APP_ICONS.has(app_name) or shutting_down:
 		return
-	if is_city_map_open():
-		close_city_map()
 	main_popup.hide()
 	if app_name not in opened:
 		opened.append(app_name)
@@ -509,7 +506,7 @@ func _activate_app(app_name: String) -> void:
 		"Dispatch":
 			if apps.showing_personal:
 				_notifications.mark_read("Dispatch", PersonalInbox.TARGET)
-			elif not apps.selected_case.is_empty() and apps.transcript_case != apps.selected_case:
+			elif not apps.selected_case.is_empty():
 				_notifications.mark_read("Dispatch", "case/" + apps.selected_case)
 		"Crews":
 			_notifications.mark_read("Crews", apps.selected_crew)
@@ -517,66 +514,13 @@ func _activate_app(app_name: String) -> void:
 			_notifications.mark_read("Police Line")
 		"Cameras":
 			_notifications.mark_read("Cameras", "channel/" + str(surveillance.selected))
+		"Monitoring":
+			_notifications.mark_read("Dispatch", "generator")
 		"Shop":
 			_notifications.mark_read("Shop")
 	taskbar.refresh_taskbar(true)
 	if night != null:
 		briefing.refresh_night()
-
-
-func _build_city_map() -> void:
-	_city_map = CityMapView.new()
-	_city_map.session = session
-	_city_map.night = night
-	_city_map.clock_timer = clock_timer
-	_city_map.notifications = _notifications
-	_city_map.reboot_recovery_check = func() -> bool: return system.reboot_recovery
-	_city_map.z_index = 18
-	_city_map.close_requested.connect(close_city_map)
-	_city_map.open_case_requested.connect(func(case_id: String) -> void:
-		apps.show_case(case_id, false)
-		open_app("Dispatch")
-		_notifications.mark_read("Dispatch", "case/" + case_id)
-	)
-	_city_map.answer_call_requested.connect(session.connect_call)
-	_city_map.open_crew_requested.connect(func(crew_id: String) -> void:
-		apps.selected_crew = crew_id
-		open_app("Crews")
-		_notifications.mark_read("Crews", crew_id)
-	)
-	_city_map.open_police_requested.connect(open_app.bind("Police Line"))
-	add_child(_city_map)
-	_city_map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	move_child(_city_map, _notifications.get_index())
-
-
-func is_city_map_open() -> bool:
-	return is_instance_valid(_city_map) and _city_map.visible
-
-
-func open_city_map() -> void:
-	if shutting_down or rebooting or _microsleep or is_instance_valid(_scare) or is_instance_valid(modal) or not is_instance_valid(_city_map):
-		return
-	_notifications.close_center()
-	main_popup.hide()
-	_city_map.open_map()
-	briefing.refresh_guide()
-	audio.click()
-
-
-func close_city_map() -> void:
-	if not is_city_map_open():
-		return
-	_city_map.close_map()
-	briefing.queue_guide_refresh()
-	audio.click()
-
-
-func toggle_city_map() -> void:
-	if is_city_map_open():
-		close_city_map()
-	else:
-		open_city_map()
 
 
 # --- Delegates kept for main_menu.gd, developer_lab.gd and tests ------------------------------

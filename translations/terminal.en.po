@@ -3428,3 +3428,35 @@ msgstr "not everyone who knocks has come for help"
 
 msgid "начальник"
 msgstr "Your boss"
+
+
+msgid "Отдалить карту"
+msgstr "Zoom out"
+
+msgid "Приблизить карту"
+msgstr "Zoom in"
+
+msgid "ЛКМ / WASD — перемещение · ПКМ / Q,E — поворот · Колёсико / +,- — масштаб"
+msgstr "LMB / WASD — pan · RMB / Q,E — rotate · Wheel / +,- — zoom"
+
+
+msgid "в пути"
+msgstr "en route"
+
+msgid "~%d мин"
+msgstr "~%d min"
+
+msgid "на месте"
+msgstr "on site"
+
+msgid "работа ~%d мин"
+msgstr "working ~%d min"
+
+msgid "Полиция · рапорт отправлен"
+msgstr "Police · report sent"
+
+msgid "ожидание патруля…"
+msgstr "awaiting patrol…"
+
+msgid "Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."
+msgstr "Police cleared the generator shed at 24 Birch St (Ray Cooper is safe). Send Electric 01 to inspect the equipment — a bonus is paid for this job."

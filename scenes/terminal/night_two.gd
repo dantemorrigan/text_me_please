@@ -755,7 +755,9 @@ func _finish_substation_police(case_id: String) -> void:
 	var details := {"name": L10n.t("Служебная проверка"), "unit": L10n.t("Будка за домом"), "priority": "shift",
 		"reported_address_id": "birch-24", "reported_address": L10n.t("Бёрч-стрит, 24"), "target_address_id": "birch-24"}
 	if session.open_service_case(SUBSTATION_CHECK, details, SUBSTATION_TASK):
-		session.add_police_message("Police Desk", SUBSTATION_CLEARED, session.incoming[SUBSTATION_CHECK].case_id)
+		var check_id: String = session.incoming[SUBSTATION_CHECK].case_id
+		session.add_case_message(check_id, "System", L10n.t("Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."))
+		session.add_police_message("Police Desk", SUBSTATION_CLEARED, check_id)
 
 
 func _restore_story_police_links() -> void:

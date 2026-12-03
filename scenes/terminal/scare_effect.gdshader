@@ -10,6 +10,8 @@ uniform float glitch_intensity : hint_range(0.0, 1.0) = 0.08;
 uniform float static_noise : hint_range(0.0, 1.0) = 0.10;
 uniform float lunge_blur : hint_range(0.0, 1.0) = 0.0;
 uniform float collapse : hint_range(0.0, 1.0) = 0.0;
+uniform float anim_alive : hint_range(0.0, 1.0) = 0.0;
+uniform vec2 focal_point = vec2(0.5, 0.44);
 
 float hash12(vec2 p) {
 	vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -38,6 +40,23 @@ void fragment() {
 		float dy = abs(uv.y - 0.5);
 		inside = step(dy, half_h);
 		uv.y = 0.5 + (uv.y - 0.5) / max(half_h * 2.0, 0.004);
+	}
+
+	// Living 11-FPS cursed GIF micro-animation (head snap, lunging facial swell, jaw shudder)
+	if (anim_alive > 0.001) {
+		float gif_t = floor(t * 11.0) / 11.0;
+		vec2 rel = uv - focal_point;
+		float face_mask = exp(-dot(rel * vec2(1.45, 1.15), rel * vec2(1.45, 1.15)) * 6.5);
+		float body_mask = exp(-dot(rel * vec2(0.95, 0.72), rel * vec2(0.95, 0.72)) * 2.4);
+		// Stepped stop-motion tilt around the neck/shoulders
+		float tilt = (sin(gif_t * 19.0) * 0.045 + cos(gif_t * 31.0) * 0.025) * anim_alive * body_mask;
+		float ct = cos(tilt);
+		float st = sin(tilt);
+		vec2 rot_rel = vec2(rel.x * ct - rel.y * st, rel.x * st + rel.y * ct);
+		// Lunging facial swell & erratic twitch
+		float swell = (0.065 * sin(gif_t * 15.0) + 0.032 * sin(gif_t * 37.0)) * anim_alive * face_mask;
+		vec2 twitch = vec2(sin(gif_t * 43.0) * 0.012, cos(gif_t * 29.0) * 0.010) * anim_alive * face_mask;
+		uv = focal_point + rot_rel * (1.0 - swell) + twitch;
 	}
 
 	// Horizontal VHS tearing & glitch bands

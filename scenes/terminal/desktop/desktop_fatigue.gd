@@ -219,6 +219,8 @@ func trigger_blue_cat_lunge() -> void:
 	mat.set_shader_parameter("static_noise", 0.05 if softened else 0.06)
 	mat.set_shader_parameter("lunge_blur", 0.04 if softened else 0.26 * calm)
 	mat.set_shader_parameter("collapse", 0.0)
+	mat.set_shader_parameter("anim_alive", 0.26 if softened else 1.0)
+	mat.set_shader_parameter("focal_point", Vector2(0.50, 0.46))
 	pic.material = mat
 	overlay.add_child(pic)
 	pic.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)

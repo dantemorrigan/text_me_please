@@ -54,6 +54,8 @@ func _ready() -> void:
 	_effect.set_shader_parameter("static_noise", 0.08)
 	_effect.set_shader_parameter("lunge_blur", 0.0)
 	_effect.set_shader_parameter("collapse", 0.0)
+	_effect.set_shader_parameter("anim_alive", 0.0)
+	_effect.set_shader_parameter("focal_point", Vector2(0.50, 0.40) if outfit == "coat" else Vector2(0.50, 0.44))
 	picture.material = _effect
 	picture.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(picture)
@@ -119,19 +121,20 @@ func _play_attack() -> void:
 	seq.parallel().tween_property(_effect, "shader_parameter/vignette", 1.18 if softened else 1.05, 0.06)
 	seq.parallel().tween_property(picture, "scale", Vector2.ONE * lunge, lunge_time).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
 	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.04 if softened else 0.24 * calm, 0.09)
+	seq.parallel().tween_property(_effect, "shader_parameter/anim_alive", 0.28 if softened else 1.0, 0.08)
 	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 if softened else 0.002 + 0.005 * calm, 0.07)
 	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.05 if softened else 0.06 + 0.24 * calm, 0.08)
 	seq.parallel().tween_property(_effect, "shader_parameter/static_noise", 0.04 + 0.05 * calm, 0.08)
 
-	# Beat 2: Flash decays into stark horror close-up hold + distant muffled dispatcher scream (0.48 - 0.94s)
+	# Beat 2: Living cursed-GIF close-up hold with pulsing lunges + distant muffled dispatcher scream
 	seq.tween_callback(scream_sfx.play)
 	seq.tween_property(_effect, "shader_parameter/flash_amount", 0.0, 0.12).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	seq.parallel().tween_property(_effect, "shader_parameter/lunge_blur", 0.02 if softened else 0.04 * calm, 0.14)
 	seq.parallel().tween_property(_effect, "shader_parameter/aberration", 0.002 if softened else 0.007 * calm, 0.16)
-	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.04 if softened else 0.12 * calm, 0.18)
-	seq.parallel().tween_property(self, "_shake", 0.35 * jolt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + (0.04 if softened else 0.14 * calm)), 0.42).set_trans(Tween.TRANS_SINE)
-	seq.parallel().tween_property(pressure, "volume_db", -28.0, 0.36)
+	seq.parallel().tween_property(_effect, "shader_parameter/glitch_intensity", 0.04 if softened else 0.14 * calm, 0.18)
+	seq.parallel().tween_property(self, "_shake", 0.45 * jolt, 0.24).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	seq.parallel().tween_property(picture, "scale", Vector2.ONE * (lunge + (0.05 if softened else 0.18 * calm)), 0.52).set_trans(Tween.TRANS_SINE)
+	seq.parallel().tween_property(pressure, "volume_db", -28.0, 0.44)
 
 	# Beat 3: Heavy static + power-down + CRT tube collapse into blackout (0.94 - 1.38s)
 	seq.tween_callback(func() -> void:
