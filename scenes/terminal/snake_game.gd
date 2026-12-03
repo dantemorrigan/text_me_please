@@ -54,6 +54,8 @@ var score := 0
 var best := 0
 var phase := Round.READY
 var _food_count := 0
+var _whisper_count := 0
+var _last_whisper_food := -10
 var _whisper := ""
 var _whisper_until := 0
 var _turns: Array[Vector2i] = []
@@ -226,8 +228,10 @@ func _tick() -> void:
 	if growing:
 		score += POINTS_PER_FOOD
 		_food_count += 1
-		if eerie_mode and _food_count % 3 == 0:
-			var idx := ((_food_count / 3) - 1) % BLUE_CAT_WHISPERS.size()
+		if eerie_mode and _food_count >= 5 and (_food_count - _last_whisper_food) >= 6 and randf() < 0.14:
+			var idx := _whisper_count % BLUE_CAT_WHISPERS.size()
+			_whisper_count += 1
+			_last_whisper_food = _food_count
 			_whisper = L10n.t(BLUE_CAT_WHISPERS[idx])
 			_whisper_until = Time.get_ticks_msec() + 2600
 			whisper_triggered.emit()

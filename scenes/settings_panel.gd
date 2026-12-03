@@ -254,6 +254,10 @@ func _build_general() -> void:
 	soften.set_meta("setting", "soften_scares")
 	_paint_toggle(soften, GameSettings.soften_scares())
 	_hint(tr("Quieter scare sounds, fewer flashes and calmer jump scares. The story stays the same."))
+	var tutorial := _choice(L10n.t("Обучение"), _on_off(GameSettings.tutorial_enabled()), _toggle_tutorial)
+	tutorial.set_meta("setting", "tutorial")
+	_paint_toggle(tutorial, GameSettings.tutorial_enabled())
+	_hint(L10n.t("Показывать пошаговое обучение в начале смены. Вернуться к нему можно в любой момент через меню «Пуск»."))
 	var language := GameLocale.info(GameLocale.current())
 	var language_button := _choice(tr("Language"), language.name, _change_language)
 	language_button.icon = language.flag
@@ -546,7 +550,7 @@ func _on_button_input(event: InputEvent, button: Button) -> void:
 	elif event.is_action_pressed("ui_accept"):
 		press_sound.emit(false)
 	var setting := str(button.get_meta("setting", ""))
-	if setting not in ["text_scale", "language", "soften_scares", "notification_sounds"]:
+	if setting not in ["text_scale", "language", "soften_scares", "tutorial", "notification_sounds"]:
 		return
 	for direction: Array in [["ui_left", -1], ["ui_right", 1]]:
 		if event.is_action_pressed(direction[0]):
@@ -559,6 +563,8 @@ func _on_button_input(event: InputEvent, button: Button) -> void:
 					_change_language(direction[1])
 				"soften_scares":
 					_toggle_soften()
+				"tutorial":
+					_toggle_tutorial()
 				"notification_sounds":
 					_toggle_notification_sounds()
 			return
@@ -666,6 +672,14 @@ func _toggle_soften() -> void:
 	var button := _refresh_choice("soften_scares", _on_off(GameSettings.soften_scares()))
 	if button != null:
 		_paint_toggle(button, GameSettings.soften_scares())
+
+
+func _toggle_tutorial() -> void:
+	var on := not GameSettings.tutorial_enabled()
+	GameSettings.set_value("accessibility", "tutorial", on)
+	var button := _refresh_choice("tutorial", _on_off(on))
+	if button != null:
+		_paint_toggle(button, on)
 
 
 func change_language(step: int = 1) -> void:

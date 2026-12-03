@@ -3383,3 +3383,10 @@ msgstr "Police patrol"
 
 msgid "Карта города"
 msgstr "City Map"
+
+
+msgid "Обучение"
+msgstr "Tutorial"
+
+msgid "Показывать пошаговое обучение в начале смены. Вернуться к нему можно в любой момент через меню «Пуск»."
+msgstr "Show step-by-step tutorials at the start of a shift. You can always return to the tutorial from the Start menu."

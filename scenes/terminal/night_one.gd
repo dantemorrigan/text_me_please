@@ -137,6 +137,7 @@ var _offered: Dictionary[String, bool] = {}
 var _cat_asked: Dictionary[String, bool] = {}
 var _warning_levels: Dictionary[String, int] = {}
 var _finished_briefing := false
+var _paused_brief_step := -1
 var _debrief_due := false
 var _last_minute := 0
 var _next_doze := 188
@@ -314,6 +315,8 @@ func begin() -> void:
 	session.case_declined.connect(_skip_declined_briefing)
 	surveillance.changed.connect(func() -> void: presentation_changed.emit())
 	if not session.is_ended():
+		if not GameSettings.tutorial_enabled() and not _finished_briefing:
+			skip_briefing()
 		if automatic_story and _intro_delay > 0.0 and not _finished_briefing:
 			_intro_timer = Timer.new()
 			_intro_timer.one_shot = true
@@ -344,6 +347,21 @@ func try_scheduled_call() -> void:
 
 func _boss_call(tag: String) -> void:
 	session.start_call("Incoming", L10n.t("Начальник"), false, tag, {"internal": true, "voice": "boss"})
+
+
+func can_resume_briefing() -> bool:
+	return not briefing().is_empty() and not session.is_ended() and session.call.is_empty()
+
+
+func resume_briefing() -> bool:
+	if not can_resume_briefing():
+		return false
+	var chapter := _paused_brief_step if _paused_brief_step >= 0 and _paused_brief_step < briefing().size() else 0
+	_paused_brief_step = -1
+	developer_briefing(chapter, false)
+	session.connect_call()
+	presentation_changed.emit()
+	return true
 
 
 func developer_briefing(chapter: int, debrief: bool = false) -> void:
@@ -462,6 +480,8 @@ func finish_brief_step() -> void:
 func skip_briefing() -> void:
 	if _finished_briefing:
 		return
+	if brief_step >= 0 and brief_step < briefing().size() and _paused_brief_step < 0:
+		_paused_brief_step = brief_step
 	_finished_briefing = true
 	_intro_due = false
 	if is_instance_valid(_intro_timer):
@@ -698,6 +718,7 @@ func _tick() -> void:
 		_end_shift()
 		return
 	if automatic_story and now >= first_case_minute() and not _finished_briefing:
+		_paused_brief_step = maxi(0, brief_step)
 		skip_briefing()
 	var expires: int = session.call.get("expires_minute", 0)
 	if expires > 0 and now >= expires and session.call.get("status") == "Ringing":

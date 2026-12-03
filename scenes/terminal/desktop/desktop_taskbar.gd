@@ -315,6 +315,10 @@ func build_system_menu() -> void:
 	snake_button = d._button(items, d.tr("Snake"), d._open_dialog.bind("snake", {}), "", "snake", 29)
 	snake_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	snake_button.visible = d.play_night_one
+	var tutorial_btn := d._button(items, L10n.t("Обучение"), d.briefing.resume_briefing, "", "log", 29)
+	tutorial_btn.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	tutorial_btn.name = "StartMenuTutorial"
+	tutorial_btn.visible = d.play_night_one
 	d.handoff_button = d._button(items, d.tr("End of Shift"), d.open_app.bind("End of Shift"), "", "check")
 	d.handoff_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.handoff_button.hide()
@@ -327,6 +331,11 @@ func build_system_menu() -> void:
 	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.main_popup.minimum_size_changed.connect(position_system_menu, CONNECT_DEFERRED)
 	d.main_popup.visibility_changed.connect(func() -> void:
+		var tbtn := d.main_popup.find_child("StartMenuTutorial", true, false) as Button
+		if tbtn != null:
+			var has_brief := d.night != null and not d.night.briefing().is_empty() and not d.session.is_ended()
+			tbtn.visible = has_brief
+			tbtn.disabled = not has_brief or not d.night.can_resume_briefing()
 		if d.briefing != null:
 			d.briefing.queue_guide_refresh())
 	position_system_menu()

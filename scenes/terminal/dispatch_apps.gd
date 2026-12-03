@@ -710,11 +710,6 @@ func _end_of_shift() -> void:
 			var open := TerminalUI.button(line, L10n.t("Открыть"), _open_case.bind(case_id), "", "", 27)
 			open.custom_minimum_size.x = 92
 			open.disabled = case_id.is_empty()
-		if night is NightOne and night.shop.shift == 1:
-			var tips := TerminalUI.column(TerminalUI.panel(layout, "status_bar", 5, 8), 3)
-			TerminalUI.label(tips, L10n.t("Коротко о закупках"), 13, true)
-			TerminalUI.muted(tips, L10n.t("Открой «Закупки к смене» → выбери товар → добавь в корзину → оформи заказ."), 12)
-			TerminalUI.muted(tips, L10n.t("Оборудование можно выбрать с местом установки. Заказ поступит к началу следующей смены."), 12)
 		var actions := TerminalUI.row(layout, 8)
 		var secondary := HFlowContainer.new()
 		secondary.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -723,10 +718,8 @@ func _end_of_shift() -> void:
 		actions.add_child(secondary)
 		var has_next_night := not interrupted and night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT
 		TerminalUI.button(secondary, L10n.t("Журнал смены"), _open_app.bind("Shift Log"), "", "log")
-		if has_next_night:
-			var purchases := TerminalUI.button(secondary, L10n.t("Закупки к смене"), _open_app.bind("Shop"), "", "cart")
-			if night.shop.shift == 1:
-				purchases.tooltip_text = L10n.t("В магазине выбери припасы и оборудование, укажи количество и подтверди заказ.")
+		if has_next_night and night.shop.shift >= 2:
+			TerminalUI.button(secondary, L10n.t("Закупки к смене"), _open_app.bind("Shop"), "", "cart")
 		if personal_inbox != null and not personal_inbox.messages.is_empty():
 			TerminalUI.emphasis(TerminalUI.button(secondary, L10n.t("Личные сообщения"), _open_personal), TerminalUI.BLUE)
 		TerminalUI.button(secondary, L10n.t("В главное меню"), _modal.bind("night_return", {}))
@@ -736,8 +729,6 @@ func _end_of_shift() -> void:
 			next.custom_minimum_size.x = 216
 			next.add_theme_font_size_override("font_size", 17)
 			next.set_meta("focus_key", "next_night")
-			if night.shop.shift == 1:
-				next.tooltip_text = L10n.t("Сначала оформи закупки. Заказ доставят во время следующей смены.")
 			TerminalUI.select(next, "tab", TerminalUI.GREEN)
 		elif not interrupted:
 			var finale := TerminalUI.button(actions, L10n.t("Конец демо"), _modal.bind("demo_end", {}), "TabButton", "", 48)

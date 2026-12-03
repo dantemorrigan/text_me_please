@@ -19,7 +19,7 @@ const VOLUMES: Array[Array] = [
 const DEFAULTS := {
 	"audio": {"music": 0.32, "ambience": 0.13, "effects": 0.38, "voices": 0.38, "notification_sounds": true},
 	"display": {"crt": 1.0, "shake": 1.0, "text_scale": 1.0},
-	"accessibility": {"soften_scares": false},
+	"accessibility": {"soften_scares": false, "tutorial": true},
 	"developer": {"mode": false},
 }
 ## Text size steps for the terminal: [scale, English label].
@@ -126,6 +126,10 @@ static func developer_mode() -> bool:
 
 static func soften_scares() -> bool:
 	return bool(value("accessibility", "soften_scares"))
+
+
+static func tutorial_enabled() -> bool:
+	return bool(value("accessibility", "tutorial"))
 
 
 ## Volume of a scare sound, quieter in the softened mode.

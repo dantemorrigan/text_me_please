@@ -126,6 +126,15 @@ func finish_briefing() -> void:
 	d.open_app("Dispatch")
 
 
+func resume_briefing() -> void:
+	var d := _desktop
+	if d.night == null or not d.night.resume_briefing():
+		return
+	d.main_popup.hide()
+	d.calls.show()
+	queue_guide_refresh()
+
+
 func continue_demo() -> void:
 	var d := _desktop
 	var chapter := d.night.brief_demo()
