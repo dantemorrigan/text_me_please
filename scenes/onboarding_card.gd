@@ -59,19 +59,25 @@ func _build() -> void:
 	add_child(center)
 	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_layout = VBoxContainer.new()
-	_layout.add_theme_constant_override("separation", 14)
+	_layout.add_theme_constant_override("separation", 16)
 	center.add_child(_layout)
 	var heading := _label(tr(HEADING), 24, AMBER)
 	heading.add_theme_font_override("font", FONT_BOLD)
 	heading.name = "Heading"
 	var rule := ColorRect.new()
-	rule.color = Color("#e8c383", 0.45)
+	rule.color = Color("#e8c383", 0.32)
 	rule.custom_minimum_size.y = 1
 	rule.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_layout.add_child(rule)
 	for index in LINES.size():
-		var rich := _rich_line(index, tr(LINES[index]), 19 if index == 0 else 16, BRIGHT if index == 0 else INK)
+		var size := 18 if index == 0 else (15 if index == 3 else 16)
+		var color := BRIGHT if index == 0 else (MUTED if index == 3 else INK)
+		var rich := _rich_line(index, tr(LINES[index]), size, color)
 		rich.name = "Line%d" % index
+	var spacer := Control.new()
+	spacer.custom_minimum_size.y = 4
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_layout.add_child(spacer)
 	continue_button = Button.new()
 	continue_button.name = "Continue"
 	continue_button.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
@@ -122,9 +128,9 @@ func _rich_line(index: int, plain: String, font_size: int, color: Color) -> Rich
 	if index == 2:
 		var box := PanelContainer.new()
 		var st := StyleBoxFlat.new()
-		st.bg_color = Color(0.14, 0.04, 0.04, 0.32)
-		st.border_color = Color("#d96464", 0.78)
-		st.border_width_left = 3
+		st.bg_color = Color(0.10, 0.03, 0.03, 0.22)
+		st.border_color = Color("#c96b6b", 0.55)
+		st.border_width_left = 2
 		st.content_margin_left = 12
 		st.content_margin_right = 10
 		st.content_margin_top = 8
@@ -139,23 +145,12 @@ func _rich_line(index: int, plain: String, font_size: int, color: Color) -> Rich
 
 
 func _format_line(index: int, plain: String) -> String:
-	var styled := plain
 	match index:
 		0:
-			styled = _accent(styled, ["ночной диспетчер", "night dispatcher"], "[color=#e8c383][b]%s[/b][/color]")
-			styled = _accent(styled, ["в полночь", "at midnight"], "[u]%s[/u]")
-			styled = _accent(styled, ["больше никого не будет", "no one else in the dispatch room"], "[color=#e6968a][i]%s[/i][/color]")
-		1:
-			styled = _accent(styled, ["гаснет свет, прорывает трубу", "power goes out, a pipe bursts"], "[i]%s[/i]")
-			styled = _accent(styled, ["отправь нужную бригаду", "send the right crew"], "[color=#7ee0a8][b][u]%s[/u][/b][/color]")
-			styled = _accent(styled, ["пока не стало поздно", "before it's too late"], "[color=#e8c383][i]%s[/i][/color]")
+			return _accent(plain, ["ночной диспетчер", "night dispatcher"], "[color=#e8c383]%s[/color]")
 		2:
-			styled = _accent(styled, ["постучать", "knock on the door"], "[color=#e8c383][b]%s[/b][/color]")
-			styled = _accent(styled, ["посмотри в камеры", "Check the cameras"], "[color=#86d9e8][b][u]%s[/u][/b][/color]")
-			styled = _accent(styled, ["не каждый, кто стучит, пришёл за помощью", "not everyone who knocks has come for help"], "[color=#eb7575][i]%s[/i][/color]")
-		3:
-			styled = "[i]" + _accent(styled, ["начальник", "Your boss"], "[color=#e8c383][b]%s[/b][/color]") + "[/i]"
-	return styled
+			return _accent(plain, ["не каждый, кто стучит, пришёл за помощью", "not everyone who knocks has come for help"], "[color=#e08a82]%s[/color]")
+	return plain
 
 
 func _accent(text: String, phrases: Array[String], pattern: String) -> String:

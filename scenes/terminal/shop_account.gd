@@ -6,7 +6,11 @@ signal save_requested
 
 const LEGACY_FIXED_WAGE := 3500
 const STARTING_BALANCE := 500
-const LAST_CAMPAIGN_SHIFT := 4
+const LAST_CAMPAIGN_SHIFT := 5
+
+
+static func campaign_length() -> int:
+	return StoryData.max_shift()
 const LEGACY_STARTING_BALANCE := 12500
 const DELIVERY_MINUTES := 15
 const LIMIT := 99

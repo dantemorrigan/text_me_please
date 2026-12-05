@@ -138,6 +138,7 @@ var _cat_asked: Dictionary[String, bool] = {}
 var _warning_levels: Dictionary[String, int] = {}
 var _finished_briefing := false
 var _paused_brief_step := -1
+var _manual_briefing := false
 var _debrief_due := false
 var _last_minute := 0
 var _next_doze := 188
@@ -159,10 +160,14 @@ var automatic_story := true
 
 
 func briefing() -> Array:
+	if StoryData.has_override(1):
+		return StoryData.briefing_for(1)
 	return BRIEFING
 
 
 func incidents() -> Array:
+	if StoryData.has_override(1):
+		return StoryData.incidents_for(1) + carried_cases
 	return EVENTS + carried_cases
 
 
@@ -176,11 +181,32 @@ func caller_avatar(source_id: String) -> String:
 
 
 func first_case_minute() -> int:
+	if StoryData.has_override(1):
+		var list := StoryData.incidents_for(1)
+		return int(list[0].get("minute", FIRST_CASE_MINUTE)) if not list.is_empty() else FIRST_CASE_MINUTE
 	return FIRST_CASE_MINUTE
 
 
 func resident_questions(source_id: String) -> Array:
+	if source_id == CAT:
+		return []
+	if StoryData.has_override(1):
+		var qs := StoryData.questions_for(1)
+		if qs.has(source_id):
+			return qs[source_id]
 	return RESIDENT_QUESTIONS.get(source_id, [])
+
+
+func _cat_questions() -> Dictionary:
+	if StoryData.has_override(1):
+		var raw: Array = StoryData.questions_for(1).get(CAT, [])
+		var mapped: Dictionary = {}
+		var names: Array[String] = ["looks", "stay"]
+		for i in range(raw.size()):
+			var key: String = names[i] if i < names.size() else "q%d" % i
+			mapped[key] = raw[i]
+		return mapped
+	return CAT_QUESTIONS
 
 
 func handoff_cases() -> Array[Dictionary]:
@@ -207,6 +233,8 @@ func _set_case_priority(event: Dictionary) -> void:
 		return
 	record.priority = event.get("priority", "shift")
 	record.carried = event.get("carried", false)
+	if event.get("no_crew", false):
+		record.no_crew = true
 	var response_window: int = event.get("window", 0)
 	record.deadline = mini(DispatchSession.SHIFT_END, int(source.minute) + response_window) if response_window > 0 else 0
 
@@ -315,8 +343,8 @@ func begin() -> void:
 	session.case_declined.connect(_skip_declined_briefing)
 	surveillance.changed.connect(func() -> void: presentation_changed.emit())
 	if not session.is_ended():
-		if not GameSettings.tutorial_enabled() and not _finished_briefing:
-			skip_briefing()
+		if (not GameSettings.tutorial_enabled() or briefing().is_empty()) and not _finished_briefing:
+			_finished_briefing = true
 		if automatic_story and _intro_delay > 0.0 and not _finished_briefing:
 			_intro_timer = Timer.new()
 			_intro_timer.one_shot = true
@@ -358,10 +386,16 @@ func resume_briefing() -> bool:
 		return false
 	var chapter := _paused_brief_step if _paused_brief_step >= 0 and _paused_brief_step < briefing().size() else 0
 	_paused_brief_step = -1
+	_manual_briefing = true
 	developer_briefing(chapter, false)
 	session.connect_call()
 	presentation_changed.emit()
 	return true
+
+
+func is_briefing_active() -> bool:
+	return not _finished_briefing and brief_step >= 0 and brief_step < briefing().size() \
+		and session.call.get("tag") == INTRO and session.call.get("status") == "Connected"
 
 
 func developer_briefing(chapter: int, debrief: bool = false) -> void:
@@ -391,10 +425,8 @@ func is_boss_call() -> bool:
 func _call_declined(call_data: Dictionary) -> void:
 	if call_data.tag not in [INTRO, DEBRIEF]:
 		return
-	_boss_callback = call_data.tag
-	var text := L10n.t("Не дозвонился. Если нужны подсказки, перезвони до первого обращения.") if _boss_callback == INTRO \
-		else L10n.t("Не дозвонился. Можешь перезвонить, а в шесть откроются итоги смены.")
-	session.receive_chat(_boss_callback + "-chat", {"name": L10n.t("Начальник")}, text)
+	if call_data.tag == INTRO:
+		skip_briefing()
 	presentation_changed.emit()
 
 
@@ -445,6 +477,8 @@ func _say(line: String) -> void:
 
 func _show_brief(step: int) -> void:
 	if step >= briefing().size():
+		_paused_brief_step = -1
+		brief_step = -1
 		skip_briefing()
 		return
 	brief_step = step
@@ -483,6 +517,7 @@ func skip_briefing() -> void:
 	if brief_step >= 0 and brief_step < briefing().size() and _paused_brief_step < 0:
 		_paused_brief_step = brief_step
 	_finished_briefing = true
+	_manual_briefing = false
 	_intro_due = false
 	if is_instance_valid(_intro_timer):
 		_intro_timer.stop()
@@ -517,7 +552,7 @@ func _offer(event: Dictionary, allow_call: bool = true) -> void:
 	var details := {"name": event.name, "unit": event.unit, "voice": event.get("voice", "male"), "fallback": event.text,
 		"missed_after_minutes": RESIDENT_RING_MINUTES,
 		"priority": event.get("priority", "shift"), "window": event.get("window", 0), "carried": event.get("carried", false),
-		"police": event.get("police", false),
+		"police": event.get("police", false), "no_crew": event.get("no_crew", false),
 		"reported_address_id": event.address, "reported_address": event.street, "target_address_id": event.address}
 	var sent := false
 	if allow_call and event.get("phone", false) and session.call.is_empty():
@@ -533,7 +568,7 @@ func _offer(event: Dictionary, allow_call: bool = true) -> void:
 func questions(case_id: String) -> Dictionary:
 	if session.case_by_id(case_id).get("source_id", "") != CAT or outcomes.has(CAT):
 		return {}
-	var available := CAT_QUESTIONS.duplicate()
+	var available := _cat_questions().duplicate()
 	for key in _cat_asked:
 		available.erase(key)
 	# A question already sent is gone at once, even while the answer is still being typed.
@@ -546,18 +581,20 @@ func questions(case_id: String) -> Dictionary:
 
 
 func ask_cat(case_id: String, key: String) -> void:
+	var table := _cat_questions()
 	if not questions(case_id).has(key) or resident_waiting(case_id):
 		return
-	var lines: Array = CAT_QUESTIONS[key]
+	var lines: Array = table[key]
 	session.add_case_message(case_id, "Dispatcher", lines[0])
 
 
 func cat_answer(case_id: String, key: String) -> String:
+	var table := _cat_questions()
 	if session.case_by_id(case_id).get("source_id", "") != CAT or outcomes.has(CAT) \
-			or not CAT_QUESTIONS.has(key) or _cat_asked.has(key):
+			or not table.has(key) or _cat_asked.has(key):
 		return ""
 	_cat_asked[key] = true
-	return CAT_QUESTIONS[key][1]
+	return table[key][1]
 
 
 func incident_reason(case_id: String) -> String:
@@ -623,7 +660,7 @@ func crew_updates(crew_id: String, case_id: String) -> Array[Array]:
 
 func _known_crew_details(record: Dictionary) -> Array[Array]:
 	var updates: Array[Array] = []
-	var entries: Array = CAT_QUESTIONS.values() if record.source_id == CAT else resident_questions(record.source_id)
+	var entries: Array = _cat_questions().values() if record.source_id == CAT else resident_questions(record.source_id)
 	for entry: Array in entries:
 		if entry.size() < 4:
 			continue
@@ -684,7 +721,9 @@ func _dispatch_arrived(action: Dictionary) -> void:
 				session.return_crew(crew_id)
 			return
 		if event.id == CAT:
-			var prepared: bool = action.details.has(CAT_QUESTIONS.looks[0]) and action.details.has(CAT_QUESTIONS.stay[0])
+			var cat_q := _cat_questions()
+			var prepared: bool = (not cat_q.has("looks") or action.details.has(cat_q.looks[0])) \
+				and (not cat_q.has("stay") or action.details.has(cat_q.stay[0]))
 			outcomes[CAT] = prepared
 			if prepared:
 				session.add_crew_message(crew_id, "Crew", L10n.t("Нашли Плюшу по белому пятну, посадили в переноску и передали хозяйке."), case_id)
@@ -712,12 +751,20 @@ func _fail_crew_dispatch(action: Dictionary, explanation: String) -> void:
 	session.settle_case(action.case_id, "wrong_crew")
 
 
+func has_boss_debrief() -> bool:
+	return true
+
+
+func debrief_minute() -> int:
+	return DEBRIEF_MINUTE
+
+
 func _tick() -> void:
 	var now := session.minute
 	if session.is_ended():
 		_end_shift()
 		return
-	if automatic_story and now >= first_case_minute() and not _finished_briefing:
+	if automatic_story and now >= first_case_minute() and not _finished_briefing and not _manual_briefing:
 		_paused_brief_step = maxi(0, brief_step)
 		skip_briefing()
 	var expires: int = session.call.get("expires_minute", 0)
@@ -734,7 +781,7 @@ func _tick() -> void:
 				_offer(event)
 	_expire_urgent(now)
 	_scenario_tick(now)
-	if automatic_story and now == DEBRIEF_MINUTE:
+	if automatic_story and has_boss_debrief() and now == debrief_minute():
 		_debrief_due = true
 		try_scheduled_call()
 	if not session.remind_waiting_caller():

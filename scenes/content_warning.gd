@@ -224,6 +224,8 @@ func _open_menu() -> void:
 		return
 	_leaving = true
 	_hold_countdown()
+	GameSettings.set_value("accessibility", "warning_seen", true)
+	GameSettings.save()
 	var fade := create_tween()
 	fade.tween_property(_layout, "modulate:a", 0.0, 0.25)
 	fade.tween_callback(func() -> void: get_tree().change_scene_to_file(MENU_PATH))

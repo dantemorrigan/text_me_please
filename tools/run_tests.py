@@ -20,7 +20,7 @@ import time
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SUITES = [
     "developer_regression", "pause_smoke", "campaign_regression", "desktop_regression",
-    "briefing_regression", "release_smoke", "night_logic_smoke", "ui_controls_smoke",
+    "briefing_regression", "release_smoke", "night_logic_smoke", "night_five_regression", "ui_controls_smoke",
     "ui_sweep", "playtest_regression", "messages_smoke", "touch_smoke",
 ]
 TIME_LIMIT = 300

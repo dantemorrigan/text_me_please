@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Text Me Please — Редактор ночей</title>
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">TEXT ME PLEASE · STUDIO</div>
+        <div class="brand-sub">Конструктор ночей, персонажей и событий</div>
+      </div>
+    </div>
+
+    <nav class="night-strip" id="nightStrip"></nav>
+
+    <div class="top-actions">
+      <button class="btn btn-ghost" id="btnNewNight" title="Создать новую ночь">+ Новая ночь</button>
+      <button class="btn btn-ghost" id="btnValidate" title="Проверить ночь на ошибки">Проверить</button>
+      <button class="btn btn-primary" id="btnSave" title="Сохранить изменения (Cmd+S)">
+        <span class="dirty-dot" id="dirtyDot"></span>Сохранить
+      </button>
+      <button class="btn btn-accent" id="btnLaunch" title="Запустить игру в Godot">▶ Запустить игру</button>
+    </div>
+  </header>
+
+  <section class="night-header" id="nightHeader">
+    <div class="night-meta">
+      <input type="text" id="nightTitle" class="title-input" placeholder="Название ночи" />
+      <span class="badge" id="nightBadge"></span>
+    </div>
+    <div class="night-header-actions">
+      <button class="btn btn-sm btn-ghost" id="btnCloneNight">Дублировать ночь</button>
+      <button class="btn btn-sm btn-danger" id="btnResetOrDelete">Сбросить к оригиналу</button>
+    </div>
+  </section>
+
+  <section class="timeline-card">
+    <div class="timeline-head">
+      <span class="timeline-label">Таймлайн смены (12:00 AM — 6:00 AM)</span>
+      <span class="timeline-legend">
+        <span class="leg leg-chat">Чат</span>
+        <span class="leg leg-phone">Звонок</span>
+        <span class="leg leg-urgent">Срочная</span>
+        <span class="leg leg-threat">Угроза</span>
+        <span class="leg leg-personal">Личное</span>
+      </span>
+    </div>
+    <div class="timeline-track" id="timelineTrack">
+      <div class="timeline-cutoff" title="5:24 AM — последний выезд бригады до конца смены">
+        <span>5:24</span>
+      </div>
+      <div class="timeline-items" id="timelineItems"></div>
+    </div>
+    <div class="timeline-ticks">
+      <span>12:00 AM</span>
+      <span>1:00 AM</span>
+      <span>2:00 AM</span>
+      <span>3:00 AM</span>
+      <span>4:00 AM</span>
+      <span>5:00 AM</span>
+      <span>6:00 AM</span>
+    </div>
+  </section>
+
+  <nav class="tabs" id="mainTabs">
+    <button class="tab active" data-tab="cases">Заявки и звонки <span class="count" id="cntCases">0</span></button>
+    <button class="tab" data-tab="events">События и угрозы</button>
+    <button class="tab" data-tab="personal">Личные сообщения и брифинг</button>
+    <button class="tab" data-tab="characters">Персонажи <span class="count" id="cntChars">0</span></button>
+  </nav>
+
+  <main class="workspace">
+    <!-- TAB 1: CASES -->
+    <section class="tab-panel active" id="tab-cases">
+      <div class="split-layout">
+        <aside class="list-pane">
+          <div class="pane-head">
+            <span>Заявки ночи</span>
+            <button class="btn btn-sm btn-primary" id="btnAddCase">+ Заявка</button>
+          </div>
+          <div class="item-list" id="caseList"></div>
+        </aside>
+        <div class="editor-pane" id="caseEditor"></div>
+      </div>
+    </section>
+
+    <!-- TAB 2: EVENTS -->
+    <section class="tab-panel" id="tab-events">
+      <div class="cards-grid" id="eventsEditor"></div>
+    </section>
+
+    <!-- TAB 3: PERSONAL & BRIEFING -->
+    <section class="tab-panel" id="tab-personal">
+      <div class="two-col">
+        <div class="panel-box">
+          <div class="pane-head">
+            <span>Личные сообщения (Джонни / Синий Кот / свой контакт)</span>
+            <button class="btn btn-sm btn-primary" id="btnAddPersonal">+ Сообщение</button>
+          </div>
+          <div id="personalEditor" class="stack"></div>
+        </div>
+        <div class="panel-box">
+          <div class="pane-head">
+            <span>Инструктаж начальника в начале смены</span>
+            <button class="btn btn-sm btn-primary" id="btnAddBrief">+ Реплика</button>
+          </div>
+          <div id="briefingEditor" class="stack"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 4: CHARACTERS -->
+    <section class="tab-panel" id="tab-characters">
+      <div class="split-layout">
+        <aside class="list-pane">
+          <div class="pane-head">
+            <input type="search" id="charSearch" class="search-input" placeholder="Поиск персонажа…" />
+            <button class="btn btn-sm btn-primary" id="btnAddChar">+ Персонаж</button>
+          </div>
+          <div class="item-list" id="charList"></div>
+        </aside>
+        <div class="editor-pane" id="charEditor"></div>
+      </div>
+    </section>
+  </main>
+
+  <datalist id="addressList"></datalist>
+
+  <div class="modal-backdrop hidden" id="modalBackdrop">
+    <div class="modal">
+      <div class="modal-head">
+        <h3 id="modalTitle">Проверка ночи</h3>
+        <button class="btn btn-sm btn-ghost" id="modalClose">✕</button>
+      </div>
+      <div class="modal-body" id="modalBody"></div>
+    </div>
+  </div>
+
+  <div class="toast-host" id="toastHost"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

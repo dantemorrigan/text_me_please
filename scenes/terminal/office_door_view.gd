@@ -244,15 +244,11 @@ func _refresh() -> void:
 	look.disabled = open or siege
 	close_door.visible = open
 	var detail := ""
-	if intruder and open:
-		detail = L10n.t("Он идёт сюда. Закрой дверь!")
-	elif intruder:
-		detail = L10n.t("Шаги прямо за дверью. Сейчас начнут ломиться.")
-	elif looking and visitor:
+	if looking and visitor:
 		detail = L10n.t("У стены кто-то лежит.")
 	if pending:
 		detail = L10n.t("Патруль в пути.")
-	if third != null and third.siege_active:
+	if intruder or (third != null and third.siege_active):
 		detail = ""
 	elif night != null:
 		var warning := night.lock_load_hint(CHANNEL)

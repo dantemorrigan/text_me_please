@@ -149,13 +149,13 @@ func play_notice(soft: bool = false, app: String = "Dispatch", target: String = 
 
 ## Event → sound map. Empty means the event already has its own cue (camera loss).
 static func notice_sound(app: String, target: String, title: String) -> String:
+	if app == "Запасы" or app == L10n.t("Запасы"):
+		return "supplies_low"
 	match app:
 		"Crews":
 			return "crew_radio"
 		"Police Line":
 			return "police_notice"
-		"Запасы":
-			return "supplies_low"
 		"Cameras":
 			if title in [L10n.t("Замок перегревается"), L10n.t("Сработала защита замка")]:
 				return "lock_overheat"

@@ -6,7 +6,7 @@ extends SceneTree
 ## Run under xvfb with the default renderer to get screenshots; headless still measures.
 
 const MENU := preload("res://scenes/main_menu.tscn")
-const APPS := ["Dispatch", "Crews", "Police Line", "Directory", "Shift Log", "Cameras", "Monitoring", "Shop", "End of Shift"]
+const APPS := ["Dispatch", "Crews", "Police Line", "Shift Log", "Cameras", "Monitoring", "Shop", "End of Shift"]
 const DIALOGS := ["room", "wallpaper", "snake", "save_shift", "title", "shutdown"]
 
 var _menu: Control
@@ -125,7 +125,7 @@ func _deep(ui: DispatchDesktop, number: int) -> void:
 	for index in range(mini(3, cases.size())):
 		ui.apps.show_case(cases[index].id)
 		await _look(ui, "n%d_case%d" % [number, index])
-		for kind in ["note", "assign"]:
+		for kind in ["assign"]:
 			ui._open_dialog(kind, {"case_id": cases[index].id})
 			await _look(ui, "n%d_case%d_%s" % [number, index, kind])
 			ui._close_dialog(false)
@@ -134,10 +134,6 @@ func _deep(ui: DispatchDesktop, number: int) -> void:
 	for tab in ["equipment", "orders", "supplies"]:
 		ui.shop_view._switch_tab(tab)
 		await _look(ui, "n%d_shop_%s" % [number, tab])
-	ui.open_app("Directory")
-	if not ui.session.cases.is_empty():
-		ui.apps._select_address(str(ui.session.cases[0].address))
-		await _look(ui, "n%d_directory_entry" % number)
 	ui._notifications._toggle_center()
 	await _look(ui, "n%d_notifications" % number)
 	ui._notifications.close_center()

@@ -32,7 +32,7 @@ func post(app: String, target: String, title: String, detail: String) -> void:
 			"Police Line":
 				reading = _at_end("police")
 			"Cameras":
-				reading = target == "channel/" + str(d.surveillance.selected) and title != "Шаги в коридоре"
+				reading = target == "channel/" + str(d.surveillance.selected) and title != L10n.t("Шаги в коридоре")
 	var preview := detail if detail not in [":cry:", ":sad:", ":smile:"] else L10n.t("Отправлен смайлик")
 	d._notifications.post(app, target, title, preview, reading)
 
@@ -67,6 +67,10 @@ func open(app: String, target: String) -> void:
 		if d.modal_kind != "call" and d.modal_kind not in DispatchDesktop.SIDE_ACTIVITIES:
 			return
 		d._close_dialog(false)
+	if app == "Запасы" or app == L10n.t("Запасы"):
+		d._notifications.mark_read(app, target)
+		d._open_dialog("room", {})
+		return
 	match app:
 		"Dispatch":
 			if target == "generator":
@@ -77,10 +81,6 @@ func open(app: String, target: String) -> void:
 				d.apps.show_personal()
 			else:
 				d.apps.show_case(target.trim_prefix("case/"), false)
-		"Запасы":
-			d._notifications.mark_read(app, target)
-			d._open_dialog("room", {})
-			return
 		"Crews":
 			d.apps.selected_crew = target
 		"Cameras":

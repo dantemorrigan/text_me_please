@@ -20,6 +20,14 @@ static var EMOTES: Dictionary:
 	get:
 		return L10n.data(&"dispatch_apps.EMOTES", _EMOTES_RU)
 const PERSONAL_MESSAGE_WIDTH := 344.0
+const POLICE_ACCENT := Color("#6cb6ff")
+const POLICE_PANEL_BG := Color("#101b27")
+const POLICE_PANEL_BORDER := Color("#2e5073")
+const POLICE_HEADER_BG := Color("#172c42")
+const POLICE_WELL_BG := Color("#0b131d")
+const POLICE_MSG_DESK_BG := Color("#122438")
+const POLICE_MSG_DISPATCHER_BG := Color("#10211d")
+const POLICE_TEXT := Color("#dceaf7")
 const CALLER_AVATARS := {
 	"feminine": preload("res://assets/terminal/icons/caller_feminine_24.png"),
 	"masculine": preload("res://assets/terminal/icons/caller_masculine_24.png"),
@@ -39,6 +47,14 @@ var _personal_log: VBoxContainer
 var _personal_controls: VBoxContainer
 var _personal_state: Array = []
 var _personal_follow_pending := false
+var _progress_mode := ""
+var _progress_target := ""
+var _progress_box: PanelContainer
+var _progress_title: Label
+var _progress_eta: Label
+var _progress_bar: ProgressBar
+var _progress_fill: StyleBoxFlat
+var _queue_status: Dictionary = {}
 
 
 func _init(state: DispatchSession) -> void:
@@ -60,14 +76,20 @@ func render(app: String, page: Control) -> void:
 	_personal_log = null
 	_personal_state.clear()
 	_personal_follow_pending = false
+	_progress_mode = ""
+	_progress_target = ""
+	_progress_box = null
+	_progress_title = null
+	_progress_eta = null
+	_progress_bar = null
+	_progress_fill = null
+	_queue_status.clear()
 	TerminalUI.clear(_page)
 	match app:
 		"Dispatch":
 			_dispatch()
 		"Crews":
 			_crews()
-		"Directory":
-			_directory()
 		"Shift Log":
 			_log()
 		"Police Line":
@@ -119,7 +141,7 @@ func _dispatch_cases(parent: Node) -> void:
 		var subject: String = record.issue if not str(record.issue).is_empty() else record.address
 		if subject.is_empty():
 			subject = L10n.t("Адрес не указан")
-		var marker := TerminalUI.case_marker(record)
+		var marker := _case_queue_marker(record)
 		var caption := "%s, %s, %s, %s" % [name, subject, marker[0], record.time]
 		var item := TerminalUI.button(queue_list, "", _select_case.bind(case_id), "QueueButton", "", 76)
 		var lines := TerminalUI.column(TerminalUI.button_content(item, caption), 2)
@@ -144,7 +166,8 @@ func _dispatch_cases(parent: Node) -> void:
 		status.add_theme_color_override("font_color", marker[1])
 		status.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		status.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		var deadline := int(record.get("deadline", 0))
+		_queue_status[case_id] = status
+		var deadline := DispatchSession.display_deadline(record)
 		var stamp := record.time as String
 		if deadline > 0 and record.status != "Closed":
 			stamp = L10n.t("до ") + DispatchSession.format_time(deadline)
@@ -241,7 +264,7 @@ func _update_personal_thread() -> bool:
 		options.add_theme_constant_override("v_separation", 5)
 		_personal_controls.add_child(options)
 		for index in choices:
-			var caption: String = PersonalInbox.BLUE_CAT_REPLIES[index][0]
+			var caption: String = personal_inbox.blue_cat_reply_caption(index)
 			var button := TerminalUI.button(options, caption, personal_inbox.ask_blue_cat.bind(index), "TabButton")
 			TerminalUI.emphasis(button, DispatchNotifications.PERSONAL_COLOR)
 	if personal_inbox.waiting_for_reply:
@@ -316,7 +339,6 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 		var banner := TerminalUI.panel(conversation, "status_bar", 5, 6)
 		var label := TerminalUI.label(banner, DispatchSession.HANDOFF_LABEL, 13, true)
 		label.add_theme_color_override("font_color", TerminalUI.BLUE)
-	_render_dispatch_progress(conversation, record)
 	_messages(conversation, "case/" + record.id, record.messages, tr("No messages"), record)
 	if night != null and night.can_call_boss(record.id):
 		TerminalUI.emphasis(TerminalUI.button(conversation, L10n.t("Перезвонить начальнику"), night.call_boss, "", "phone"))
@@ -347,10 +369,12 @@ func _case_chat(conversation: VBoxContainer, record: Dictionary, editable: bool)
 				_wait_for_answer(prompt, waiting)
 
 
-func _render_dispatch_progress(parent: VBoxContainer, record: Dictionary) -> void:
-	var case_id: String = str(record.get("id", ""))
-	if case_id.is_empty() or record.get("status") == "Closed":
-		return
+func _dispatch_progress_state(case_id: String) -> Dictionary:
+	if case_id.is_empty():
+		return {}
+	var record := session.case_by_id(case_id)
+	if record.is_empty() or record.get("status") == "Closed":
+		return {}
 	var active_action: Dictionary = {}
 	for i in range(session.dispatch_actions.size() - 1, -1, -1):
 		var a: Dictionary = session.dispatch_actions[i]
@@ -364,16 +388,7 @@ func _render_dispatch_progress(parent: VBoxContainer, record: Dictionary) -> voi
 				pending_police = true
 				break
 	if active_action.is_empty() and not pending_police:
-		return
-
-	var box := TerminalUI.panel(parent, "status_bar", 6, 8)
-	var col := TerminalUI.column(box, 4)
-	var header := TerminalUI.row(col, 6)
-	var title_text := ""
-	var eta_text := ""
-	var ratio := 0.15
-	var accent := TerminalUI.AMBER
-
+		return {}
 	if not active_action.is_empty():
 		var service: String = str(active_action.get("service", "crew"))
 		var state: String = str(active_action.get("state", "en_route"))
@@ -381,46 +396,216 @@ func _render_dispatch_progress(parent: VBoxContainer, record: Dictionary) -> voi
 		if state == "en_route":
 			var start_m := float(active_action.get("minute", session.minute))
 			var arr_m := float(active_action.get("arrival_minute", start_m + 1.0))
-			ratio = clampf((float(session.minute) - start_m) / maxf(arr_m - start_m, 1.0), 0.08, 0.96)
 			var left := maxi(1, int(arr_m) - session.minute)
-			title_text = responder + " · " + L10n.t("в пути")
-			eta_text = L10n.t("~%d мин") % left
-			accent = TerminalUI.BLUE if service == "police" else TerminalUI.AMBER
-		else:
-			var arr_m := float(active_action.get("arrived_minute", session.minute))
+			return {
+				"title": responder + " · " + L10n.t("в пути"),
+				"eta": L10n.t("~%d мин") % left,
+				"ratio": clampf((float(session.minute) - start_m) / maxf(arr_m - start_m, 1.0), 0.08, 0.96),
+				"accent": TerminalUI.BLUE if service == "police" else TerminalUI.AMBER,
+			}
+		var arr_m := float(active_action.get("arrived_minute", session.minute))
+		var work_m := float(DispatchSession.CREW_WORK_MINUTES)
+		var left := maxi(1, int(arr_m + work_m) - session.minute)
+		return {
+			"title": responder + " · " + L10n.t("на месте"),
+			"eta": L10n.t("работа ~%d мин") % left,
+			"ratio": clampf((float(session.minute) - arr_m) / maxf(work_m, 1.0), 0.10, 0.98),
+			"accent": TerminalUI.GREEN,
+		}
+	return {
+		"title": L10n.t("Полиция · рапорт отправлен"),
+		"eta": L10n.t("ожидание патруля…"),
+		"ratio": 0.18,
+		"accent": TerminalUI.BLUE,
+	}
+
+
+func _crew_progress_state(crew_id: String) -> Dictionary:
+	var crew := session.crew_by_id(crew_id)
+	if crew.is_empty():
+		return {}
+	var name := tr(crew_id)
+	for i in range(session.dispatch_actions.size() - 1, -1, -1):
+		var a: Dictionary = session.dispatch_actions[i]
+		if str(a.get("service", "")) == "crew" and str(a.get("responder", "")) == crew_id \
+				and str(a.get("state", "")) in ["en_route", "on_site"]:
+			var case_id: String = str(a.get("case_id", ""))
+			var suffix := (" · " + case_id) if not case_id.is_empty() else ""
+			if str(a.get("state", "")) == "en_route":
+				var start_m := float(a.get("minute", session.minute))
+				var arr_m := float(a.get("arrival_minute", start_m + 1.0))
+				var left := maxi(1, int(arr_m) - session.minute)
+				return {
+					"title": name + " · " + L10n.t("в пути") + suffix,
+					"eta": L10n.t("~%d мин") % left,
+					"ratio": clampf((float(session.minute) - start_m) / maxf(arr_m - start_m, 1.0), 0.08, 0.96),
+					"accent": TerminalUI.AMBER,
+				}
+			var arr_m := float(a.get("arrived_minute", session.minute))
 			var work_m := float(DispatchSession.CREW_WORK_MINUTES)
-			ratio = clampf((float(session.minute) - arr_m) / maxf(work_m, 1.0), 0.10, 0.98)
 			var left := maxi(1, int(arr_m + work_m) - session.minute)
-			title_text = responder + " · " + L10n.t("на месте")
-			eta_text = L10n.t("работа ~%d мин") % left
-			accent = TerminalUI.GREEN
+			return {
+				"title": name + " · " + L10n.t("на месте") + suffix,
+				"eta": L10n.t("работа ~%d мин") % left,
+				"ratio": clampf((float(session.minute) - arr_m) / maxf(work_m, 1.0), 0.10, 0.98),
+				"accent": TerminalUI.GREEN,
+			}
+	if crew.get("status", "") == "Returning":
+		var due := session.crew_return_due(crew_id)
+		var total := float(DispatchSession.CREW_RETURN_MINUTES)
+		var left := maxi(1, due - session.minute) if due >= 0 else 1
+		var ratio := clampf(1.0 - float(left) / maxf(total, 1.0), 0.10, 0.96)
+		return {
+			"title": name + " · " + tr("Returning"),
+			"eta": L10n.t("~%d мин") % left,
+			"ratio": ratio,
+			"accent": TerminalUI.BLUE,
+		}
+	return {}
+
+
+func _police_progress_state() -> Dictionary:
+	for i in range(session.dispatch_actions.size() - 1, -1, -1):
+		var a: Dictionary = session.dispatch_actions[i]
+		if str(a.get("service", "")) == "police" and str(a.get("state", "")) in ["en_route", "on_site"]:
+			var case_id: String = str(a.get("case_id", ""))
+			var suffix := (" · " + case_id) if not case_id.is_empty() else ""
+			if str(a.get("state", "")) == "en_route":
+				var start_m := float(a.get("minute", session.minute))
+				var arr_m := float(a.get("arrival_minute", start_m + 1.0))
+				var left := maxi(1, int(arr_m) - session.minute)
+				return {
+					"title": L10n.t("Полиция") + " · " + L10n.t("в пути") + suffix,
+					"eta": L10n.t("~%d мин") % left,
+					"ratio": clampf((float(session.minute) - start_m) / maxf(arr_m - start_m, 1.0), 0.08, 0.96),
+					"accent": POLICE_ACCENT,
+				}
+			var arr_m := float(a.get("arrived_minute", session.minute))
+			var work_m := float(DispatchSession.CREW_WORK_MINUTES)
+			var left := maxi(1, int(arr_m + work_m) - session.minute)
+			return {
+				"title": L10n.t("Полиция") + " · " + L10n.t("на месте") + suffix,
+				"eta": L10n.t("работа ~%d мин") % left,
+				"ratio": clampf((float(session.minute) - arr_m) / maxf(work_m, 1.0), 0.10, 0.98),
+				"accent": TerminalUI.GREEN,
+			}
+	for report: Dictionary in session.police_reports:
+		if str(report.get("status", "")) == "Sent":
+			var ref := session.report_label(report)
+			var suffix := (" · " + ref) if not ref.is_empty() else ""
+			return {
+				"title": L10n.t("Полиция · рапорт отправлен") + suffix,
+				"eta": L10n.t("ожидание патруля…"),
+				"ratio": 0.18,
+				"accent": POLICE_ACCENT,
+			}
+	return {}
+
+
+func _progress_state_for(mode: String, target: String) -> Dictionary:
+	match mode:
+		"case":
+			return _dispatch_progress_state(target)
+		"crew":
+			return _crew_progress_state(target)
+		"police":
+			return _police_progress_state()
+	return {}
+
+
+func _render_dispatch_progress(parent: VBoxContainer, mode: String, target: String, police_style: bool = false) -> void:
+	_progress_mode = mode
+	_progress_target = target
+	if police_style:
+		_progress_box = PanelContainer.new()
+		var pstyle := StyleBoxFlat.new()
+		pstyle.bg_color = POLICE_MSG_DESK_BG
+		pstyle.border_width_left = 3
+		pstyle.border_color = POLICE_ACCENT
+		pstyle.content_margin_left = 8
+		pstyle.content_margin_right = 7
+		pstyle.content_margin_top = 4
+		pstyle.content_margin_bottom = 4
+		_progress_box.add_theme_stylebox_override("panel", pstyle)
+		parent.add_child(_progress_box)
 	else:
-		title_text = L10n.t("Полиция · рапорт отправлен")
-		eta_text = L10n.t("ожидание патруля…")
-		ratio = 0.18
-		accent = TerminalUI.BLUE
-
-	var lbl := TerminalUI.label(header, title_text, 13, true)
-	lbl.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	lbl.add_theme_color_override("font_color", accent)
-	var eta := TerminalUI.muted(header, eta_text, 12)
-	eta.add_theme_color_override("font_color", TerminalUI.SOFT)
-
-	var bar := ProgressBar.new()
-	bar.min_value = 0.0
-	bar.max_value = 100.0
-	bar.value = ratio * 100.0
-	bar.show_percentage = false
-	bar.custom_minimum_size.y = 7
+		_progress_box = TerminalUI.panel(parent, "message_system", 7, 4)
+	_progress_box.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var col := TerminalUI.column(_progress_box, 3)
+	col.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var header := TerminalUI.row(col, 8)
+	header.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_progress_title = TerminalUI.label(header, "", 12, true)
+	_progress_title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_progress_title.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_progress_title.clip_text = true
+	_progress_eta = TerminalUI.label(header, "", 12)
+	_progress_eta.autowrap_mode = TextServer.AUTOWRAP_OFF
+	_progress_eta.size_flags_horizontal = Control.SIZE_SHRINK_END
+	_progress_eta.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
+	_progress_eta.add_theme_color_override("font_color", TerminalUI.SOFT)
+	_progress_bar = ProgressBar.new()
+	_progress_bar.min_value = 0.0
+	_progress_bar.max_value = 100.0
+	_progress_bar.show_percentage = false
+	_progress_bar.custom_minimum_size.y = 4
+	_progress_bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var bg := StyleBoxFlat.new()
-	bg.bg_color = Color("#18221e")
+	bg.bg_color = Color("#132030") if police_style else Color("#18221e")
 	bg.set_corner_radius_all(2)
-	var fill := StyleBoxFlat.new()
-	fill.bg_color = accent
-	fill.set_corner_radius_all(2)
-	bar.add_theme_stylebox_override("background", bg)
-	bar.add_theme_stylebox_override("fill", fill)
-	col.add_child(bar)
+	_progress_fill = StyleBoxFlat.new()
+	_progress_fill.set_corner_radius_all(2)
+	_progress_bar.add_theme_stylebox_override("background", bg)
+	_progress_bar.add_theme_stylebox_override("fill", _progress_fill)
+	col.add_child(_progress_bar)
+	_apply_dispatch_progress(_progress_state_for(mode, target))
+
+
+func _apply_dispatch_progress(state: Dictionary) -> void:
+	if not is_instance_valid(_progress_box):
+		return
+	if state.is_empty():
+		_progress_box.hide()
+		return
+	var accent: Color = state.accent
+	_progress_title.text = state.title
+	_progress_title.add_theme_color_override("font_color", accent)
+	_progress_eta.text = state.eta
+	_progress_bar.value = float(state.ratio) * 100.0
+	_progress_fill.bg_color = accent
+	_progress_box.show()
+
+
+func _case_queue_marker(record: Dictionary) -> Array:
+	if session.case_awaiting_response(record):
+		var urgent: bool = record.get("priority", "") == "urgent"
+		return [L10n.t("Ждёт ответа"), TerminalUI.RED if urgent else TerminalUI.AMBER]
+	return TerminalUI.case_marker(record)
+
+
+## Updates the in-chat dispatch progress strip and awaiting-response queue badges in place on each game minute.
+func update_dispatch_progress() -> void:
+	if _rendered_app == "Dispatch" and not showing_personal:
+		for case_id: String in _queue_status.keys():
+			var raw: Variant = _queue_status[case_id]
+			if not is_instance_valid(raw):
+				_queue_status.erase(case_id)
+				continue
+			var lbl := raw as Label
+			var rec := session.case_by_id(case_id)
+			if not rec.is_empty():
+				var m := _case_queue_marker(rec)
+				lbl.text = m[0]
+				lbl.add_theme_color_override("font_color", m[1])
+	if _progress_mode.is_empty() or not is_instance_valid(_progress_box):
+		return
+	if _progress_mode == "case" and (_rendered_app != "Dispatch" or showing_personal):
+		return
+	if _progress_mode == "crew" and _rendered_app != "Crews":
+		return
+	if _progress_mode == "police" and _rendered_app != "Police Line":
+		return
+	_apply_dispatch_progress(_progress_state_for(_progress_mode, _progress_target))
 
 
 func _wait_for_answer(prompt: Button, waiting: bool) -> void:
@@ -438,8 +623,6 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 	header.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	TerminalUI.wrapped(header, _caller(record), 16, true)
 	if boss_chat:
-		if editable:
-			TerminalUI.button(card, L10n.t("Закрыть"), _modal.bind("close_case", {"id": record.id}))
 		return
 	TerminalUI.muted(header, record.id, 12)
 	var location := str(record.address)
@@ -448,7 +631,7 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 	_field(fields, L10n.t("Адрес"), location)
 	var priority := TerminalUI.case_priority(record)
 	if not priority.is_empty():
-		var deadline := int(record.get("deadline", 0))
+		var deadline := DispatchSession.display_deadline(record)
 		var timing := L10n.t("Можно передать утром") if record.priority == "routine" else L10n.t("До конца смены")
 		if deadline > 0:
 			timing = L10n.t("Отреагировать до ") + DispatchSession.format_time(deadline)
@@ -463,9 +646,11 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 		var status := TerminalUI.column(fields, 2)
 		TerminalUI.muted(status, tr("Case status"), 13)
 		TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
-	var note := TerminalUI.button(card, L10n.t("Заметка"), _modal.bind("note", {"id": record.id}), "", "log", 30)
-	note.disabled = session.is_ended()
-	note.set_meta("guide_target", "write_note")
+	elif session.case_awaiting_response(record):
+		var marker := _case_queue_marker(record)
+		var status := TerminalUI.column(fields, 2)
+		TerminalUI.muted(status, tr("Case status"), 13)
+		TerminalUI.wrapped(status, marker[0], 15, true).add_theme_color_override("font_color", marker[1])
 	var assign := TerminalUI.button(card, L10n.t("Бригада назначена") if assigned else tr("Send Crew"),
 		_modal.bind("assign", {"id": record.id}))
 	assign.set_meta("guide_target", "assign")
@@ -475,7 +660,11 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 	if editable and assigned:
 		var crew_chat := TerminalUI.button(card, L10n.t("Чат бригады"), _open_crew_chat.bind(record.crew), "", "chat")
 		crew_chat.set_meta("guide_target", "crew_chat")
-	if editable and record.address_id.is_empty():
+	var no_crew: bool = record.get("no_crew", false) or session.incoming.get(record.get("source_id", ""), {}).get("no_crew", false)
+	if editable and no_crew:
+		var hint := TerminalUI.muted(card, L10n.t("Бригаду на этот вызов отправить нельзя. Нужна полиция."), 12)
+		hint.add_theme_color_override("font_color", TerminalUI.AMBER)
+	elif editable and record.address_id.is_empty():
 		var hint := TerminalUI.muted(card, L10n.t("Адрес не сообщён. Отправить бригаду пока нельзя."), 12)
 		hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 	# The police line is introduced on night two; night one cases are handled by crews alone.
@@ -483,9 +672,6 @@ func _case_card(card: VBoxContainer, record: Dictionary, _source: Dictionary, ed
 		var police := TerminalUI.button(card, tr("Contact Police"), _modal.bind("report", {"id": record.id}))
 		TerminalUI.emphasis(police, TerminalUI.BLUE)
 		police.disabled = session.dispatch_suspended or not editable
-	if night is NightTwo and editable and not str(record.address_id).is_empty():
-		var call := TerminalUI.button(card, L10n.t("Позвонить дежурному"), _call_about_case.bind(record.id), "", "phone", 30)
-		call.disabled = session.dispatch_suspended or not session.call.is_empty()
 	var closed_label := L10n.t("Отклонить заявку") if night is NightTwo else tr("Close Case")
 	var close := TerminalUI.button(card, closed_label, _modal.bind("close_case", {"id": record.id}))
 	close.disabled = not editable or not str(record.crew).is_empty()
@@ -526,12 +712,6 @@ func _crews() -> void:
 				forward.tooltip_text = tr("Wait for the crew to answer your last message.")
 			forward.set_meta("guide_target", "crew/forward")
 	var controls := TerminalUI.row(detail)
-	if not session.is_ended() and replies != null:
-		var prompt := L10n.t("Когда будете на месте?") if crew.status == "En Route" else L10n.t("Какой у вас статус?")
-		var question := TerminalUI.button(controls, prompt, replies.ask_crew_question.bind(crew.id, prompt))
-		question.disabled = replies.crew_question_locked(crew.id, prompt)
-		if question.disabled:
-			question.tooltip_text = replies.crew_question_hint(crew.id)
 	var assign := TerminalUI.button(controls, tr("Assign"), _modal.bind("assign", {"crew": crew.id}))
 	TerminalUI.emphasis(assign)
 	assign.disabled = crew.status != "Available" or not session.cases.any(session.can_assign_case)
@@ -564,47 +744,6 @@ func _crew_line(parent: Node, crew: Dictionary, font_size: int, use_icon: bool =
 	status.autowrap_mode = TextServer.AUTOWRAP_OFF
 	status.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	return line
-
-
-func _directory() -> void:
-	var results := TerminalUI.row(_page)
-	var matches := _section(results, L10n.t("Адреса из заявок"), 280, "directory/addresses")
-	var result_list := TerminalUI.scrolling(matches)
-	var history := _section(results, tr("Address History"), 0, "directory/history")
-	var history_list := TerminalUI.scrolling(history)
-	var shown := session.directory.search("")
-	for id in shown:
-		var address := session.directory.address(id)
-		var button := TerminalUI.button(result_list, address, _select_address.bind(id), "QueueButton", "address")
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		button.tooltip_text = address
-		button.set_meta("focus_key", "address/" + id)
-		_selected(button, "queue_row", id == selected_address)
-	if shown.is_empty():
-		TerminalUI.muted(result_list, L10n.t("Адреса появятся по мере поступления обращений."))
-	if selected_address not in shown:
-		selected_address = ""
-	_address_history(history_list)
-
-
-func _address_history(history: VBoxContainer) -> void:
-	TerminalUI.clear(history)
-	if selected_address.is_empty():
-		TerminalUI.muted(history, tr("Select an address to view its cases."))
-		return
-	TerminalUI.wrapped(history, session.directory.address(selected_address), 18, true)
-	var count := 0
-	for record in session.cases:
-		if record.address_id != selected_address:
-			continue
-		var text := "%s · %s\n%s" % [record.id, tr(record.status), record.issue]
-		var button := TerminalUI.button(history, text, _open_case.bind(record.id), "QueueButton", "", 51)
-		button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-		button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
-		count += 1
-	if count == 0:
-		TerminalUI.muted(history, tr("No cases at this address."))
 
 
 func _log() -> void:
@@ -686,9 +825,6 @@ func _log_link(meta: Variant) -> void:
 		"case":
 			if not session.case_by_id(value).is_empty():
 				_open_case(value)
-		"address":
-			selected_address = value
-			_open_app("Directory")
 		"crew":
 			_open_crew_chat(value)
 		"log":
@@ -700,32 +836,72 @@ func _log_link(meta: Variant) -> void:
 
 func _police() -> void:
 	var row := TerminalUI.row(_page)
-	var messages := _section(row, tr("Police Desk"), 0, "police/chat")
-	var line := _section(row, tr("Police Line"), 228, "police/line")
+	var messages := _police_section(row, tr("Police Desk"), 0, "police/chat")
+	var line := _police_section(row, tr("Police Line"), 228, "police/line")
 	_messages(messages, "police", session.police_messages, tr("No messages"))
-	if replies != null:
-		for text in replies.police_prompts():
-			var prompt := TerminalUI.button(messages, text, replies.ask_police.bind(text))
-			prompt.alignment = HORIZONTAL_ALIGNMENT_LEFT
-			if replies.police_busy():
-				prompt.disabled = true
-				prompt.tooltip_text = tr("Wait for the desk officer to answer your last message.")
-	var available := session.call.is_empty()
-	TerminalUI.status_label(line, tr("Line ready") if available else tr("Call in progress"),
-		"Available" if available else "Ringing")
-	var call := TerminalUI.button(line, tr("Call Desk"), _call_police, "", "phone")
-	call.disabled = session.dispatch_suspended or session.is_ended() or not session.call.is_empty()
 	var report := TerminalUI.button(line, tr("Send Report"), _modal.bind("report", {}))
-	TerminalUI.emphasis(report, TerminalUI.BLUE)
+	TerminalUI.emphasis(report, POLICE_ACCENT)
 	report.disabled = session.dispatch_suspended or session.is_ended()
 	if not session.police_reports.is_empty():
 		var latest := session.police_reports[0]
-		_field(line, tr("Latest report"), str(latest.id))
+		var latest_case: String = str(latest.get("case_id", ""))
+		if not latest_case.is_empty() and not session.case_by_id(latest_case).is_empty():
+			var group := TerminalUI.column(line, 1)
+			TerminalUI.wrapped(group, tr("Latest report"), 13, true)
+			var link := LinkButton.new()
+			link.text = latest_case
+			link.tooltip_text = L10n.t("Открыть заявку ") + latest_case
+			link.focus_mode = Control.FOCUS_ALL
+			link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+			link.add_theme_font_override("font", TerminalUI.BOLD)
+			link.add_theme_font_size_override("font_size", 14)
+			link.add_theme_color_override("font_color", POLICE_ACCENT)
+			link.pressed.connect(_open_case.bind(latest_case))
+			group.add_child(link)
+		else:
+			_field(line, tr("Latest report"), session.report_label(latest))
 		_field(line, tr("Status"), tr(latest.status), latest.status)
 		_field(line, tr("Incident address"), str(latest.address))
 	var follow_up := session.case_by_id(session.incoming.get(NightTwo.SUBSTATION_CHECK, {}).get("case_id", ""))
 	if follow_up.get("status") == "Open":
-		TerminalUI.emphasis(TerminalUI.button(line, L10n.t("Заявка на проверку генератора"), _open_case.bind(follow_up.id)), TerminalUI.BLUE)
+		var gen_btn := TerminalUI.button(line, L10n.t("Заявка на проверку генератора"), _open_case.bind(follow_up.id))
+		gen_btn.clip_text = true
+		gen_btn.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+		TerminalUI.emphasis(gen_btn, POLICE_ACCENT)
+
+
+func _police_section(parent: Node, title: String, width: int = 0, guide_target: String = "") -> VBoxContainer:
+	var panel := PanelContainer.new()
+	var style := StyleBoxFlat.new()
+	style.bg_color = POLICE_PANEL_BG
+	style.border_color = POLICE_PANEL_BORDER
+	style.set_border_width_all(1)
+	style.set_content_margin_all(7)
+	panel.add_theme_stylebox_override("panel", style)
+	panel.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	if width > 0:
+		panel.custom_minimum_size.x = width
+	else:
+		panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	if not guide_target.is_empty():
+		panel.set_meta("guide_target", guide_target)
+	parent.add_child(panel)
+	var body := TerminalUI.column(panel, 6)
+	var header := PanelContainer.new()
+	var hstyle := StyleBoxFlat.new()
+	hstyle.bg_color = POLICE_HEADER_BG
+	hstyle.border_color = POLICE_ACCENT
+	hstyle.border_width_left = 3
+	hstyle.border_width_bottom = 1
+	hstyle.content_margin_left = 8
+	hstyle.content_margin_right = 6
+	hstyle.content_margin_top = 4
+	hstyle.content_margin_bottom = 4
+	header.add_theme_stylebox_override("panel", hstyle)
+	body.add_child(header)
+	var label := TerminalUI.label(header, title, 15, true)
+	label.add_theme_color_override("font_color", Color("#d8ecff"))
+	return body
 
 
 func _end_of_shift() -> void:
@@ -789,7 +965,7 @@ func _end_of_shift() -> void:
 		secondary.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		secondary.add_theme_constant_override("h_separation", 8)
 		actions.add_child(secondary)
-		var has_next_night := not interrupted and night.shop.shift < ShopAccount.LAST_CAMPAIGN_SHIFT
+		var has_next_night := not interrupted and night.shop.shift < ShopAccount.campaign_length()
 		TerminalUI.button(secondary, L10n.t("Журнал смены"), _open_app.bind("Shift Log"), "", "log")
 		if has_next_night and night.shop.shift >= 2:
 			TerminalUI.button(secondary, L10n.t("Закупки к смене"), _open_app.bind("Shop"), "", "cart")
@@ -842,7 +1018,19 @@ func _section(parent: Node, name: String, width: int = 0, guide_target: String =
 
 func _messages(parent: Node, channel: String, entries: Array, empty_text: String,
 		case_record: Dictionary = {}, transcript: bool = false) -> void:
-	var well := TerminalUI.panel(parent, "text_well", 6, 6)
+	var is_police := channel == "police"
+	var well: PanelContainer
+	if is_police:
+		well = PanelContainer.new()
+		var wstyle := StyleBoxFlat.new()
+		wstyle.bg_color = POLICE_WELL_BG
+		wstyle.border_color = POLICE_PANEL_BORDER
+		wstyle.set_border_width_all(1)
+		wstyle.set_content_margin_all(6)
+		well.add_theme_stylebox_override("panel", wstyle)
+		parent.add_child(well)
+	else:
+		well = TerminalUI.panel(parent, "text_well", 6, 6)
 	well.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var layout := TerminalUI.column(well)
 	var list := TerminalUI.scrolling(layout)
@@ -852,11 +1040,27 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		if transcript:
 			TerminalUI.phone_entry(list, message, _caller(case_record), case_record.address)
 			continue
-		var asset: String = {
-			"Resident": "message_resident", "Dispatcher": "message_dispatcher",
-			"Crew": "message_crew",
-		}.get(message.role, "message_system")
-		var block := TerminalUI.column(TerminalUI.panel(list, asset, 6, 6), 2)
+		var card_panel: PanelContainer
+		if is_police:
+			card_panel = PanelContainer.new()
+			var mstyle := StyleBoxFlat.new()
+			var from_dispatcher: bool = message.role == "Dispatcher"
+			mstyle.bg_color = POLICE_MSG_DISPATCHER_BG if from_dispatcher else POLICE_MSG_DESK_BG
+			mstyle.border_width_left = 3
+			mstyle.border_color = TerminalUI.GREEN if from_dispatcher else POLICE_ACCENT
+			mstyle.content_margin_left = 8
+			mstyle.content_margin_right = 7
+			mstyle.content_margin_top = 5
+			mstyle.content_margin_bottom = 6
+			card_panel.add_theme_stylebox_override("panel", mstyle)
+			list.add_child(card_panel)
+		else:
+			var asset: String = {
+				"Resident": "message_resident", "Dispatcher": "message_dispatcher",
+				"Crew": "message_crew",
+			}.get(message.role, "message_system")
+			card_panel = TerminalUI.panel(list, asset, 6, 6)
+		var block := TerminalUI.column(card_panel, 2)
 		var metadata := TerminalUI.row(block)
 		var speaker := _caller(case_record) if message.role == "Resident" and not case_record.is_empty() else tr(message.role)
 		var role := TerminalUI.label(metadata, speaker, 13, true)
@@ -865,10 +1069,12 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		var role_color: Color = {
 			"Resident": TerminalUI.BLUE, "Crew": TerminalUI.BLUE,
 			"Dispatcher": TerminalUI.GREEN, "System": TerminalUI.AMBER,
+			"Police Desk": POLICE_ACCENT,
 		}.get(message.role, TerminalUI.INK)
 		role.add_theme_color_override("font_color", role_color)
 		var linked_case: String = message.get("case_id", "")
-		if (channel == "police" or channel.begins_with("crew/")) and not session.case_by_id(linked_case).is_empty():
+		var inline_police_link := is_police and not linked_case.is_empty() and str(message.text).begins_with(linked_case + " · ")
+		if (is_police or channel.begins_with("crew/")) and not inline_police_link and not session.case_by_id(linked_case).is_empty():
 			var link := LinkButton.new()
 			link.text = linked_case
 			link.tooltip_text = L10n.t("Открыть заявку ") + linked_case
@@ -876,12 +1082,14 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 			link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 			link.add_theme_font_override("font", TerminalUI.BOLD)
 			link.add_theme_font_size_override("font_size", 13)
-			link.add_theme_color_override("font_color", TerminalUI.BLUE)
+			link.add_theme_color_override("font_color", POLICE_ACCENT if is_police else TerminalUI.BLUE)
 			link.pressed.connect(_open_case.bind(linked_case))
 			metadata.add_child(link)
 		TerminalUI.timestamp(metadata, message.time)
 		if message.role == "Resident" and not case_record.is_empty() and not EMOTES.has(message.text):
 			TerminalUI.address_text(block, message.text, str(case_record.get("address", "")), 15, TerminalUI.MONO)
+		elif is_police:
+			_police_message_body(block, str(message.text), linked_case if inline_police_link else "")
 		else:
 			_message_body(block, message.text, true)
 	var scroll := list.get_parent() as ScrollContainer
@@ -895,6 +1103,57 @@ func _messages(parent: Node, channel: String, entries: Array, empty_text: String
 		layout.add_child(typing)
 		replies.typing_changed.connect(typing.update_thread)
 		typing.update_thread(channel, replies.typing_speaker(channel))
+	if not case_record.is_empty():
+		var case_id: String = str(case_record.get("id", ""))
+		if not case_id.is_empty():
+			_render_dispatch_progress(layout, "case", case_id)
+	elif channel.begins_with("crew/"):
+		_render_dispatch_progress(layout, "crew", channel.trim_prefix("crew/"))
+	elif is_police:
+		_render_dispatch_progress(layout, "police", "", true)
+
+
+func _police_message_body(parent: Node, text: String, link_case_id: String = "") -> void:
+	var rtl := RichTextLabel.new()
+	rtl.auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	rtl.bbcode_enabled = true
+	rtl.fit_content = true
+	rtl.scroll_active = false
+	rtl.selection_enabled = false
+	rtl.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	rtl.add_theme_font_override("normal_font", TerminalUI.MONO)
+	rtl.add_theme_font_override("bold_font", TerminalUI.BOLD)
+	rtl.add_theme_font_size_override("normal_font_size", 15)
+	rtl.add_theme_font_size_override("bold_font_size", 15)
+	rtl.add_theme_color_override("default_color", POLICE_TEXT)
+	var clickable := not link_case_id.is_empty() and not session.case_by_id(link_case_id).is_empty()
+	rtl.mouse_filter = Control.MOUSE_FILTER_PASS if clickable else Control.MOUSE_FILTER_IGNORE
+	if clickable:
+		rtl.meta_underlined = true
+		rtl.meta_clicked.connect(func(meta: Variant) -> void: _open_case(str(meta)))
+	var safe := text.replace("[", "[lb]")
+	var lines := safe.split("\n")
+	var head := lines[0]
+	var formatted := head
+	var sep := head.find(" · ")
+	if sep > 0:
+		var prefix := head.substr(0, sep)
+		var rest := head.substr(sep + 3)
+		var tag := ("[url=%s][color=#6cb6ff][b]%s[/b][/color][/url]" % [link_case_id, prefix]) if clickable \
+			else ("[color=#6cb6ff][b]%s[/b][/color]" % prefix)
+		var urgent := tr("Urgent")
+		if rest.begins_with(urgent + " | "):
+			var addr := rest.substr(urgent.length() + 3)
+			formatted = "%s · [color=#f0746c][b]%s[/b][/color] | [color=#e8c383]%s[/color]" % [tag, urgent, addr]
+		elif rest.contains(" | "):
+			var parts := rest.split(" | ", false, 1)
+			formatted = "%s · [color=#9ec8f0]%s[/color] | [color=#e8c383]%s[/color]" % [tag, parts[0], parts[1]]
+		else:
+			formatted = "%s · %s" % [tag, rest]
+	if lines.size() > 1:
+		formatted += "\n" + "\n".join(lines.slice(1))
+	rtl.text = formatted
+	parent.add_child(rtl)
 
 
 func _message_body(parent: Node, text: String, mono: bool = false) -> void:
@@ -1041,15 +1300,6 @@ func _open_app(app: String) -> void:
 
 func _modal(kind: String, context: Dictionary) -> void:
 	request_modal.emit(kind, context)
-
-
-func _call_about_case(id: String) -> void:
-	session.start_call("Outgoing", "Police Desk", true, "police-desk", {"context_case": id})
-
-
-func _call_police() -> void:
-	session.start_call("Outgoing", "Police Desk", true, "police-desk")
-
 
 
 func _open_personal() -> void:

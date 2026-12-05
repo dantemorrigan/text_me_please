@@ -25,8 +25,8 @@ const COFFEE_HIGH := 0.87
 const MACHINE_FILL := 0.77
 const MACHINE_BREW_RATE := 0.09
 const COFFEE_POUR_RATE := 0.22
-const GENERATOR_LOW := 0.40
-const GENERATOR_HIGH := 0.73
+const GENERATOR_LOW := 0.50
+const GENERATOR_HIGH := 0.75
 const VISIBLE_STOCK_LIMIT := 3
 const BEIGE := Color("#e3dbca")
 
@@ -288,7 +288,7 @@ func _refresh() -> void:
 	_choices[0].visible = counter and not machine
 	_choices[1].visible = counter and machine
 	_choices[1].disabled = _busy or dark
-	_choices[0].disabled = _busy
+	_choices[0].disabled = _busy or dark
 	_choices[2].visible = _choices[2].visible and water > 0
 	_choices[2].disabled = _busy or not _usable(0, false)
 	_choices[3].visible = counter and cooler
@@ -300,7 +300,7 @@ func _refresh() -> void:
 	_choices[1].text = L10n.t("К кофемашине · %d") % night.shop.local_available("coffee")
 	_choices[4].text = L10n.t("Перекусить · %d") % sandwiches
 	if is_instance_valid(_pantry):
-		_refresh_cupboard(counter, machine, cooler)
+		_refresh_cupboard(counter, machine, cooler, dark)
 	DesktopKeys.caption(_back, L10n.t("Закрыть шкафчик") if _in_cupboard else (L10n.t("Отойти от кружки") if _in_coffee else (L10n.t("Подняться в каморку") if generator else L10n.t("Отойти"))))
 	_back.disabled = _busy
 	_drink.visible = _in_coffee
@@ -326,12 +326,12 @@ func _refresh() -> void:
 	_visual.queue_redraw()
 
 
-func _refresh_cupboard(counter: bool, machine: bool, cooler: bool) -> void:
+func _refresh_cupboard(counter: bool, machine: bool, cooler: bool, dark: bool = false) -> void:
 	var account := night.shop
 	_cupboard_button.visible = counter
 	_cupboard_button.disabled = _busy or night.session.is_ended()
 	_ready_coffee.visible = counter and machine and account.inventory.coffee > 0
-	_ready_coffee.disabled = _busy or not _usable(1, false)
+	_ready_coffee.disabled = _busy or dark or not _usable(1, false)
 	_reload_water.visible = _in_cupboard and cooler
 	_reload_coffee.visible = _in_cupboard and machine
 	_reload_water.disabled = not account.can_refill_local("water") or night.session.is_ended()
@@ -389,7 +389,7 @@ func _refresh_starter() -> void:
 				_status.text = L10n.t("Зафиксируй обороты в отмеченной зоне.") if _moving else L10n.t("Раскрути стартер.")
 			DesktopKeys.caption(_action, L10n.t("Зафиксировать обороты") if _moving else L10n.t("Запустить стартер"))
 		2:
-			_status.text = L10n.t("Обороты стабилизировались.")
+			_status.text = L10n.t("Обороты в норме. Нажми «Вернуть нагрузку», чтобы подать питание.")
 			DesktopKeys.caption(_action, L10n.t("Вернуть нагрузку"))
 
 
@@ -455,6 +455,10 @@ func _approach_coffee(local: bool) -> void:
 	_reveal()
 
 
+func _in_generator_zone() -> bool:
+	return _level >= GENERATOR_LOW and _level < GENERATOR_HIGH + 1.0 / 8.0
+
+
 func _coffee_ready() -> bool:
 	return _level >= COFFEE_LOW and _level <= COFFEE_HIGH
 
@@ -470,7 +474,7 @@ func _operate() -> void:
 			1:
 				if _moving:
 					_set_motion(false)
-					if _level >= GENERATOR_LOW and _level <= GENERATOR_HIGH:
+					if _in_generator_zone():
 						_starter_stage = 2
 						cue.emit("latch")
 					else:

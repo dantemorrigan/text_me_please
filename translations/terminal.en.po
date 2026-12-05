@@ -983,6 +983,9 @@ msgstr "Couldn't get through. Can I continue here?"
 msgid "%s печатает"
 msgstr "%s is typing"
 
+msgid "%s говорит"
+msgstr "%s is speaking"
+
 msgid "Джулия Кент"
 msgstr "Julia Kent"
 
@@ -1975,8 +1978,11 @@ msgstr "On camera 02."
 msgid "Генератор теряет стабильность"
 msgstr "The generator is losing stability"
 
-msgid "Нагрузка достигла 90% при свободной линии. Сброс доступен внизу."
-msgstr "Load reached 90% with the line free. A reset is available downstairs."
+msgid "Нагрузка достигла 90% при свободной линии. Сброс доступен в «Мониторинге»."
+msgstr "Load reached 90% with the line free. A reset is available in Monitoring."
+
+msgid "Ждёт ответа"
+msgstr "Awaiting response"
 
 msgid "Линия перегружена"
 msgstr "The line is overloaded"
@@ -3460,3 +3466,599 @@ msgstr "awaiting patrol…"
 
 msgid "Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."
 msgstr "Police cleared the generator shed at 24 Birch St (Ray Cooper is safe). Send Electric 01 to inspect the equipment — a bonus is paid for this job."
+
+msgid "Бездомный возле генератора. Вызови патруль, пока не повредил оборудование."
+msgstr "A homeless man is near the generator. Call a patrol before he damages the equipment."
+
+msgid "Посторонний поднимается по лестнице. Вызови патруль или приготовься держать дверь."
+msgstr "An intruder is coming up the stairs. Call a patrol or get ready to hold the door."
+
+msgid "Бригаду на этот вызов отправить нельзя. Нужна полиция."
+msgstr "A utility crew cannot be sent to this call. Police are needed."
+
+msgid "Майлз Миллер"
+msgstr "Miles Miller"
+
+msgid "Оук-роуд, 22"
+msgstr "22 Oak Road"
+
+msgid "Частный дом у парка"
+msgstr "House by the park"
+
+msgid "Пожар в доме, абонент в истерике"
+msgstr "House fire, caller panicking"
+
+msgid "Алло?! Это аварийная?! Оук-роуд, 22, тут всё в дыму… нет, не надо никого, я сам не знаю, зачем позвонил! Она хотела выкинуть её, понимаете?! Мою дорожку!"
+msgstr "Hello?! Is this emergency?! 22 Oak Road, everything's full of smoke… no, don't send anyone, I don't even know why I called! She wanted to throw it out, do you hear me?! My treadmill!"
+
+msgid "Соседи с Оук-роуд, 22, сами вызвали пожарных и полицию. Майлз Миллер скрылся до их приезда."
+msgstr "Neighbors on 22 Oak Road called fire and police themselves. Miles Miller fled before they arrived."
+
+msgid "Пропал свет, повреждена проводка"
+msgstr "Power out, wiring damaged"
+
+msgid "Здравствуйте, это снова Лена Уолш с Мейпл-стрит, 14 — вы мне в первую ночь помогали с Плюшей. Она залезла за диван и перегрызла электрический кабель. Щёлкнуло, и во всей квартире погас свет."
+msgstr "Hello, this is Lena Walsh from 14 Maple Street again — you helped me with Plush on the first night. She crawled behind the couch and chewed through a power cable. Something snapped and the whole apartment went dark."
+
+msgid "Электрики заменили повреждённый кабель и восстановили проводку. Свет вернулся, с Плюшей всё в порядке."
+msgstr "Electricians replaced the damaged cable and restored the wiring. The lights are back on, and Plush is fine."
+
+msgid "Гарри"
+msgstr "Harry"
+
+msgid "Элм-стрит, 9"
+msgstr "9 Elm Street"
+
+msgid "Соседка сверху снова топит квартиру"
+msgstr "Upstairs neighbor flooding apartment again"
+
+msgid "Элм-стрит, 9, четвёртая квартира. Это Гарри. Соседка-старушка сверху опять устроила потоп — уже третий раз за месяц! Вода течёт по стене в кухне. Пришлите сантехников, чтобы наконец с этим разобрались."
+msgstr "9 Elm Street, apartment 4. This is Harry. The elderly woman upstairs flooded us again — third time this month! Water is running down my kitchen wall. Send plumbers to finally sort this out."
+
+msgid "Сантехники перекрыли вентиль у соседки сверху и заменили старый шланг. Потоп остановлен."
+msgstr "Plumbers shut off the valve upstairs and replaced the old hose. The leak has stopped."
+
+msgid "Фрэнк Алмонт"
+msgstr "Frank Almont"
+
+msgid "Пайн-стрит, 31"
+msgstr "31 Pine Street"
+
+msgid "Второй этаж, подъезд"
+msgstr "Second floor, stairwell"
+
+msgid "Разбит электрощиток на этаже"
+msgstr "Floor electrical panel smashed"
+
+msgid "Пайн-стрит, 31! Вы не поверите: какой-то мужик пытался затащить живого коня к себе в квартиру на втором этаже! Конь дёрнулся, разнёс электрощиток, и у всего этажа пропал свет!"
+msgstr "31 Pine Street! You won't believe this: some guy tried to drag a live horse into his second-floor apartment! The horse bolted, smashed the electrical panel, and the whole floor lost power!"
+
+msgid "Электрики восстановили электрощиток и вернули свет на этаж."
+msgstr "Electricians repaired the electrical panel and restored power to the floor."
+
+msgid "Майлз, что случилось с вашей женой?"
+msgstr "Miles, what happened to your wife?"
+
+msgid "Я не хотел… Она сказала, что завтра выкинет мою беговую дорожку на помойку. Я толкнул её, она ударилась головой… и больше не встала. Я разлил бензин, чтобы никто не нашёл… Всё, мне пора бежать!"
+msgstr "I didn't mean to… She said she'd dump my treadmill tomorrow. I shoved her, she hit her head… and didn't get up. I poured gasoline so nobody would find out… That's it, I have to run!"
+
+msgid "Вы сейчас в доме? Отойдите от огня."
+msgstr "Are you still inside? Get away from the fire."
+
+msgid "Нет, я уже у машины. Не смей вызывать копов, слышишь?! Если ты их на меня натравишь — я тебя найду!"
+msgstr "No, I'm already at my car. Don't you dare call the cops, hear me?! If you sic them on me, I'll find you!"
+
+msgid "С кошкой всё в порядке?"
+msgstr "Is the cat okay?"
+
+msgid "Да, Плюша просто испугалась и забилась под кровать. Усы чуть опалила, но цела. А вот розетка за диваном пахнет гарью."
+msgstr "Yes, Plush just got scared and hid under the bed. Singed her whiskers a bit, but she's fine. The outlet behind the couch smells burnt, though."
+
+msgid "Передать место повреждения"
+msgstr "Forward damage location"
+
+msgid "Кошка перегрызла кабель у розетки за диваном, пахнет гарью, автомат выбило."
+msgstr "Cat chewed through a cable by the outlet behind the couch, burnt smell, breaker tripped."
+
+msgid "Автомат на щитке выбило?"
+msgstr "Did the breaker trip?"
+
+msgid "Да, один рычаг упал вниз. Я его не трогаю, как вы тогда говорили."
+msgstr "Yes, one switch flipped down. I'm not touching it, just like you said before."
+
+msgid "Соседка открывает дверь?"
+msgstr "Is the neighbor answering her door?"
+
+msgid "Она говорит, что у неё ничего не течёт, и захлопывает дверь. Но у меня с люстры уже капает!"
+msgstr "She says nothing is leaking up there and slams the door. Meanwhile it's dripping from my ceiling lamp!"
+
+msgid "Передать про соседку сверху"
+msgstr "Forward details about upstairs neighbor"
+
+msgid "Вода течёт из квартиры сверху по стояку кухни, пожилая хозяйка не пускает соседа."
+msgstr "Water leaking from the apartment above along the kitchen riser; elderly tenant won't let the neighbor in."
+
+msgid "Вода горячая или холодная?"
+msgstr "Is the water hot or cold?"
+
+msgid "Холодная, но напор сильный. Подставил два таза."
+msgstr "Cold, but heavy flow. I put two basins underneath."
+
+msgid "Кто этот мужчина? Он живёт здесь?"
+msgstr "Who is this man? Does he live there?"
+
+msgid "Да, фермер какой-то, приезжает сюда раз в месяц отдохнуть от жены и детей. Сейчас еле на ногах стоит — пьяный в стельку, орёт на коня в коридоре!"
+msgstr "Yeah, some farmer who comes here once a month to get away from his wife and kids. Can barely stand — blind drunk, yelling at the horse in the hallway!"
+
+msgid "Передать детали про мужчину с конём"
+msgstr "Forward details about the man with the horse"
+
+msgid "Пьяный фермер привёл коня в подъезд и снёс электрощиток на втором этаже."
+msgstr "Drunk farmer brought a horse into the stairwell and smashed the second-floor electrical panel."
+
+msgid "Щиток искрит? Жильцы в безопасности?"
+msgstr "Is the panel sparking? Are residents safe?"
+
+msgid "Автоматы вырубились, не искрит, но в подъезде темнота и конь перегородил лестницу."
+msgstr "Breakers tripped, no sparks, but the hallway is pitch dark and the horse is blocking the stairs."
+
+msgid "Пятая смена. Сегодня будет неспокойно: по камерам следи особенно внимательно — с лестницы и из подвала могут зайти без стука. Если заметишь кого-то на третьей камере, сразу вызывай патруль, иначе и до генератора, и до твоей двери доберутся."
+msgstr "Fifth shift. Tonight's going to be rough: watch the cameras closely — someone may come in from the stairs or basement without knocking. If you spot anyone on Camera 03, call a patrol right away before they reach the generator or your door."
+
+msgid "Камера 03 показывает служебную лестницу и подвал. Если там посторонний — вызывай патруль сразу, пока он не дошёл до генератора или коридора."
+msgstr "Camera 03 watches the service stairs and basement. If someone's down there, call a patrol before they reach the generator or corridor."
+
+msgid "Первый ложный курьер"
+msgstr "First false courier"
+
+msgid "Бездомный в подвале"
+msgstr "Homeless man in basement"
+
+msgid "Второй ложный курьер"
+msgstr "Second false courier"
+
+msgid "Незваный гость на лестнице"
+msgstr "Intruder on the stairs"
+
+msgid "В подвале у служебной лестницы бездомный. Пришлите патруль, пока он не добрался до генератора."
+msgstr "There is a homeless man in the basement by the service stairs. Send a patrol before he gets to the generator."
+
+msgid "На служебной лестнице у диспетчерской посторонний. Срочно пришлите патруль."
+msgstr "There is an intruder on the dispatch service stairs. Send a patrol immediately."
+
+msgid "На камере 03 человек возле генератора. Вызови патруль, иначе он повредит оборудование."
+msgstr "Someone is near the generator on Camera 03. Call a patrol before they damage the equipment."
+
+msgid "Генератор повреждён"
+msgstr "Generator damaged"
+
+msgid "Бездомный в подвале задел проводку генератора. Питание выбило — спустись и запусти его вручную."
+msgstr "The homeless man in the basement damaged the generator wiring. Power is out — go downstairs and restart it manually."
+
+msgid "На камере 03 силуэт. Он поднимается к коридору — вызови патруль или приготовься держать дверь."
+msgstr "A figure is on Camera 03 heading up to the corridor — call a patrol or get ready to hold the door."
+
+msgid "Кто-то вышел с лестницы в коридор и идёт к диспетчерской. Встань из-за стола и иди держать дверь."
+msgstr "Someone came off the stairs into the corridor and is heading for the dispatch room. Leave the desk and hold the door."
+
+msgid "Патруль вывел бездомного из подвала. Генератор не пострадал."
+msgstr "Patrol escorted the homeless man out of the basement. The generator is undamaged."
+
+msgid "Патруль проверил служебную лестницу и прогнал постороннего."
+msgstr "Patrol checked the service stairs and drove the intruder off."
+
+msgid "Патруль осмотрел подвал и лестницу. Никого не обнаружено."
+msgstr "Patrol checked the basement and stairs. Nobody found."
+
+msgid "Пожар потушили, но в доме нашли тело женщины. Майлз Миллер скрылся на машине, объявлен в розыск."
+msgstr "The fire was put out, but a woman's body was found inside. Miles Miller fled by car and is now wanted."
+
+msgid "Мужчина оказался пьян. Патруль выписал штраф за пьянство в общественном месте, а коня конфисковали. Щиток обесточили до приезда мастеров."
+msgstr "The man was drunk. Patrol issued a public intoxication fine and confiscated the horse. The panel was cut off until repair crews arrive."
+
+msgid "Щиток починили, свет на этаже вернулся. Хозяин коня так и остался в квартире — вряд ли это был последний раз."
+msgstr "The panel is fixed and floor power is back. The horse's owner is still in his apartment — doubt this is the last time."
+
+msgid "Тут разбит электрощиток, трубы целы. Нужны электрики или полиция. Возвращаемся."
+msgstr "The electrical panel is smashed here, pipes are fine. You need electricians or police. Heading back."
+
+msgid "Я всё ещё настаиваю: ты должен вспомнить всё. Хватит прятаться за чужими звонками."
+msgstr "I still insist: you have to remember everything. Stop hiding behind other people's calls."
+
+msgid "А если точнее… сознаться в том, что ты сделал."
+msgstr "Or more precisely… confess to what you did."
+
+msgid "Выберите любую ночь для теста. Включите «События по расписанию», чтобы проверить обычный ход выбранной ночи."
+msgstr "Pick any night to test. Enable \"Scheduled events\" to play the selected night's normal flow."
+
+msgid "Майлз, успокойтесь. Кто ещё в доме? Кто-то пострадал?"
+msgstr "Miles, calm down. Who else is in the house? Is anyone hurt?"
+
+msgid "Я не хотел… Жена сказала, что завтра выкинет мою беговую дорожку на помойку. Я толкнул её, она ударилась головой… и больше не встала. Я разлил бензин, чтобы никто не нашёл… Всё, мне пора бежать!"
+msgstr "I didn't mean to… My wife said she'd dump my treadmill tomorrow. I shoved her, she hit her head… and didn't get up. I poured gasoline so nobody would find out… That's it, I have to run!"
+
+msgid "Здравствуйте, это снова Лена Уолш с Мейпл-стрит, 14 — вы мне недавно помогали с Плюшей. Она залезла за диван и перегрызла электрический кабель. Щёлкнуло, и во всей квартире погас свет."
+msgstr "Hello, this is Lena Walsh from 14 Maple Street again — you helped me with Plush recently. She crawled behind the couch and chewed through a power cable. Something snapped and the whole apartment went dark."
+
+msgid "%s · Заявка закрыта. Запрос на выезд отменён."
+msgstr "%s · Case closed. Dispatch request cancelled."
+
+msgid "Помещение выгорело, внутри найден труп. Подозреваемый Майлз Миллер сбежал до приезда патруля, объявлен в розыск."
+msgstr "The house burned down and a body was found inside. Suspect Miles Miller fled before patrol arrived and is now wanted."
+
+msgid "Принято. Патруль уже направлен к зданию диспетчерской."
+msgstr "Copy that. A patrol is already on the way to the dispatch building."
+
+msgid "Пожар в частном доме, заявитель в истерике, возможен поджог и пострадавший внутри. Срочно нужен патруль."
+msgstr "House fire, caller panicking, possible arson and victim inside. Patrol needed immediately."
+
+msgid "Пьяный мужчина попытался затащить живого коня в подъезд и разбил электрощиток на втором этаже. Нужен патруль."
+msgstr "A drunk man tried to drag a live horse into the stairwell and smashed the second-floor electrical panel. Patrol needed."
+
+msgid "Жди у двери: если начнут ломиться, держи её."
+msgstr "Wait by the door: if they try to force it, hold it shut."
+
+msgid "Пожар в доме, абонент в панике"
+msgstr "House fire, caller panicking"
+
+msgid "Оук-роуд, 22… тут дым, всё в дыму. Нет, стоп, не надо никого. Зачем я вообще набрал… Она сказала, что выкинет её завтра. Мою дорожку."
+msgstr "22 Oak Road… smoke everywhere. No, wait, don't send anyone. Why did I even call… She said she'd throw it out tomorrow. My treadmill."
+
+msgid "Здравствуйте, это Лена Уолш, Мейпл-стрит, 14. Вы мне недавно помогали с кошкой. Плюша залезла за диван и перегрызла провод. Щёлкнуло, и в квартире пропал свет."
+msgstr "Hello, this is Lena Walsh, 14 Maple Street. You helped me with my cat recently. Plush got behind the couch and chewed a wire. Something snapped and the apartment went dark."
+
+msgid "Заменили кусок кабеля и розетку. Свет в квартире есть."
+msgstr "Replaced the cable section and outlet. Power is back."
+
+msgid "Элм-стрит, 9, четвёртая квартира. Гарри. Старушка сверху опять нас топит — уже который раз. По стене в кухне течёт вода. Пришлите сантехников, пусть наконец закроют это."
+msgstr "9 Elm Street, apartment 4. Harry. The old woman upstairs is flooding us again — lost count how many times. Water's running down my kitchen wall. Send plumbers to shut it off for good."
+
+msgid "Перекрыли вентиль сверху и поменяли шланг. Вода больше не течёт."
+msgstr "Shut off the valve upstairs and replaced the hose. Leak stopped."
+
+msgid "Пайн-стрит, 31, второй этаж. Тут какой-то мужик тащил коня по лестнице к себе в квартиру. Конь дёрнулся и снёс щиток на площадке. У всего этажа нет света."
+msgstr "31 Pine Street, second floor. Some guy tried hauling a horse up the stairs into his apartment. The horse bolted and smashed the landing panel. Whole floor's out."
+
+msgid "Щиток собрали, свет на этаже вернулся."
+msgstr "Panel's fixed, floor power is back."
+
+msgid "Кто ещё в доме? Кто-то пострадал?"
+msgstr "Who else is in the house? Is anyone hurt?"
+
+msgid "Жена. Она не встала. Я просто толкнул её, она ударилась об угол, и всё… Я разлил канистру в коридоре, так будет чище. Мне пора."
+msgstr "My wife. She didn't get up. I just shoved her, she hit the corner, that was it… I poured a can out in the hall, cleaner that way. I gotta go."
+
+msgid "Вы сейчас внутри? Выйдите на улицу."
+msgstr "Are you still inside? Get outside."
+
+msgid "Я уже в машине. Не вызывай полицию. Вызовешь — я запомнил, куда звонил."
+msgstr "Already in the car. Don't call the cops. You call them — I remember this number."
+
+msgid "Кошка не пострадала?"
+msgstr "Is the cat hurt?"
+
+msgid "Сидит под кроватью, усы опалила, но живая. А вот от розетки за диваном пахнет гарью."
+msgstr "Hiding under the bed, singed her whiskers, but she's fine. The outlet behind the couch smells burnt."
+
+msgid "Кошка перегрызла провод за диваном, пахнет гарью, автомат выбило."
+msgstr "Cat chewed a wire behind the couch, burnt smell, breaker tripped."
+
+msgid "Да, один рычаг упал. Я его не трогаю."
+msgstr "Yes, one switch dropped. I'm not touching it."
+
+msgid "Она открывает дверь?"
+msgstr "Is she opening the door?"
+
+msgid "Говорит, у неё сухо, и хлопает дверью. А у меня с потолка капает."
+msgstr "Says her floor's dry and slams the door. Meanwhile it's dripping from my ceiling."
+
+msgid "Течёт из квартиры сверху по кухонному стояку, хозяйка соседа не пускает."
+msgstr "Leaking from the apartment above along the kitchen riser, tenant won't let neighbor in."
+
+msgid "Вода холодная или горячая?"
+msgstr "Is the water cold or hot?"
+
+msgid "Холодная, идёт хорошо. Подставил два таза."
+msgstr "Cold, coming down steady. Put two basins under it."
+
+msgid "Вы знаете этого мужчину?"
+msgstr "Do you know this man?"
+
+msgid "Фермер какой-то, снимает здесь квартиру, приезжает раз в месяц отдохнуть от семьи. Сейчас пьяный в стельку, орёт на коня в коридоре."
+msgstr "Some farmer who rents here, comes once a month to get away from his family. Blind drunk right now, yelling at the horse in the hall."
+
+msgid "Передать про мужчину с конём"
+msgstr "Forward details about the man with the horse"
+
+msgid "Пьяный жилец привёл коня в подъезд и разбил щиток на втором этаже."
+msgstr "Drunk tenant brought a horse into the stairwell and smashed the second-floor panel."
+
+msgid "Щиток искрит?"
+msgstr "Is the panel sparking?"
+
+msgid "Нет, всё вырубилось. Только темно в подъезде и конь стоит поперёк лестницы."
+msgstr "No, everything went dead. Just dark in the hall and a horse blocking the stairs."
+
+msgid "Пожар в частном доме, заявитель в панике, внутри может быть пострадавший. Нужен патруль."
+msgstr "House fire, caller panicking, possible victim inside. Patrol needed."
+
+msgid "Пьяный мужчина привёл коня в подъезд и разбил электрощиток на втором этаже. Нужен патруль."
+msgstr "Drunk man brought a horse into the stairwell and smashed the second-floor electrical panel. Patrol needed."
+
+msgid "Дом выгорел, внутри нашли тело женщины. Подозреваемый Майлз Миллер скрылся до приезда патруля."
+msgstr "The house burned down, a woman's body was found inside. Suspect Miles Miller fled before patrol arrived."
+
+msgid "Мужчина был пьян. Выписали штраф за пьянство в общественном месте, коня забрали. Щиток обесточили."
+msgstr "The man was drunk. Issued a public intoxication fine and seized the horse. Panel cut off."
+
+msgid "Щиток собрали, свет на этаже вернулся. Хозяин коня остался в квартире — думаю, он ещё вернётся к этой идее."
+msgstr "Panel's fixed, floor power is back. The horse's owner stayed inside — doubt that's the last of it."
+
+msgid "Я не отстану. Тебе всё равно придётся вспомнить."
+msgstr "I'm not going away. You'll have to remember sooner or later."
+
+msgid "Даже не вспомнить. Сказать вслух, что именно ты сделал."
+msgstr "Not even remember. Say out loud what you actually did."
+
+msgid "Мне нечего вспоминать."
+msgstr "I have nothing to remember."
+
+msgid "Есть. Просто так проще спать днём."
+msgstr "You do. It's just easier to sleep during the day like this."
+
+msgid "Оставь меня в покое."
+msgstr "Leave me alone."
+
+msgid "Я ничего не делал."
+msgstr "I didn't do anything."
+
+msgid "Ты сам в это веришь?"
+msgstr "Do you even believe that?"
+
+msgid "Зачем тебе это?"
+msgstr "Why do you care?"
+
+msgid "Хочу услышать это от тебя, а не из чужих сводок."
+msgstr "I want to hear it from you, not from someone else's report."
+
+msgid "Нет."
+msgstr "No."
+
+msgid "Обороты в норме. Нажми «Вернуть нагрузку», чтобы подать питание."
+msgstr "RPM stabilized. Press \"Restore Load\" to bring power back."
+
+msgid "Закрыта на защёлку — не остановит вторжение. Запри дверь."
+msgstr "Latched only — will not stop a break-in. Lock the door."
+
+msgid "Посторонний в подвале"
+msgstr "Intruder in the basement"
+
+msgid "На камере 03 кто-то у генератора. Вызови патруль, пока не повредил оборудование."
+msgstr "Someone is near the generator on Camera 03. Call patrol before they damage the equipment."
+
+msgid "Патруль вывел бездомного из подвала. Генератор цел, на лестнице чисто."
+msgstr "Patrol escorted the intruder out of the basement. Generator is fine, stairs are clear."
+
+msgid "Выбило генератор"
+msgstr "Generator tripped"
+
+msgid "В подвале дёрнули рубильник. Спустись и перезапусти генератор."
+msgstr "Someone pulled the breaker in the basement. Go down and restart the generator."
+
+msgid "Движение на лестнице"
+msgstr "Movement on the stairs"
+
+msgid "На камере 03 кто-то поднимается из подвала. Приготовься к двери диспетчерской."
+msgstr "Someone is coming up from the basement on Camera 03. Get ready at the office door."
+
+# Story editor dialogue and notices
+
+msgid "Здравствуйте. Моя кошка выскочила из квартиры и забилась под лестницу на первом этаже! Она шипит и меня не подпускает. Мейпл-стрит, 14. Можете помочь, пожалуйста??"
+msgstr "Hello. My cat got out of the apartment and hid under the stairs on the ground floor! She's hissing and won't let me near her. 14 Maple Street. Can you help, please?"
+
+msgid "Чёрная шерсть, на груди белое пятнышко. Зовут Плюша. Отзывается на имя, если тихо позвать."
+msgstr "Black fur, with a little white spot on her chest. Her name is Plush. She'll answer if you call her softly."
+
+msgid "Кошка чёрная с белым пятном на груди. Отзывается на кличку Плюша."
+msgstr "Black cat with a white spot on her chest. She answers to Plush."
+
+msgid "Оставайтесь у лестницы до приезда бригады."
+msgstr "Stay by the stairs until the crew arrives."
+
+msgid "Хорошо, я подожду на первом этаже. Спасибо вам большое!"
+msgstr "All right, I'll wait on the ground floor. Thank you so much!"
+
+msgid "На Эш-авеню, 6, на втором этаже погас свет. В квартирах всё работает. У нас пожилые соседи, а лестницу совсем не видно, это может плохо закончиться..."
+msgstr "The second-floor lights at 6 Ash Avenue went out. The apartments still have power. Some of our neighbors are elderly, and you can't see the stairs at all. Someone could get hurt..."
+
+msgid "Свет на площадке снова горит. Спасибо, диспетчер!"
+msgstr "The landing lights are back on. Thanks, dispatcher!"
+
+msgid "Сможете встретить электриков?"
+msgstr "Can you meet the electricians?"
+
+msgid "Да, подожду бригаду у входа. Пока поищу фонарик. Чёртова проводка, что б её."
+msgstr "Yes, I'll wait by the entrance. I'll look for a flashlight in the meantime. That damn wiring."
+
+msgid "Насчёт других не знаю, но у моей близжайшей соседки на площадке тоже нет воды."
+msgstr "I don't know about the others, but my neighbor right across the landing has no water either."
+
+msgid "Холодной воды нет в двух квартирах на площадке"
+msgstr "Two apartments on the landing have no cold water."
+
+msgid "Сможете встретить сантехников?"
+msgstr "Can you meet the plumbers?"
+
+msgid "Разумеется."
+msgstr "Of course."
+
+msgid "Марта встретит вас и покажет, где её квартира."
+msgstr "Martha will meet you and show you which apartment is hers."
+
+msgid "Да! Только без маслин и с сырной корочкой, ладно?"
+msgstr "Yes! No olives, and a cheese-stuffed crust, okay?"
+
+msgid "Да! Если можно, поставьте мой заказ первым в очереди. ОЧЕНЬ нужна пицца."
+msgstr "Yes! Could you put my order first in the queue? I REALLY need that pizza."
+
+msgid "Милл-стрит, 9. С потолка на лестничной клетке капает. Я подставил ведро, но надолго это не поможет."
+msgstr "9 Mill Street. Water's dripping from the ceiling in the stairwell. I put a bucket under it, but that won't hold for long."
+
+msgid "Диспетчер, у нас тут какая-то ненормальная на Бёрч-стрит, 24! Я шёл домой с работы, как вдруг увидел, что дверь генераторной распахнута. Оказалось, туда залезла бездомная женщина. Я попытался прогнать её, но она накинулась на меня и расцарапала мне лицо. Прошу вызвать специалистов."
+msgstr "Dispatcher, there's a woman going crazy at 24 Birch Street! I was walking home from work and saw the generator shed door wide open. A homeless woman had gotten inside. I tried to get her out, but she lunged at me and scratched my face. Please send someone who can handle this."
+
+msgid "Она всё ещё там?"
+msgstr "Is she still there?"
+
+msgid "Да. Дверь открыта, но к будке я больше не подойду, даже не найдетесь."
+msgstr "Yes. The door is open, but I'm not going anywhere near that shed again, so don't even ask."
+
+msgid "Есть ли ещё пострадавшие?"
+msgstr "Is anyone else hurt?"
+
+msgid "Кажется, нет."
+msgstr "I don't think so."
+
+msgid "деспетчер?? мне 2 бутылки виски на лейк-роуд, 31. зопишите на стчет города!"
+msgstr "dispacher?? i need 2 bottles of whisky at 31 lake road. put it on the city's tab!"
+
+msgid "не. я просто хочу-у-у виски. ну так что?!"
+msgstr "nah. i just wanna get some whiiisky. so what'll it be?!"
+
+msgid "Гроув-стрит, 12. В тамбуре искрит щиток – запах гари уже дошел до улицы."
+msgstr "12 Grove Street. The electrical panel in the entryway is sparking. You can already smell burning from outside."
+
+msgid "Кажется, теперь всё в порядке, спасибо вам!"
+msgstr "Looks like everything's all right now. Thank you!"
+
+msgid "Дежурный по дому вывел жильцов и закрыл вход. Аварийный выезд по этой заявке уже не требуется. На место едут пожарные."
+msgstr "The building attendant got the residents out and closed the entrance. An emergency crew is no longer needed for this call. The fire department is on its way."
+
+msgid "Огня нет, но очень сильно пахнет гарью."
+msgstr "There's no fire, but the smell of burning is very strong."
+
+msgid "Все понемногу выходят оттуда."
+msgstr "People are starting to come out."
+
+msgid "[Фото кювета]"
+msgstr "[Ditch photo]"
+
+msgid "Уэст-стрит, 37, восьмая квартира. В ванной с потолка капает что-то красное... Сверху никого не слышно."
+msgstr "37 West Street, apartment eight. Something red is dripping from the bathroom ceiling... I can't hear anyone upstairs."
+
+msgid "Пятно перестало расти. Сантехники сказали, что наверху опрокинули банку краски. Спасибо за оперативность."
+msgstr "The stain has stopped spreading. The plumbers said someone upstairs knocked over a can of paint. Thanks for getting here so quickly."
+
+msgid "Что вам известно про соседей?"
+msgstr "What do you know about the neighbors?"
+
+msgid "Не слишком много. Знаю, что у них недавно был ремонт. Дома они сейчас или нет, я без понятия."
+msgstr "Not much. I know they just renovated. No idea if they're home right now."
+
+msgid "Тепло вернулось! Спасибо, что прислали людей."
+msgstr "The heat's back! Thanks for sending someone."
+
+msgid "Оук-роуд, 25, очень громкая музыка из двенадцатой! Кажется там собралась компания подростков, и они орут уже второй час. Мне через пару часов вставать на работу, сделайте что-нибудь, прошу!"
+msgstr "25 Oak Road. There's music blasting out of apartment twelve! It sounds like a bunch of teenagers in there, screaming for two hours now. I have to get up for work in a couple of hours. Please do something!"
+
+msgid "Музыка стихла. Подростки разбежались ещё до приезда помощи."
+msgstr "The music stopped. The teenagers scattered before help arrived."
+
+msgid "Я не видела. В подъезд вышел парень, его шатало. Его дружки затащили его обратно."
+msgstr "I didn't see. A guy came out into the stairwell and he was staggering. His friends dragged him back inside."
+
+msgid "Парк-авеню, 8. Из четвёртой квартиры несёт гарью. Похоже на жжёную кожу. Я пыталась достучаться, но мне никто не открыл."
+msgstr "8 Park Avenue. There's a burning smell coming from apartment four. It smells like burned skin. I knocked, but no one opened the door."
+
+msgid "Дыма нет, но там как будто бы жужжит вода. А ещё горит свет."
+msgstr "There's no smoke, but there's a sound like running water. The lights are on too."
+
+msgid "Кто-нибудь отзывается?"
+msgstr "Is anyone answering?"
+
+msgid "Я уже сказала, что пыталась достучаться. Нет... никто не отвечает."
+msgstr "I already told you I tried knocking. No... nobody's answering."
+
+msgid "Фонарь снова горит, спасибо."
+msgstr "The outside light is back on, thanks."
+
+msgid "Сантехники всё проверили. Горячая вода снова пошла."
+msgstr "The plumbers checked everything. The hot water's back."
+
+msgid "Квартира сверху"
+msgstr "Upstairs apartment"
+
+msgid "Сосед сверху стучит по батарее"
+msgstr "Upstairs neighbor is banging on the radiator"
+
+msgid "У нас на Милл-стрит, 17, какой-то придурок всю ночь стучит по батарее."
+msgstr "Here at 17 Mill Street, some idiot has been banging on the radiator all night."
+
+msgid "Я передам вашу заявку в полицию."
+msgstr "I'll refer your report to the police."
+
+msgid "Да, это было бы замечательно."
+msgstr "Yes, that would be wonderful."
+
+msgid "Гроув-стрит, 29. На первом этаже гаснут лампы, хотя в квартирах свет есть. "
+msgstr "29 Grove Street. The lights on the ground floor keep going out, even though the apartments still have power."
+
+msgid "Оставайтесь на месте. Кто-нибудь отзывается?"
+msgstr "Stay where you are. Is anyone responding?"
+
+msgid "Нет. Мне кажется, водитель погиб."
+msgstr "No. I think the driver is dead."
+
+msgid "Вы видели момент аварии?"
+msgstr "Did you see the crash happen?"
+
+msgid "Нет. Я вышел на крыльцо, когда услышал грохот. Сразу же решил позвонить вам."
+msgstr "No. I stepped out onto the porch when I heard the crash. I called you right away."
+
+msgid "На том повороте ты выключил радио. Зачем?"
+msgstr "You turned off the radio at that bend. Why?"
+
+msgid "Оук-роуд, 22… тут дым, всё в дыму. Нет, стоп, не надо никого. Зачем я вообще набрал… блин... Она сказала, что выкинет её завтра. Мою дорожку!!!"
+msgstr "22 Oak Road... there's smoke. Smoke everywhere. No, wait, don't send anyone. Why the hell did I call... She said she'd throw it out tomorrow. My treadmill!!!"
+
+msgid "Успокойтесь, пожалуйста. Что произошло?"
+msgstr "Please calm down. What happened?"
+
+msgid "Жена. Она не поднимается... Я просто толкнул её, она ударилась об угол, и всё… Я разлил бензин в коридоре, так будет лучше. О, господи, зачем я всё это говорю? Знаете что? Мне пора!"
+msgstr "My wife. She's not getting up... I just pushed her, she hit the corner, that's all... I poured gasoline in the hallway. It's better this way. Oh God, why am I telling you all this? You know what? I've got to go!"
+
+msgid "Оставайтесь на месте."
+msgstr "Stay where you are."
+
+msgid "Нет. Ни за что! И не смей звонить в полицию. Если ты это сделаешь, я приду за тобой, кусок дерьма."
+msgstr "No. No way! And don't you dare call the police. You do that and I'll come for you, you piece of shit."
+
+msgid "Здравствуйте, это Лена Уолш, Мейпл-стрит, 14. Вы мне недавно помогали с кошкой. Так вот, теперь Плюша пролезла за шкаф в прихожей и перегрызла какой-то провод. В квартире пропал свет."
+msgstr "Hello, this is Lena Walsh, 14 Maple Street. You helped me with my cat recently. Well, Plush got behind the hall cupboard and chewed through some wire. Now the apartment has no power."
+
+msgid "Вы в порядке? Плюша не пострадала?"
+msgstr "Are you all right? Is Plush hurt?"
+
+msgid "Сидит под кроватью, усы опалила, но жива. Негодница. А вот от розетки за шкафом пахнет гарью."
+msgstr "She's under the bed. Singed whiskers, but she's alive, the little menace. There's a burning smell coming from the outlet behind the cupboard."
+
+msgid "Кошка перегрызла провод за шкафом в прихожей, пахнет гарью, а пробки выбило."
+msgstr "The cat chewed through a wire behind the hall cupboard. It smells of burning and the breaker tripped."
+
+msgid "Здравствуйте, я Гарри с Элм-стрит, 9, четвёртая квартира. Старушка сверху опять нас топит — уже не в первый раз. По стене в кухне течёт вода. Пришлите сантехников или... не знаю... кого угодно. Хоть службу по контролю за старыми маразматиками, блин!"
+msgstr "Hello, this is Harry at 9 Elm Street, apartment four. The old lady upstairs is flooding us again. It's not the first time. Water's running down the kitchen wall. Send the plumbers or... I don't know... anyone. The damn senile-neighbor patrol, for all I care!"
+
+msgid "Пайн-стрит, 31, второй этаж. Тут какой-то мужик пытался затащить КОНЯ по лестнице к себе в квартиру. Но тот дёрнулся и снёс электрощиток на площадке."
+msgstr "31 Pine Street, second floor. Some guy tried to drag a HORSE upstairs to his apartment. It bolted and smashed the electrical panel on the landing."
+
+msgid "Щиток починили, да будет свет!"
+msgstr "We fixed the panel. Let there be light!"
+
+msgid "Да, кажется, он фермер, но снимает здесь квартиру. Приезжает раз в месяц отдохнуть от семьи. Сейчас пьяный в стельку, орёт на коня в коридоре."
+msgstr "Yeah, I think he's a farmer, but he rents a place here. Comes in once a month to get away from his family. Right now he's drunk out of his mind, yelling at the horse in the hallway."
+
+msgid "Есть ли признаки возгорания?"
+msgstr "Are there any signs of fire?"
+
+msgid "Нет. Просто отключился свет."
+msgstr "No. The power just went out."

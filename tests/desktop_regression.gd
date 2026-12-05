@@ -109,7 +109,7 @@ func _check_light_rendering(material: ShaderMaterial, beam: Vector4) -> void:
 
 func _stress(ui: DispatchDesktop) -> void:
 	ui._notifications._mark_all_read()
-	var apps := ["Dispatch", "Directory", "Shift Log", "Police Line", "Cameras", "Shop"]
+	var apps := ["Dispatch", "Monitoring", "Shift Log", "Police Line", "Cameras", "Shop"]
 	var durations: Array[float] = []
 	for index in 240:
 		var start := Time.get_ticks_usec()
@@ -401,8 +401,9 @@ func _police_links() -> void:
 	Engine.time_scale = 6.0
 	await create_timer(8.4).timeout
 	Engine.time_scale = speed
+	var expected_status := L10n.t("Рапорт %s. Статус: %s.") % [ids[0], TranslationServer.translate("Sent")]
 	var status_reply := session.police_messages.filter(func(message: Dictionary) -> bool:
-		return message.text.begins_with(L10n.t("Рапорт PL-001."))
+		return message.text == expected_status
 	)
 	_require(status_reply.size() == 1 and status_reply[0].get("case_id") == ids[0],
 		"A queued status answer must keep its earlier case when a second report arrives")
@@ -420,7 +421,7 @@ func _police_links() -> void:
 		message.erase("case_id")
 	var restored := DispatchSession.new()
 	restored.restore(saved.session)
-	var legacy_reply := restored.police_messages.filter(func(message: Dictionary) -> bool: return message.text.begins_with("PL-002 ·"))
+	var legacy_reply := restored.police_messages.filter(func(message: Dictionary) -> bool: return message.text.begins_with(ids[1] + " ·"))
 	_require(not legacy_reply.is_empty() and legacy_reply.all(func(message: Dictionary) -> bool: return message.get("case_id") == ids[1]),
 		"Reports and replies in older saves must recover links from the stored report ID")
 	ui.stop_audio()
@@ -588,9 +589,11 @@ func _camera_upgrades_and_door_alarm() -> void:
 		"The warning bar must show the remaining reaction time")
 	ui._stand_button.pressed.emit()
 	ui._move_in_room("office_door")
-	_require(ui._door_alarm_hint.text == L10n.t("Жди у двери: когда начнут ломиться, держи её."), "Alarm should tell the player to wait at the door")
+	_require(ui._door_alarm_hint.text == L10n.t("Жди у двери: если начнут ломиться, держи её."), "Alarm should tell the player to wait at the door")
 	ui.session.advance_minutes(NightThree.OFFICE_MINUTES - 2)
-	_require(night.siege_active and ui._office_view.hold.is_visible_in_tree() and ui._door_alarm_hint.text.contains(L10n.t("Держи дверь")),
+	var hold_hint := L10n.t("Держи дверь: тапай как можно чаще.") if TouchUI.active() \
+		else L10n.t("Держи дверь: жми %s или тапай.") % DispatchDesktop.DesktopKeys.key_name(KeyBindings.key("door_hold"))
+	_require(night.siege_active and ui._office_view.hold.is_visible_in_tree() and ui._door_alarm_hint.text == hold_hint,
 		"The break-in must start the hold minigame at the door")
 	var steps := 0
 	while night.siege_active and steps < 1000:

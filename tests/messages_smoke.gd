@@ -187,7 +187,8 @@ func _one_message_at_a_time() -> void:
 	# Callers: a second question waits until the first one is answered (chat and quick questions).
 	var asked := func() -> int:
 		return session.case_by_id(case_id).messages.filter(func(message: Dictionary) -> bool: return message.role == "Dispatcher").size()
-	var keys: Array = NightOne.CAT_QUESTIONS.keys()
+	var cat_q: Dictionary = ui.night._cat_questions()
+	var keys: Array = cat_q.keys()
 	ui.night.ask_cat(case_id, keys[0])
 	var after_question: int = asked.call()
 	_require(replies.thread_busy("case/" + case_id), "Lena must be answering the first question")
@@ -200,16 +201,16 @@ func _one_message_at_a_time() -> void:
 	await process_frame
 	await process_frame
 	var question_buttons := ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
-		return button.text == NightOne.CAT_QUESTIONS[keys[1]][0])
+		return button.text == cat_q[keys[1]][0])
 	_require(not question_buttons.is_empty() and question_buttons.all(func(button: Button) -> bool: return button.disabled),
 		"Quick questions must wait while the caller is typing")
 	await _wait_until(func() -> bool: return not replies.thread_busy("case/" + case_id), 6.0, "Lena must answer")
 	await process_frame
 	question_buttons = ui.page.find_children("*", "Button", true, false).filter(func(button: Button) -> bool:
-		return button.text == NightOne.CAT_QUESTIONS[keys[1]][0])
+		return button.text == cat_q[keys[1]][0])
 	_require(not question_buttons.is_empty() and not question_buttons[0].disabled, "Quick questions come back after the answer")
-	for key: String in NightOne.CAT_QUESTIONS:
-		session.add_case_message(case_id, "Resident", NightOne.CAT_QUESTIONS[key][1])
+	for key: String in cat_q:
+		session.add_case_message(case_id, "Resident", cat_q[key][1])
 	await _wait_until(func() -> bool: return not replies.thread_busy("case/" + case_id), 6.0, "Lena must finish typing")
 	_require(session.assign_crew(case_id, "Plumbing 01"), "Plumbing 01 must take Lena's case")
 	await process_frame
@@ -279,13 +280,9 @@ func _journal_links() -> void:
 		func(label: RichTextLabel) -> String: return label.text)
 	var joined := "\n".join(texts)
 	_require(joined.contains("[url=case:%s]" % case_id), "The log entry must link its case")
-	_require(joined.contains("[url=address:"), "The log entry must link the case address")
 	_require(joined.contains("[url=crew:Plumbing 01]"), "The log entry must link the crew")
 	_require(joined.contains("[url=log:"), "The log entry must link the rest of the case timeline")
 	_require(JournalView.escape("[b]x") == "[lb]b]x", "Player-visible text must not be read as BBCode")
 	ui.apps._log_link("crew:Plumbing 01")
 	_require(ui.apps.selected_crew == "Plumbing 01", "A crew link must open that crew's chat")
-	var address: String = session.case_by_id(case_id).address_id
-	ui.apps._log_link("address:" + address)
-	_require(ui.apps.selected_address == address, "An address link must open it in the directory")
 	await _finish(ui)

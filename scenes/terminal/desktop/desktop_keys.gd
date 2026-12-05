@@ -13,7 +13,7 @@ extends RefCounted
 ##   Room buttons are tagged with their action (see `tag`): Q* / E* / R* at the door, F* holds the door,
 ##   F* works the generator starter and the coffee machine. A focused button never fires on Space.
 
-const APP_ORDER: Array[String] = ["Dispatch", "Crews", "Directory", "Shift Log", "Police Line", "Cameras", "Monitoring", "Shop"]
+const APP_ORDER: Array[String] = ["Dispatch", "Crews", "Police Line", "Cameras", "Monitoring", "Shop"]
 const HOTKEY_META := &"hotkey"
 
 var _desktop: DispatchDesktop

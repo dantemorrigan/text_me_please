@@ -60,6 +60,7 @@ func _open() -> void:
 	view.history = history
 	view.room_requested.connect(_walk_to)
 	view.app_requested.connect(d.open_app)
+	view.load_reset.connect(d.audio.play_cue.bind("relay_tick"))
 	view.camera_requested.connect(func(index: int) -> void:
 		d.surveillance.select(index)
 		d.open_app("Cameras")

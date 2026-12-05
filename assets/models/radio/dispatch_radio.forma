@@ -1,0 +1,127 @@
+units("mm")
+
+# Text Me Please — 1990s Dispatch Desktop Radio Transceiver
+# Front face is -Y, Up is +Z. Knobs & switch are separate named parts for Godot animation.
+
+# 1. Rubber feet (z0 = 0..6)
+_foot = cyl(10, 6, segs=20, z0=0)
+feet = _foot | move(-106, -54, 0)
+  | add(_foot | move(106, -54, 0))
+  | add(_foot | move(-106, 54, 0))
+  | add(_foot | move(106, 54, 0))
+  | mat("rubber_feet", color=(0.08, 0.08, 0.09), metallic=0.0, roughness=0.88)
+
+# 2. Main steel housing (260 x 150 x 104, z0 = 5..109)
+_front_recess = box(242, 16, 88) | move(0, -73, 57)
+_side_slot = box(14, 56, 3.5)
+chassis = box(260, 150, 104, z0=5)
+  | bevel(vertical, 6, segs=3)
+  | bevel(top_rim, 3, segs=2)
+  | cut(_front_recess)
+  | cut(_side_slot, at=[(-128, 8, 36), (-128, 8, 46), (-128, 8, 56), (-128, 8, 66), (-128, 8, 76),
+                        (128, 8, 36), (128, 8, 46), (128, 8, 56), (128, 8, 66), (128, 8, 76)])
+  | mat("olive_steel", color=(0.15, 0.19, 0.16), metallic=0.55, roughness=0.46)
+
+# 3. Recessed front control faceplate (y = -72..-66)
+_spk_slot = box(66, 14, 3.2)
+_lcd_cut = box(96, 14, 36) | move(-6, -69, 73)
+faceplate = box(242, 6, 88) | move(0, -69, 57)
+  | cut(_lcd_cut)
+  | cut(_spk_slot, at=[(-82, -69, 34), (-82, -69, 42), (-82, -69, 50), (-82, -69, 58),
+                       (-82, -69, 66), (-82, -69, 74), (-82, -69, 82)])
+  | mat("dark_panel", color=(0.10, 0.12, 0.11), metallic=0.35, roughness=0.58)
+
+# Dark acoustic backing behind speaker grille
+speaker_mesh = box(72, 4, 62) | move(-82, -65, 58)
+  | mat("speaker_cloth", color=(0.04, 0.05, 0.05), metallic=0.0, roughness=0.95)
+
+# 4. Phosphor-green frequency LCD screen & bezel
+_frame_outer = box(104, 5, 44) | move(-6, -72.5, 73)
+_frame_inner = box(94, 10, 34) | move(-6, -72.5, 73)
+screen_frame = _frame_outer | cut(_frame_inner)
+  | mat("bezel_trim", color=(0.20, 0.23, 0.21), metallic=0.4, roughness=0.4)
+
+screen_lcd = box(94, 4, 34) | move(-6, -68.5, 73)
+  | mat("crt_lcd_green", color=(0.14, 0.68, 0.36), metallic=0.05, roughness=0.18,
+        emissive=(0.18, 0.88, 0.44), emissive_strength=1.55)
+
+# Glowing signal bars inside screen recess (retro S-meter ticks)
+_bar = box(5, 2, 7)
+screen_bars = _bar | move(-42, -70.8, 63)
+  | add(_bar | move(-34, -70.8, 63))
+  | add(_bar | move(-26, -70.8, 63))
+  | add(_bar | move(-18, -70.8, 63))
+  | add(_bar | move(-10, -70.8, 63))
+  | mat("lcd_bars", color=(0.65, 1.0, 0.72), metallic=0.0, roughness=0.2,
+        emissive=(0.55, 1.0, 0.65), emissive_strength=2.2)
+
+# Status LEDs (TX amber, RX green)
+led_rx = cyl(2.6, 5, segs=16) | rot(90, 0, 0) | move(52, -72, 86)
+  | mat("led_green", color=(0.2, 0.95, 0.4), metallic=0.0, roughness=0.15,
+        emissive=(0.2, 1.0, 0.45), emissive_strength=2.4)
+
+led_tx = cyl(2.6, 5, segs=16) | rot(90, 0, 0) | move(52, -72, 74)
+  | mat("led_amber", color=(1.0, 0.65, 0.15), metallic=0.0, roughness=0.15,
+        emissive=(1.0, 0.62, 0.12), emissive_strength=2.2)
+
+# 5. Row of 5 retro tactile channel/mode buttons under the LCD
+_btn = box(14, 9, 10)
+buttons = _btn | move(-42, -74, 42)
+  | add(_btn | move(-24, -74, 42))
+  | add(_btn | move(-6, -74, 42))
+  | add(_btn | move(12, -74, 42))
+  | add(_btn | move(30, -74, 42))
+  | mat("keycap_grey", color=(0.30, 0.33, 0.30), metallic=0.15, roughness=0.55)
+
+# Red power rocker switch (separate part)
+power_switch = box(14, 10, 14) | move(-42, -74, 24)
+  | mat("switch_red", color=(0.76, 0.18, 0.16), metallic=0.1, roughness=0.4)
+
+# 6. Rotatable Tuning Dial (large knurled knob — separate part!)
+def knurl_pts(n, r, y) = [(r * cos(2 * pi * i / n), y, r * sin(2 * pi * i / n)) for i in range(n)]
+_t_body = cyl(21, 18, segs=32) | rot(90, 0, 0)
+_t_groove = cyl(2.2, 16, segs=10) | rot(90, 0, 0)
+_t_cap = cyl(17, 4, segs=32) | rot(90, 0, 0) | move(0, -9, 0)
+_t_notch = box(3, 5, 11) | move(0, -10.5, 9)
+knob_tuning = _t_body
+  | cut(_t_groove, at=knurl_pts(18, 21.2, -1))
+  | add(_t_cap)
+  | add(_t_notch)
+  | move(90, -78, 66)
+  | mat("knob_steel", color=(0.24, 0.27, 0.26), metallic=0.72, roughness=0.34)
+
+# 7. Rotatable Volume Knob (separate part!)
+_s_body = cyl(10.5, 15, segs=24) | rot(90, 0, 0)
+_s_rib = box(2.6, 15, 7) | move(0, -1, 7)
+knob_volume = _s_body | add(_s_rib) | move(72, -77, 29)
+  | mat("knob_matte", color=(0.14, 0.15, 0.16), metallic=0.25, roughness=0.5)
+
+# 8. Rotatable Squelch / Frequency Fine Knob (separate part!)
+knob_squelch = _s_body | add(_s_rib) | move(104, -77, 29)
+  | mat("knob_matte", color=(0.14, 0.15, 0.16), metallic=0.25, roughness=0.5)
+
+# 9. Mic jack socket on lower front-left
+_jack_outer = cyl(7, 5, segs=20) | rot(90, 0, 0) | move(-18, -73, 24)
+_jack_hole = cyl(3.8, 12, segs=16) | rot(90, 0, 0) | move(-18, -73, 24)
+mic_jack = _jack_outer | cut(_jack_hole)
+  | mat("chrome_trim", color=(0.75, 0.78, 0.80), metallic=0.92, roughness=0.22)
+
+# 10. Top rugged carrying handle
+_h_left = cyl(4.5, 22, segs=16, z0=107) | move(-78, 4, 0)
+_h_right = cyl(4.5, 22, segs=16, z0=107) | move(78, 4, 0)
+_h_bar = cyl(5.5, 166, segs=16) | rot(0, 90, 0) | move(0, 4, 128)
+handle = _h_left | add(_h_right) | add(_h_bar)
+  | mat("handle_dark", color=(0.11, 0.12, 0.12), metallic=0.45, roughness=0.55)
+
+# 11. Telescopic chrome antenna (swivel base + tilted whip + tip ball)
+antenna_base = cyl(9, 14, segs=20, z0=107) | move(102, 46, 0)
+  | mat("bezel_trim", color=(0.20, 0.23, 0.21), metallic=0.5, roughness=0.4)
+
+_rod1 = cyl(3.2, 65, segs=14, z0=0)
+_rod2 = cyl(2.2, 65, segs=14, z0=62)
+_rod3 = cyl(1.4, 58, segs=12, z0=124)
+_tip = sphere(3.2, segs=14) | move(0, 0, 182)
+antenna_rod = _rod1 | add(_rod2) | add(_rod3) | add(_tip)
+  | rot(0, 14, 0)
+  | move(102, 46, 118)
+  | mat("chrome_antenna", color=(0.82, 0.85, 0.88), metallic=0.95, roughness=0.18)

@@ -58,10 +58,10 @@ const _CALLS_RU := [
 	{"id": BURNING, "minute": 183, "name": "Мэй Фишер", "avatar": "feminine", "address": "park-8",
 		"street": "Парк-авеню, 8", "unit": "Квартира 4", "issue": "Запах гари из квартиры",
 		"phone": true, "voice": "female", "crew": "Electric 01", "police": true,
-		"priority": "urgent", "window": 53,
+		"priority": "urgent", "window": 65,
 		"text": "Парк-авеню, 8. От четвёртой квартиры несёт гарью. Похоже на жжёную кожу. Я стучала. Он обычно открывает сразу.",
 		"expiry": "Соседи дозвонились в экстренную службу сами. Мужчину нашли погибшим в ванной."},
-	{"id": "n3-hall", "minute": 301, "name": "Нил Беннет", "avatar": "masculine", "address": "birch-19",
+	{"id": "n3-hall", "minute": 290, "name": "Нил Беннет", "avatar": "masculine", "address": "birch-19",
 		"street": "Бёрч-стрит, 19", "unit": "Второй этаж", "issue": "Выбивает свет на площадке", "crew": "Electric 01",
 		"text": "На Бёрч-стрит, 19, свет на площадке то загорается, то гаснет. В квартирах всё в порядке.",
 		"done": "Освещение починили. Больше не мигает."},
@@ -136,6 +136,8 @@ var _blow_index := 0
 
 
 func briefing() -> Array:
+	if StoryData.has_override(3):
+		return StoryData.briefing_for(3)
 	return SAFETY_BRIEF
 
 
@@ -144,11 +146,14 @@ func locks_overheat() -> bool:
 
 
 func first_case_minute() -> int:
+	if StoryData.has_override(3):
+		var list := StoryData.incidents_for(3)
+		return int(list[0].get("minute", 61)) if not list.is_empty() else 61
 	return 61
 
 
 func incidents() -> Array:
-	var events := CALLS + carried_cases
+	var events := (StoryData.incidents_for(3) if StoryData.has_override(3) else CALLS) + carried_cases
 	for event: Dictionary in LEGACY_CALLS:
 		if session.incoming.has(event.id):
 			events.append(event)
@@ -156,6 +161,10 @@ func incidents() -> Array:
 
 
 func resident_questions(source_id: String) -> Array:
+	if StoryData.has_override(3):
+		var qs := StoryData.questions_for(3)
+		if qs.has(source_id):
+			return qs[source_id]
 	return QUESTIONS_NIGHT_THREE.get(source_id, super.resident_questions(source_id))
 
 
@@ -221,6 +230,10 @@ func visitor_at_office_door() -> bool:
 
 
 func _scenario_tick(now: int) -> void:
+	_tick_night_three(now)
+
+
+func _tick_night_three(now: int) -> void:
 	_check_line_load(now)
 	if (recovery_at != -1 and now >= recovery_at) or (fallback_at != -1 and now >= fallback_at):
 		_restore_power()
@@ -228,7 +241,7 @@ func _scenario_tick(now: int) -> void:
 			and shop.equipment_status("camera", "camera_03") == "installed":
 		_stairs_warning()
 	if automatic_story and can_start_false_delivery(now) and courier_until == -1 and office_until == -1:
-		_start_courier(now)
+		_start_scheduled_courier(now)
 	if automatic_story and now >= knock_minute() and silhouette == Silhouette.ABSENT:
 		_start_silhouette()
 	if entrance_police_at != -1 and now >= entrance_police_at:
@@ -274,7 +287,16 @@ func _start_silhouette() -> void:
 	session.notice.emit("Cameras", "channel/1", L10n.t("Стук в дверь диспетчерской"), L10n.t("Кто-то стучит. Проверь камеру 02 или глазок."))
 
 
+## FNAF-style early warning: before a threat reaches the entrance or corridor, a figure appears on Camera 03.
+func stairs_threat_active() -> bool:
+	if not automatic_story or session.is_ended() or courier_until != -1 or office_until != -1:
+		return false
+	var target := courier_minute()
+	return target < DispatchSession.SHIFT_END and session.minute >= target - 6 and session.minute < target
+
+
 func _stairs_warning() -> void:
+	visitor_changed.emit(2, true)
 	session.notice.emit("Cameras", "channel/2", L10n.t("Движение на служебной лестнице"), L10n.t("Кто-то спускается к наружному входу. Проверь камеру 01."))
 
 
@@ -393,7 +415,12 @@ func false_delivery_verdict() -> String:
 	return L10n.t("Заказов в пути нет")
 
 
+func _start_scheduled_courier(now: int) -> void:
+	_start_courier(now)
+
+
 func _start_courier(now: int, _test_appearance: String = "") -> void:
+	scene_events.erase("courier_tried_locked")
 	_courier_pried_street = false
 	# Only one man stands at the door: a real courier already waiting is sent around the block.
 	var waiting_order := shop.entrance_order()

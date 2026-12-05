@@ -35,7 +35,7 @@ func show_handoff(animate_failure: bool = true) -> void:
 func show_demo_end() -> void:
 	var d := _desktop
 	if d.night == null or not d.night.summary_ready or d.night.failed() \
-			or d.shop_account.shift < ShopAccount.LAST_CAMPAIGN_SHIFT or is_instance_valid(d.get_node_or_null("DemoEnd")):
+			or d.shop_account.shift < ShopAccount.campaign_length() or is_instance_valid(d.get_node_or_null("DemoEnd")):
 		return
 	d._close_dialog(false)
 	d._notifications.close_center()
@@ -59,7 +59,8 @@ func show_demo_end() -> void:
 	logo.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	logo.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	card.add_child(logo)
-	var stamp := TerminalUI.timestamp(card, tr("SESSION CLOSED · 06:00 AM · SHIFT 4 OF 4"))
+	var stamp := TerminalUI.timestamp(card, tr("SESSION CLOSED · %s · SHIFT %d OF %d") % [
+		d.session.time_label(), d.shop_account.shift, ShopAccount.campaign_length()])
 	stamp.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var title := TerminalUI.label(card, tr("End of Demo"), 34, true)
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER

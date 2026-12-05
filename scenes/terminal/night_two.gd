@@ -64,9 +64,9 @@ const _CASES_RU := [
 	{"id": FALSE_CALL, "minute": 202, "name": "Тед Уокер", "avatar": "masculine", "address": "lake-31",
 		"street": "Лейк-роуд, 31", "unit": "Квартира 1", "issue": "Запрос доставки алкоголя", "success_resolution": "false_call_declined",
 		"text": "Диспетчер? Мне две бутылки виски на Лейк-роуд, 31. Запишите на счёт города. Я тут постоянный клиент."},
-	{"id": SPARKS, "minute": 304, "name": "Нора Белл", "avatar": "feminine", "address": "grove-12",
+	{"id": SPARKS, "minute": 284, "name": "Нора Белл", "avatar": "feminine", "address": "grove-12",
 		"street": "Гроув-стрит, 12", "unit": "Тамбур у входа", "voice": "female",
-		"issue": "Щиток искрит в тамбуре", "priority": "urgent", "window": 39, "crew": "Electric 01",
+		"issue": "Щиток искрит в тамбуре", "priority": "urgent", "window": 40, "crew": "Electric 01",
 		"text": "Гроув-стрит, 12. В тамбуре искрит щиток. Я стою снаружи, в холле ещё кто-то есть. Запах гари уже дошел до улицы.",
 		"done": "Искры прекратились. Электрики проверили тамбур. Из холла все вышли.",
 		"expiry": "Дежурный здания вывел жильцов и закрыл вход. Аварийный выезд по этой заявке уже не нужен."},
@@ -154,18 +154,29 @@ var line_waiting := 0
 
 
 func briefing() -> Array:
+	if StoryData.has_override(2):
+		return StoryData.briefing_for(2)
 	return TRAINING
 
 
 func incidents() -> Array:
+	if StoryData.has_override(2):
+		return StoryData.incidents_for(2) + carried_cases
 	return CASES + carried_cases
 
 
 func first_case_minute() -> int:
+	if StoryData.has_override(2):
+		var list := StoryData.incidents_for(2)
+		return int(list[0].get("minute", 48)) if not list.is_empty() else 48
 	return 48
 
 
 func resident_questions(source_id: String) -> Array:
+	if StoryData.has_override(2):
+		var qs := StoryData.questions_for(2)
+		if qs.has(source_id):
+			return qs[source_id]
 	return QUESTIONS.get(source_id, super.resident_questions(source_id))
 
 
@@ -284,7 +295,7 @@ func _scenario_tick(now: int) -> void:
 			outcomes[PIZZA] = false
 			session.add_police_message("Police Desk", PIZZA_LOST, pizza.id)
 			session.settle_case(pizza.id, "expired")
-	if automatic_story and now == 318:
+	if automatic_story and now == 304:
 		var sparks := _record_for(SPARKS)
 		if sparks.get("status") == "Open":
 			session.receive_chat(SPARKS, {}, L10n.t("Я обошла дом и постучала соседям в окна. Они выходят через задний подъезд. У главного всё ещё искрит."))
@@ -385,7 +396,7 @@ func _check_line_load(now: int) -> void:
 		scene_events.erase("generator_queue_unresolved")
 		if automatic_story and not scene_events.has("outage") and not scene_events.has("generator_reset_at"):
 			if now == GENERATOR_WARNING_MINUTE:
-				session.notice.emit("Dispatch", "generator", L10n.t("Генератор теряет стабильность"), L10n.t("Нагрузка достигла 90% при свободной линии. Сброс доступен внизу."))
+				session.notice.emit("Dispatch", "generator", L10n.t("Генератор теряет стабильность"), L10n.t("Нагрузка достигла 90% при свободной линии. Сброс доступен в «Мониторинге»."))
 			elif now >= SCHEDULED_OUTAGE_MINUTE:
 				_start_outage("generator")
 		return
@@ -753,7 +764,7 @@ func _score_false_call(case_id: String) -> void:
 func _finish_substation_police(case_id: String) -> void:
 	session.settle_case(case_id, "resolved")
 	var details := {"name": L10n.t("Служебная проверка"), "unit": L10n.t("Будка за домом"), "priority": "shift",
-		"reported_address_id": "birch-24", "reported_address": L10n.t("Бёрч-стрит, 24"), "target_address_id": "birch-24"}
+		"reported_address_id": "birch-24", "target_address_id": "birch-24"}
 	if session.open_service_case(SUBSTATION_CHECK, details, SUBSTATION_TASK):
 		var check_id: String = session.incoming[SUBSTATION_CHECK].case_id
 		session.add_case_message(check_id, "System", L10n.t("Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."))

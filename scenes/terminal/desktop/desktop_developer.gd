@@ -46,7 +46,8 @@ func clock_tools(body: VBoxContainer) -> void:
 		for event: Dictionary in night.incidents():
 			checkpoints[event.minute] = event.issue
 		checkpoints.merge(night.checkpoints())
-		checkpoints[NightOne.DEBRIEF_MINUTE] = L10n.t("Звонок начальника перед концом смены")
+		if night.has_boss_debrief():
+			checkpoints[night.debrief_minute()] = L10n.t("Звонок начальника перед концом смены")
 	var minutes := checkpoints.keys()
 	minutes.sort()
 	var jump_row := TerminalUI.row(body, 8)

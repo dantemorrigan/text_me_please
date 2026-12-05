@@ -324,7 +324,7 @@ func _play_shift_intro(number: int, new_night: bool, test_shift: bool = false) -
 	line.hide()
 	card.visible = new_night
 	if new_night:
-		night_number.text = L10n.t("Тестовая смена") if test_shift else tr("Night %d") % number
+		night_number.text = ("%s · %s" % [L10n.t("Тестовая смена"), tr("Night %d") % number]) if test_shift else tr("Night %d") % number
 		card.modulate.a = 0.0
 		var title := create_tween().set_trans(Tween.TRANS_SINE)
 		title.tween_property(card, "modulate:a", 1.0, 0.18)
@@ -358,7 +358,7 @@ func _play_shift_intro(number: int, new_night: bool, test_shift: bool = false) -
 
 func _start_next_night() -> void:
 	if (_starting_shift or not is_instance_valid(desktop) or not desktop.night.summary_ready or desktop.night.failed()
-			or desktop.shop_account.shift >= ShopAccount.LAST_CAMPAIGN_SHIFT):
+			or desktop.shop_account.shift >= ShopAccount.campaign_length()):
 		return
 	var account := desktop.shop_account
 	var angry := desktop.personal_inbox.answered_angry()
@@ -385,7 +385,7 @@ func _restart_night() -> void:
 
 func _start_developer_night(number: int, automatic: bool, queues: Dictionary) -> void:
 	if _starting_shift or not is_instance_valid(desktop) or not desktop._developer_available() \
-			or number < 1 or number > ShopAccount.LAST_CAMPAIGN_SHIFT:
+			or number < 1 or number > ShopAccount.campaign_length():
 		return
 	desktop.save_automatically()
 	_discard_desktop()

@@ -126,7 +126,7 @@ func flush() -> void:
 
 
 func focus_first() -> void:
-	if is_instance_valid(_first_focus):
+	if is_instance_valid(_first_focus) and _first_focus.is_inside_tree():
 		_first_focus.grab_focus()
 
 
@@ -160,6 +160,7 @@ func _pin_rect() -> void:
 
 func _clear() -> void:
 	_pin_rect.call_deferred()
+	_capture = ""
 	_status = null
 	_first_focus = null
 	for child in get_children():
@@ -213,7 +214,12 @@ static func tabs() -> Array:
 func show_tab(key: String) -> void:
 	if not _pages.has(key):
 		key = TABS[0][0]
+	var had_capture := key != "keys" and not _capture.is_empty()
 	tab = key
+	if had_capture:
+		_capture = ""
+		_rebuild_keys("")
+		return
 	var focus := get_viewport().gui_get_focus_owner() if is_inside_tree() else null
 	if focus != null and focus != _tab_buttons[key] and _tab_buttons.values().has(focus):
 		(_tab_buttons[key] as Button).grab_focus()
@@ -328,7 +334,7 @@ func _build_keys() -> void:
 		what.clip_text = true
 		var caption := tr("Press a key… (Esc: cancel)") if _capture == id else KeyBindings.key_name(KeyBindings.key(id))
 		var key := _button(line, caption, _start_capture.bind(id))
-		key.custom_minimum_size = Vector2(size * 9.0, height)
+		key.custom_minimum_size = Vector2(size * (16.5 if _capture == id else 9.0), height)
 		key.add_theme_font_size_override("font_size", size)
 		key.alignment = HORIZONTAL_ALIGNMENT_CENTER
 		key.set_meta("setting", "key_" + id)
@@ -577,6 +583,8 @@ func _on_slider_input(event: InputEvent, slider: HSlider) -> void:
 
 
 func _focus_button_with_meta(setting: String) -> void:
+	if setting.is_empty():
+		return
 	for control: Control in find_children("*", "Control", true, false):
 		if str(control.get_meta("setting", "")) == setting:
 			control.grab_focus()

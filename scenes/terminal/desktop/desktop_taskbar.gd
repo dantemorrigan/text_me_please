@@ -29,7 +29,6 @@ var shortcuts: Dictionary[String, Button] = {}
 const APP_ACCENTS := {
 	"Dispatch": Color("#78e89a"),
 	"Crews": Color("#f5b858"),
-	"Directory": Color("#e8d084"),
 	"Shift Log": Color("#c5a8f5"),
 	"Police Line": Color("#6cb6ff"),
 	"Cameras": Color("#5ee2e2"),
@@ -41,7 +40,6 @@ const APP_FIRST_NIGHT := {"Police Line": 2, "Shop": 2, "Monitoring": 2}
 var needs_gauge: NeedsGauge
 
 var _desktop: DispatchDesktop
-var _workspace_button: Button
 var _slots_width := 0.0
 var _apps: Array[String] = []
 ## "Show desktop" at the right end of the taskbar; remembers what it hid so a second press restores it.
@@ -121,7 +119,7 @@ func _build_launcher() -> void:
 	d.launcher = TerminalUI.column(d.base, 8)
 	TerminalUI.place(d.launcher, 34, 104, 218, 325)
 	for app: String in DispatchDesktop.APP_ICONS:
-		if app == "End of Shift":
+		if app in ["End of Shift", "Shift Log"]:
 			continue
 		var shortcut := d._button(d.launcher, d.tr(app), d.open_app.bind(app), "", DispatchDesktop.APP_ICONS[app], 46, 24)
 		shortcut.alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -305,11 +303,6 @@ func build_system_menu() -> void:
 	var d := _desktop
 	d.main_popup = TerminalUI.panel(d.base, "system_menu", 8, 6)
 	var items := TerminalUI.column(d.main_popup, 3)
-	var pause := d._button(items, d.tr("Pause"), d.request_pause, "", "pause", 29)
-	pause.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_workspace_button = d._button(items, d.tr("Desktop"), show_workspace, "", "desktop", 29)
-	_workspace_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	_workspace_button.hide()
 	var wallpaper_button := d._button(items, d.tr("Wallpaper…"), d._open_dialog.bind("wallpaper", {}), "", "wallpaper")
 	wallpaper_button.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	snake_button = d._button(items, d.tr("Snake"), d._open_dialog.bind("snake", {}), "", "snake", 29)
@@ -327,8 +320,6 @@ func build_system_menu() -> void:
 		developer_item.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	var title := d._button(items, d.tr("Return to Title…"), d._open_dialog.bind("title", {}), "", "home")
 	title.alignment = HORIZONTAL_ALIGNMENT_LEFT
-	var off := d._button(items, d.tr("Shut Down…"), d._open_dialog.bind("shutdown", {}), "", "power")
-	off.alignment = HORIZONTAL_ALIGNMENT_LEFT
 	d.main_popup.minimum_size_changed.connect(position_system_menu, CONNECT_DEFERRED)
 	d.main_popup.visibility_changed.connect(func() -> void:
 		var tbtn := d.main_popup.find_child("StartMenuTutorial", true, false) as Button
@@ -514,18 +505,17 @@ func update_line_status() -> void:
 func toggle_main() -> void:
 	var d := _desktop
 	d._notifications.close_center()
-	_workspace_button.visible = not d.active_app.is_empty()
 	snake_button.disabled = d._call_panel.visible
 	snake_button.tooltip_text = d.tr("Minimize the call window to open the game.") if snake_button.disabled else ""
 	position_system_menu()
 	d.main_popup.visible = not d.main_popup.visible
 	if d.main_popup.visible:
+		d.main_button.release_focus()
 		for item: Control in d.main_popup.get_child(0).get_children():
-			if item.visible:
-				item.grab_focus()
-				break
+			if item.has_focus():
+				item.release_focus()
 	else:
-		d.main_button.grab_focus()
+		d.main_button.release_focus()
 
 
 func _notification_tasks() -> Array[String]:

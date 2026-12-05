@@ -1,0 +1,225 @@
+{
+  "shift": 4,
+  "title": "Ночь 4 — Домофон и Синий Кот",
+  "builtin": true,
+  "override": true,
+  "enabled": true,
+  "cases": [
+    {
+      "id": "n4-entrance",
+      "minute": 48,
+      "name": "Джулия Кент",
+      "avatar": "feminine",
+      "address": "cedar-43",
+      "street": "Сидар-стрит, 43",
+      "unit": "Второй подъезд",
+      "issue": "Нет света у входа",
+      "phone": false,
+      "voice": "female",
+      "crew": "Electric 01",
+      "police": false,
+      "no_crew": false,
+      "priority": "normal",
+      "window": 0,
+      "text": "Сидар-стрит, 43, второй подъезд. Фонарь над дверью погас, а ступеньки обледенели. В самом подъезде свет есть.",
+      "done": "Фонарь снова горит, спасибо.",
+      "expiry": "",
+      "success_resolution": "",
+      "questions": [
+        {
+          "prompt": "Что ещё перестало работать?",
+          "answer": "Только наружный фонарь. Домофон и лампы внутри работают.",
+          "forward_label": "Передать, какой свет пропал",
+          "forward_text": "Погас наружный фонарь. Домофон и лампы внутри работают.",
+          "reveals_specialty": true
+        }
+      ]
+    },
+    {
+      "id": "n4-hot-water",
+      "minute": 107,
+      "name": "Айрин Уэллс",
+      "avatar": "feminine",
+      "address": "park-31",
+      "street": "Парк-авеню, 31",
+      "unit": "Квартира 6",
+      "issue": "Нет горячей воды",
+      "phone": true,
+      "voice": "female",
+      "crew": "Plumbing 01",
+      "police": false,
+      "no_crew": false,
+      "priority": "normal",
+      "window": 0,
+      "text": "Парк-авеню, 31, шестая квартира. Горячая вода утром ещё была, а теперь из крана идёт только холодная. У соседей снизу то же самое.",
+      "done": "Сантехники всё проверили. Горячая вода снова пошла.",
+      "expiry": "",
+      "success_resolution": "",
+      "questions": [
+        {
+          "prompt": "Горячая вода пропала во всём доме?",
+          "answer": "Знаю только про наш стояк. У соседки с другой стороны горячая есть.",
+          "forward_label": "Передать сведения о стояке",
+          "forward_text": "Горячей воды нет на одном стояке. Холодная есть.",
+          "reveals_specialty": true
+        },
+        {
+          "prompt": "Кто встретит бригаду?",
+          "answer": "Я спущусь в холл. На мне синий халат.",
+          "forward_label": "",
+          "forward_text": "",
+          "reveals_specialty": false
+        }
+      ]
+    },
+    {
+      "id": "n4-water-meter",
+      "minute": 163,
+      "name": "Роберт Грин",
+      "avatar": "masculine",
+      "address": "mill-17",
+      "street": "Милл-стрит, 17",
+      "unit": "Квартира сверху",
+      "issue": "Сосед сверху стучит по батарее",
+      "phone": false,
+      "voice": "male",
+      "crew": "",
+      "police": true,
+      "no_crew": true,
+      "priority": "normal",
+      "window": 0,
+      "text": "У нас на Милл-стрит, 17, какой-то придурок всю ночь стучит по батарее.",
+      "done": "",
+      "expiry": "",
+      "success_resolution": "",
+      "questions": [
+        {
+          "prompt": "Я передам вашу заявку в полицию.",
+          "answer": "Да, это было бы замечательно.",
+          "forward_label": "",
+          "forward_text": "",
+          "reveals_specialty": false
+        }
+      ]
+    },
+    {
+      "id": "n4-flicker",
+      "minute": 179,
+      "name": "Луис Морган",
+      "avatar": "masculine",
+      "address": "grove-29",
+      "street": "Гроув-стрит, 29",
+      "unit": "Подъезд",
+      "issue": "Мигает свет в подъезде",
+      "phone": false,
+      "voice": "male",
+      "crew": "Electric 01",
+      "police": false,
+      "no_crew": false,
+      "priority": "normal",
+      "window": 0,
+      "text": "Гроув-стрит, 29. На первом этаже гаснут лампы, хотя в квартирах свет есть. ",
+      "done": "Электрики нашли неисправность в линии подъезда. Свет больше не гаснет.",
+      "expiry": "",
+      "success_resolution": "",
+      "questions": []
+    },
+    {
+      "id": "n4-ditch",
+      "minute": 258,
+      "name": "Ночной сторож",
+      "avatar": "masculine",
+      "address": "lake-58",
+      "street": "Лейк-роуд, 58",
+      "unit": "Поворот за остановкой",
+      "issue": "Фары светят из кювета",
+      "phone": true,
+      "voice": "male",
+      "crew": "",
+      "police": true,
+      "no_crew": false,
+      "priority": "urgent",
+      "window": 57,
+      "text": "Лейк-роуд, 58, за остановкой. Из кювета светят фары. С дороги машины не видно. Мне спуститься посмотреть?",
+      "done": "",
+      "expiry": "Сторож вызвал патруль напрямую. Ждать бригаду он больше не будет.",
+      "success_resolution": "",
+      "questions": [
+        {
+          "prompt": "Оставайтесь на месте. Кто-нибудь отзывается?",
+          "answer": "Нет. Мне кажется, водитель погиб.",
+          "forward_label": "",
+          "forward_text": "",
+          "reveals_specialty": false
+        },
+        {
+          "prompt": "Вы видели момент аварии?",
+          "answer": "Нет. Я вышел на крыльцо, когда услышал грохот. Сразу же решил позвонить вам.",
+          "forward_label": "",
+          "forward_text": "",
+          "reveals_specialty": false
+        }
+      ]
+    }
+  ],
+  "events": {
+    "outage": {
+      "enabled": true,
+      "minute": 194
+    },
+    "false_couriers": [
+      226
+    ],
+    "silhouette_knock": {
+      "enabled": true,
+      "minute": 272
+    },
+    "basement_sleeper": {
+      "enabled": false,
+      "minute": 178,
+      "duration": 34
+    },
+    "stalker": {
+      "enabled": false,
+      "minute": 292,
+      "stairs_minutes": 10
+    },
+    "camera_faults": [],
+    "debrief": {
+      "enabled": true,
+      "minute": 326
+    }
+  },
+  "briefing": [
+    {
+      "line": "Привет. Если заявки пойдут одновременно, начни с тех, где есть срок.",
+      "app": "Dispatch",
+      "label": "Очередь заявок",
+      "steps": [
+        {
+          "target": "dispatch/queue",
+          "tip": "У срочных заявок указан срок. Если помощь нужна сразу, разбери их в первую очередь."
+        }
+      ]
+    },
+    {
+      "line": "Курьеров теперь можно проверить через домофон на первой камере. Спроси номер и состав, потом сверь их в магазине. Настоящий заказ там будет со статусом «У входа». Курьеры иногда путаются в мелочах, но не во всём сразу. Дверь запирай, пока кто-то у входа. Утром заберу журнал.",
+      "app": "Cameras",
+      "label": "Домофон",
+      "steps": [
+        {
+          "target": "camera/0",
+          "tip": "Когда у входа кто-то есть, здесь появится «Домофон». Ответы сверяй в «Моих заказах». Если сомневаешься, вызови патруль."
+        }
+      ]
+    }
+  ],
+  "personal_messages": [
+    {
+      "minute": 342,
+      "sender": "Мистер Синий Кот",
+      "text": "На том повороте ты выключил радио. Зачем?",
+      "replies": []
+    }
+  ]
+}

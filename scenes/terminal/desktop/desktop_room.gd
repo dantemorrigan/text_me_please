@@ -360,7 +360,7 @@ func update_door_alarm() -> void:
 		if door == SurveillanceSystem.Door.OPEN:
 			door_alarm_hint.text = L10n.t("Закрой дверь, пока он не дошёл.") if at_door else L10n.t("Дверь открыта! Закрой её на камере 02 или у двери.")
 		elif at_door:
-			door_alarm_hint.text = L10n.t("Жди у двери: когда начнут ломиться, держи её.")
+			door_alarm_hint.text = L10n.t("Жди у двери: если начнут ломиться, держи её.")
 		else:
 			door_alarm_hint.text = L10n.t("Он идёт к диспетчерской. Встань из-за стола и иди к двери.")
 		door_alarm_progress.value = 100.0 * third.minutes_to_siege() / NightThree.OFFICE_MINUTES

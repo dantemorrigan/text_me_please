@@ -279,7 +279,7 @@ func _controls() -> void:
 	await _key(ui, KEY_KP_2)
 	_require(ui.active_app == "Crews", "Keypad digits open apps too")
 	await _key(ui, KEY_3, true)
-	_require(ui.active_app == "Directory", "Ctrl+digit still opens an app")
+	_require(ui.active_app == "Police Line", "Ctrl+digit still opens an app")
 	# Tab always brings Dispatch to the front, also from an empty desktop.
 	await _key(ui, KEY_TAB)
 	_require(ui.active_app == "Dispatch", "Tab opens Dispatch")

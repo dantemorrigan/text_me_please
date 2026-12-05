@@ -147,7 +147,7 @@ func _finish(ui: DispatchDesktop, next: int) -> void:
 	ui.session.finish_shift()
 	_require(ui.shop_account.balance == balance, "Shift must pay only once")
 	if next > ShopAccount.LAST_CAMPAIGN_SHIFT:
-		_require(_button(ui.page, L10n.t("Начать ночь %d") % next) == null, "The demo must end after the fourth shift")
+		_require(_button(ui.page, L10n.t("Начать ночь %d") % next) == null, "The demo must end after the fifth shift")
 		return
 	var button := _button(ui.page, L10n.t("Начать ночь %d") % next)
 	_require(button != null and button.get_global_rect().size.y >= 48, "Missing primary next-night button")
@@ -158,13 +158,13 @@ func _night_one(ui: DispatchDesktop) -> void:
 	_require(ui.shop_account.balance == 500, "New campaign starting balance")
 	_advance(ui, 45)
 	var cat := _case(ui, NightOne.CAT)
-	for entry: Array in NightOne.CAT_QUESTIONS.values():
+	for entry: Array in ui.night._cat_questions().values():
 		ui.session.add_case_message(cat.id, "Resident", entry[1])
 	_require(not ui.session.assign_crew(cat.id, "Electric 01"), "Known mismatch must be rejected before departure")
 	_require(ui.session.crew_by_id("Electric 01").messages.back().case_id == cat.id, "Refusal must link the case in the crew chat")
 	_crew(ui, NightOne.CAT, "Plumbing 01")
 	_require(not ui.session.assign_crew(cat.id, "Electric 01"), "Duplicate crew assignment must be rejected")
-	for entry: Array in NightOne.CAT_QUESTIONS.values():
+	for entry: Array in ui.night._cat_questions().values():
 		ui.night.forward_crew_update("Plumbing 01", cat.id, entry[0])
 	_advance(ui, 100)
 	_require(ui.night.outcomes.get(NightOne.CAT, false), "Crew must rescue Lena's cat after both tips")
@@ -312,7 +312,10 @@ func _night_four(ui: DispatchDesktop) -> void:
 	_advance(ui, night.courier_minute() + DispatchSession.TRAVEL_MINUTES.police)
 	_require(not night.courier_at_door() and not night.intruder_in_corridor(), "Only a patrol removes the false courier")
 	ui.surveillance.force_door(0, SurveillanceSystem.Door.CLOSED)
-	_require(_case(ui, "n4-water-meter").resolution == "expired", "Unanswered urgent call must expire")
+	var water_case := _case(ui, "n4-water-meter")
+	if water_case.get("priority") == "urgent":
+		_advance(ui, maxi(ui.session.minute, int(water_case.get("deadline", 225))))
+		_require(water_case.get("resolution", "") == "expired", "Unanswered urgent call must expire")
 	_advance(ui, NightFour.DITCH_MINUTE)
 	_patrol(ui, NightFour.DITCH)
 	_advance(ui, NightFour.FINAL_MESSAGE_MINUTE)
@@ -324,6 +327,62 @@ func _night_four(ui: DispatchDesktop) -> void:
 	_require(ui.session.police_reports[0].status == "Closed" and patrol_result,
 		"The fourth-night result must arrive before the case closes and link to the case from the police chat")
 	await _finish(ui, 5)
+
+
+func _night_five(ui: DispatchDesktop) -> void:
+	var night: NightFive = ui.night as NightFive
+	_require(night != null, "Night 5 must run with NightFive")
+	_advance(ui, NightFive.N5_FIRST_REQUEST)
+	if not ui.session.call.is_empty():
+		ui.session.connect_call()
+		ui.session.accept_resident_call(_case(ui, NightFive.MILES).id)
+	var miles := _case(ui, NightFive.MILES)
+	_require(not miles.is_empty() and not ui.session.can_assign_case(miles), "Miles Miller case must forbid crew assignment")
+	if GameLocale.current() == "en":
+		_require(miles.name == "Miles Miller" and miles.address == "22 Oak Road"
+			and night.resident_prompts(miles.id).has("Please calm down. What happened?"),
+			"Night 5 must localize names, addresses and questions loaded from JSON")
+	_patrol(ui, NightFive.MILES)
+	_advance(ui, 76)
+	_crew(ui, NightFive.LENA, "Electric 01")
+	_advance(ui, NightFive.FALSE_COURIER_MINUTES[0])
+	_require(night.courier_at_door(), "First false courier must arrive in Night 5")
+	night.request_entrance_police()
+	_advance(ui, 146)
+	_crew(ui, NightFive.HARRY, "Plumbing 01")
+	_advance(ui, NightFive.BASEMENT_SLEEPER_MINUTE)
+	_require(night.basement_sleeper_active(), "Homeless man must appear in basement on Camera 03")
+	night.request_basement_police()
+	_advance(ui, NightFive.BASEMENT_SLEEPER_MINUTE + DispatchSession.TRAVEL_MINUTES.police)
+	_require(not night.basement_sleeper_active() and not night.outage, "Basement patrol must remove sleeper before generator damage")
+	_advance(ui, 208)
+	if not ui.session.call.is_empty():
+		ui.session.connect_call()
+		ui.session.accept_resident_call(_case(ui, NightFive.RODEO).id)
+	_patrol(ui, NightFive.RODEO)
+	_advance(ui, NightFive.FALSE_COURIER_MINUTES[1])
+	_require(night.courier_at_door(), "Second false courier must arrive in Night 5")
+	night.request_entrance_police()
+	_advance(ui, NightFive.STALKER_MINUTE)
+	_require(night.stalker_on_stairs(), "FNAF stalker must appear on Camera 03 first")
+	night.request_basement_police()
+	_require(night.basement_police_at > ui.session.minute and night.basement_police_at < night.stalker_advance_at,
+		"A prompt dispatch from Camera 03 must give a patrol time to reach the stairs")
+	_advance(ui, night.stalker_advance_at)
+	_require(night.stalker_stage == 0 and not night.intruder_in_corridor(), "Patrol must intercept the stalker before he reaches the door")
+	for source: String in [NightFive.MILES, NightFive.RODEO]:
+		var id: String = _case(ui, source).id
+		var reports := ui.session.police_reports.filter(func(report: Dictionary) -> bool: return report.case_id == id)
+		_require(reports.size() == 1 and reports[0].status == "Closed", "Successful patrol must close the report: " + source)
+		var result := L10n.t("Дом выгорел, внутри нашли тело женщины. Подозреваемый Майлз Миллер скрылся до приезда патруля.") if source == NightFive.MILES \
+			else L10n.t("Мужчина был пьян. Выписали штраф за пьянство в общественном месте, коня забрали. Щиток обесточили.")
+		var messages := ui.session.police_messages.filter(func(message: Dictionary) -> bool:
+			return message.get("case_id") == id and message.text.ends_with(result))
+		_require(messages.size() == 1, "A successful report must include the case result exactly once: " + source)
+	_require(night.scene_events.get("miles_police_called", false), "Miles police call must be recorded for Night 6")
+	_require(night.scene_events.get("rodeo_outcome", "") == "police" and not night.scene_events.get("rodeo_repeat", true),
+		"Police on Rodeo must confiscate horse and prevent Night 7 repeat")
+	await _finish(ui, 6)
 
 
 func _developer_completion(ui: DispatchDesktop) -> void:
@@ -366,7 +425,7 @@ func _developer_completion(ui: DispatchDesktop) -> void:
 	else:
 		_require(next == null, "Developer completion must retain the demo ending")
 		var finale := _button(ui.page, L10n.t("Конец демо"))
-		_require(finale != null, "The fourth night's summary must offer the demo ending")
+		_require(finale != null, "The fifth night's summary must offer the demo ending")
 		finale.pressed.emit()
 		var ending := ui.get_node_or_null("DemoEnd")
 		_require(ending != null and _button(ending, TranslationServer.translate("Main Menu")) != null, "The demo ending must lead back to the title")
@@ -389,15 +448,16 @@ func _run() -> void:
 	await _night_two(await _opening(2))
 	await _night_three(await _opening(3))
 	await _night_four(await _opening(4))
+	await _night_five(await _opening(5))
 	_menu.desktop.save_automatically()
 	var saved := ShiftSaves.read(ShiftSaves.AUTO)
-	_require(saved.shop.shift == 4 and saved.session.minute == DispatchSession.SHIFT_END, "Final autosave must preserve the completed demo")
+	_require(saved.shop.shift == 5 and saved.session.minute == DispatchSession.SHIFT_END, "Final autosave must preserve the completed demo")
 	var ui: DispatchDesktop = _menu.desktop
 	ui._open_dialog("save_shift", {})
 	_require(_button(ui.modal_buttons, L10n.t("Сохранить")) != null, "Manual save button is available")
-	_require(ui.modal_body.get_child(0).text.begins_with(L10n.t("Ночь %d") % 4), "Manual save must show the actual night")
+	_require(ui.modal_body.get_child(0).text.begins_with(L10n.t("Ночь %d") % 5), "Manual save must show the actual night")
 	_button(ui.modal_buttons, L10n.t("Сохранить")).pressed.emit()
-	_require(ShiftSaves.read(ShiftSaves.MANUAL).shop.shift == 4, "Manual save must preserve the completed demo")
+	_require(ShiftSaves.read(ShiftSaves.MANUAL).shop.shift == 5, "Manual save must preserve the completed demo")
 	_menu._return_from_desktop()
 	_menu._load_shift(ShiftSaves.MANUAL)
 	await create_timer(2.0).timeout
@@ -423,6 +483,7 @@ func _run() -> void:
 	_require(third_night.intruder_in_corridor(), "Fixture must reach a live break-in")
 	await _developer_completion(third)
 	await _developer_completion(await _opening(4))
+	await _developer_completion(await _opening(5))
 	_menu._return_from_desktop()
 	_menu._delete_save(ShiftSaves.AUTO)
 	_menu.queue_free()
@@ -430,5 +491,5 @@ func _run() -> void:
 	for text: String in _russian_left:
 		print("RUSSIAN LEFT [", _russian_left[text], "]: ", text)
 	_require(_russian_left.is_empty(), "English mode must not show Russian text")
-	print("PASS: four consecutive playable nights, branching story, dispatch, deliveries, survival, payout, autosave and developer completion")
+	print("PASS: five consecutive playable nights, branching story, dispatch, deliveries, survival, payout, autosave and developer completion")
 	quit()

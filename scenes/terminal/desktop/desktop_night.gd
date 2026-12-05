@@ -39,6 +39,10 @@ func create_night(restoring: bool) -> void:
 		if second is NightFour:
 			(second as NightFour).final_message_due.connect(inbox.offer_final_blue_cat_message)
 			(second as NightFour).intercom_changed.connect(d.dialogs.refresh_intercom)
+		if second is NightFive:
+			(second as NightFive).blue_cat_n5_due.connect(inbox.offer_night_five_blue_cat)
+		if second is CustomNight:
+			(second as CustomNight).custom_personal_due.connect(inbox.offer_custom_message)
 		night = second
 		session.date = "01/%02d/1999" % (16 + shop.shift)
 		d.night = night
@@ -77,6 +81,11 @@ static func _story_night(shift: int) -> NightTwo:
 	match shift:
 		3: return NightThree.new()
 		4: return NightFour.new()
+		5: return NightFive.new()
+	if shift >= 6:
+		var custom := CustomNight.new()
+		custom.shift_number = shift
+		return custom
 	return NightTwo.new()
 
 
@@ -87,9 +96,12 @@ func _debrief_blocked() -> bool:
 func build_tip(layout: Control) -> void:
 	var d := _desktop
 	_night_tip = TerminalUI.panel(layout, "section_header", 6, 4)
+	_night_tip.custom_minimum_size.y = 38
 	var tip_row := TerminalUI.row(_night_tip, 8)
-	_night_tip_text = TerminalUI.wrapped(tip_row, "", 13)
+	_night_tip_text = TerminalUI.label(tip_row, "", 13)
 	_night_tip_text.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	_night_tip_text.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
+	_night_tip_text.clip_text = true
 	_night_tip_text.add_theme_color_override("font_color", TerminalUI.AMBER)
 	_continue_brief = d._button(tip_row, L10n.t("Дальше"), continue_demo)
 	TerminalUI.emphasis(_continue_brief)
@@ -194,11 +206,12 @@ func refresh_night() -> void:
 	d.fatigue.maybe_trigger_os_anomaly()
 	var chapter := d.night.brief_demo()
 	var demo := not chapter.is_empty()
+	var briefing_active := d.night.is_briefing_active()
 	var third := d.night as NightThree
 	var at_office_door := third != null and third.intruder_in_corridor()
 	var knocked := third != null and third.silhouette == NightThree.Silhouette.WAITING and not d.session.is_ended()
 	_continue_brief.visible = demo
-	_skip_brief.visible = demo
+	_skip_brief.visible = demo or briefing_active
 	var alert := ""
 	if demo:
 		var tip: Dictionary = chapter.steps[d.night.demo_step]
@@ -208,6 +221,8 @@ func refresh_night() -> void:
 		_continue_brief.disabled = here and tip.has("action") and not _demo_action_done(tip.action)
 		if here and tip.has("action") and not _continue_brief.disabled:
 			_complete_demo_action.call_deferred(d.night.brief_step, d.night.demo_step)
+	elif briefing_active:
+		alert = "%s · %d/%d" % [L10n.t("Инструктаж"), d.night.brief_step + 1, d.night.briefing().size()]
 	elif not d.session.is_ended() and not (d.night is NightTwo and (d.night as NightTwo).outage) and d.session.minute >= NightOne.SUPPLIES_MINUTE and d.night.stamina.values().min() < 46.0:
 		alert = L10n.t("Тяжелеют веки. Встань из-за стола и подойди к запасам.")
 		if d.night.stamina.awake >= 46.0:

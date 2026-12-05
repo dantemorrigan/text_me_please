@@ -1,7 +1,8 @@
 extends Control
 
-## The photosensitivity / jump scare warning comes between the logo and the title menu.
+## The photosensitivity / jump scare warning comes once on the very first launch, then skips straight to the title menu.
 const NEXT := preload("res://scenes/content_warning.tscn")
+const MENU := preload("res://scenes/main_menu.tscn")
 const MOBILE_LAYOUT := preload("res://scenes/mobile_layout.gd")
 var _transitioning := false
 
@@ -40,4 +41,5 @@ func _open_menu() -> void:
 	if _transitioning:
 		return
 	_transitioning = true
-	get_tree().change_scene_to_packed(NEXT)
+	var seen := bool(GameSettings.file.get_value("accessibility", "warning_seen", false))
+	get_tree().change_scene_to_packed(MENU if seen else NEXT)

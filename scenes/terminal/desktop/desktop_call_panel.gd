@@ -153,8 +153,9 @@ func _phone_dialog() -> void:
 	if not address.is_empty():
 		TerminalUI.wrapped(heading, address + (" · " + str(record.unit) if not str(record.unit).is_empty() else ""), 13, true) \
 			.add_theme_color_override("font_color", TerminalUI.AMBER)
-	if record.get("priority") == "urgent" and int(record.get("deadline", 0)) > 0:
-		TerminalUI.label(heading, L10n.t("Срочная · до ") + DispatchSession.format_time(record.deadline), 12, true) \
+	var call_deadline := DispatchSession.display_deadline(record)
+	if record.get("priority") == "urgent" and call_deadline > 0:
+		TerminalUI.label(heading, L10n.t("Срочная · до ") + DispatchSession.format_time(call_deadline), 12, true) \
 			.add_theme_color_override("font_color", TerminalUI.RED)
 	var list := TerminalUI.scrolling(_body)
 	transcript = list
@@ -163,6 +164,20 @@ func _phone_dialog() -> void:
 		TerminalUI.muted(list, L10n.t("Ожидаем собеседника…"))
 	for message: Dictionary in state.messages:
 		TerminalUI.phone_entry(list, message, session.call_party_label(), address, true)
+	if state.status == "Connected" and d.apps.replies != null:
+		var phone_thread := ""
+		if state.tag == DispatchReplies.POLICE_TAG:
+			phone_thread = "phone/" + str(state.serial)
+		elif not source.is_empty():
+			phone_thread = "resident-call/" + str(state.serial)
+		if not phone_thread.is_empty():
+			var speaking := DispatchTypingIndicator.new()
+			speaking.thread = phone_thread
+			speaking.speaking = true
+			_body.add_child(speaking)
+			speaking.visibility_changed.connect(fit, CONNECT_DEFERRED)
+			d.apps.replies.typing_changed.connect(speaking.update_thread)
+			speaking.update_thread(phone_thread, d.apps.replies.typing_speaker(phone_thread))
 	if state.status == "Connected":
 		if not source.is_empty():
 			if night != null:
@@ -185,12 +200,6 @@ func _phone_dialog() -> void:
 					_refer_from_phone.bind(context_case), "CallButton", "", 32)
 				refer.disabled = session.dispatch_suspended
 				TerminalUI.emphasis(refer, TerminalUI.BLUE)
-			for text in d.apps.replies.police_prompts():
-				var question := d._button(_body, text, d.apps.replies.ask_police.bind(text, true), "CallButton", "", 28)
-				question.alignment = HORIZONTAL_ALIGNMENT_LEFT
-				if d.apps.replies.police_busy(true):
-					question.disabled = true
-					question.tooltip_text = d.tr("Wait for the desk officer to answer your last message.")
 	d._button(actions, d.tr("End Call"), session.end_call, "CallButton", "", 29)
 	_scroll_to_latest_line(list.get_parent() as ScrollContainer)
 

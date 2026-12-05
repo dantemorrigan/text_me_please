@@ -11,7 +11,7 @@ signal developer_night_requested(number: int, automatic: bool, queues: Dictionar
 signal pause_requested
 
 const APP_ICONS := {
-	"Dispatch": "chat", "Crews": "crew", "Directory": "address",
+	"Dispatch": "chat", "Crews": "crew",
 	"Shift Log": "log", "Police Line": "police", "Cameras": "camera", "Monitoring": "gauge", "Shop": "shop", "End of Shift": "check",
 }
 const TERMINAL_OS_LOGO := preload("res://assets/terminal/branding/terminal_os.png")
@@ -38,7 +38,7 @@ const CALL_WIDTH := DesktopCallPanel.CALL_WIDTH
 const CALL_TRANSCRIPT_MAX_HEIGHT := DesktopCallPanel.CALL_TRANSCRIPT_MAX_HEIGHT
 const ROOM_VIEWS := ["room", "desk", "generator", "break_room", "office_door"]
 const SIDE_ACTIVITIES := ROOM_VIEWS + ["snake"]
-const DEFAULT_WALLPAPER := "fallsboro_dusk"
+const DEFAULT_WALLPAPER := "classic"
 const WALLPAPER_DIR := "res://assets/terminal/wallpapers/"
 const WALLPAPERS := {
 	"fallsboro_dusk": ["Fallsboro at Dusk", "01_fallsboro_dusk.png"],
@@ -233,10 +233,7 @@ func _ready() -> void:
 	session.clock_changed.connect(pages.update_shop)
 	session.clock_changed.connect(monitor.record)
 	session.changed.connect(pages.refresh)
-	session.clock_changed.connect(func() -> void:
-		if active_app == "Dispatch" and not apps.selected_case.is_empty():
-			pages.refresh()
-	)
+	session.clock_changed.connect(apps.update_dispatch_progress)
 	session.shift_ended.connect(system.show_handoff)
 	_notifications.bind_calls(session.connect_call, session.decline_call)
 	_notifications.updated.connect(taskbar.update_notification_tasks)

@@ -261,7 +261,7 @@ func _reply_on_phone(serial: String, line: String) -> void:
 		return
 	var record := session.case_by_id(source.case_id)
 	_queue_chat("resident-call/" + serial, record.name, "Resident", _resident_reply(record, line),
-		{"serial": serial, "case_id": record.id, "delay": 0.36})
+		{"serial": serial, "case_id": record.id})
 
 
 func _queue_police_report_reply(id: String, status: String, text: String) -> void:
@@ -283,7 +283,9 @@ func _resident_reply(record: Dictionary, line: String) -> String:
 	if source_id == NightOne.CAT:
 		var keys := P.cat_questions(line)
 		if not keys.is_empty():
-			return NightOne.CAT_QUESTIONS[keys[0]][1]
+			var table: Dictionary = night._cat_questions() if night != null else NightOne.CAT_QUESTIONS
+			if table.has(keys[0]):
+				return table[keys[0]][1]
 	if night != null:
 		var answer := night.resident_answer(record.id, line)
 		if not answer.is_empty():
@@ -332,6 +334,14 @@ func _crew_reply(id: String, line: String) -> String:
 
 
 func _police_reply(line: String, channel: String = "chat") -> String:
+	var due := session.minute + DispatchSession.TRAVEL_MINUTES.police
+	var second := night as NightTwo
+	var third := night as NightThree
+	var fifth := night as NightFive
+	if (second != null and second.sleeper_police_at == due) \
+			or (third != null and third.entrance_police_at == due) \
+			or (fifth != null and fifth.basement_police_at == session.minute + fifth.basement_patrol_travel_minutes()):
+		return L10n.t("Принято. Патруль уже направлен к зданию диспетчерской.")
 	if line == P.normalize(POLICE_PROMPTS[0]):
 		return L10n.t("Откройте «Передать вызов» на линии полиции. Выберите заявку с адресом и укажите срочность.")
 	var record := _referenced_case(line)
@@ -348,7 +358,7 @@ func _police_reply(line: String, channel: String = "chat") -> String:
 						break
 				if report.case_id != record.id:
 					return L10n.t("По заявке %s рапорта ещё нет.") % record.id
-			return L10n.t("Рапорт %s. Статус: %s.") % [report.id, tr(report.status)]
+			return L10n.t("Рапорт %s. Статус: %s.") % [session.report_label(report), tr(report.status)]
 		return L10n.t("На линии пока нет рапортов.")
 	var refusal := P.police_refusal(line, record.get("source_id", ""), session.police_case(record))
 	if not refusal.is_empty():

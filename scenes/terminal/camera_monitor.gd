@@ -63,7 +63,6 @@ var _phantom_active := false
 var _phantom_channel := -1
 var _blue_cat_hotspot: Button
 var _feed_material: ShaderMaterial
-var _lock_styles: Dictionary[String, StyleBoxTexture] = {}
 
 
 func _ready() -> void:
@@ -72,6 +71,7 @@ func _ready() -> void:
 	layout.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	layout.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	var navigation := TerminalUI.row(layout, 6)
+	navigation.custom_minimum_size.y = 35
 	for index in range(SurveillanceSystem.CHANNELS.size()):
 		var tab := TerminalUI.button(navigation, _channel_number(index), system.select.bind(index),
 			"TabButton", "", 35)
@@ -183,9 +183,15 @@ func _build_monitor(parent: Node) -> void:
 
 
 func _build_controls(parent: Node) -> void:
-	var side := TerminalUI.column(parent, 8)
-	side.custom_minimum_size.x = 290
-	side.size_flags_horizontal = Control.SIZE_SHRINK_END
+	var side_scroll := ScrollContainer.new()
+	side_scroll.custom_minimum_size = Vector2(290, 0)
+	side_scroll.size_flags_horizontal = Control.SIZE_SHRINK_END
+	side_scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	side_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	side_scroll.vertical_scroll_mode = ScrollContainer.SCROLL_MODE_AUTO
+	parent.add_child(side_scroll)
+	var side := TerminalUI.column(side_scroll, 8)
+	side.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var signal_panel := _section(side, "signal_panel", tr("Video Signal"), CAMERA_BLUE)
 	signal_panel.set_meta("guide_target", "camera/signal")
 	var signal_row := TerminalUI.row(signal_panel, 6)
@@ -205,15 +211,17 @@ func _build_controls(parent: Node) -> void:
 	door_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	door_label.custom_minimum_size.x = 40
 	door_button = TerminalUI.button(door_section, "", _toggle_door, "", "", 35)
+	door_button.clip_text = true
+	door_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lock_button = TerminalUI.button(door_section, "", _toggle_lock, "", "", 35)
+	lock_button.clip_text = true
+	lock_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	lock_button.set_meta("guide_target", "camera/lock")
-	for style in ["normal", "hover", "pressed"]:
-		var plate := TerminalUI.box("button_" + style, 8, 9)
-		plate.modulate_color = Color("#ed9d97")
-		_lock_styles[style] = plate
 	door_hint = TerminalUI.muted(door_section, "", 13)
 	maintenance = _section(side, "maintenance_panel", tr("Maintenance"), SERVICE_BLUE)
 	restart_button = TerminalUI.button(maintenance, tr("Restart Camera"), _request_restart, "", "", 35)
+	restart_button.clip_text = true
+	restart_button.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	restart_button.set_meta("guide_target", "camera/restart")
 	restart_button.icon = _icon("restart")
 	TerminalUI.emphasis(restart_button, SERVICE_BLUE)
@@ -224,6 +232,8 @@ func _build_controls(parent: Node) -> void:
 		visitor_hint.add_theme_color_override("font_color", TerminalUI.AMBER)
 		var actions := TerminalUI.row(visitor_panel, 5)
 		visitor_police = TerminalUI.button(actions, L10n.t("Патруль"), _request_corridor_patrol, "", "phone", 30)
+		visitor_police.clip_text = true
+		visitor_police.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 		visitor_police.tooltip_text = L10n.t("Вызвать патруль в диспетчерскую.")
 		visitor_police.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 
@@ -270,6 +280,11 @@ func _refresh() -> void:
 
 
 func _request_corridor_patrol() -> void:
+	var fifth := night_two as NightFive
+	if fifth != null and system.selected == 2 and fifth.can_call_basement_patrol():
+		fifth.request_basement_police()
+		_refresh_visitor()
+		return
 	var third := night_two as NightThree
 	if third != null and third.can_call_entrance_patrol():
 		third.request_entrance_police()
@@ -286,19 +301,25 @@ func _refresh_visitor() -> void:
 	var corridor := online and index == 1 and night_two.sleeper_until > session.minute
 	var entrance := online and index == 0 and night_two.stranger_until > session.minute
 	var third := night_two as NightThree
+	var fifth := night_two as NightFive
 	var suspicious := online and index == 0 and third != null and third.courier_at_door()
 	if night_two is NightFour:
 		suspicious = online and index == 0 and (night_two as NightFour).delivery_at_entrance()
 	var intruder := index == 1 and third != null and third.intruder_in_corridor()
 	var at_door := online and index == 1 and third != null and third.visitor_at_office_door()
-	_feed_material.set_shader_parameter("corridor_figure_visible", at_door)
-	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious or at_door)
+	var basement_sleeper := online and index == 2 and fifth != null and fifth.basement_sleeper_active()
+	var stairs_stalker := online and index == 2 and fifth != null and fifth.stalker_on_stairs()
+	var stairs_approach := online and index == 2 and third != null and third.stairs_threat_active()
+	_feed_material.set_shader_parameter("corridor_figure_visible", at_door or basement_sleeper or stairs_stalker or stairs_approach)
+	_feed_material.set_shader_parameter("visitor_present", corridor or entrance or suspicious or at_door or basement_sleeper or stairs_stalker or stairs_approach)
 	# Any delivery visitor gets the same patrol option, so the panel never singles out the false courier.
 	var courier := index == 0 and third != null and third.delivery_visitor_at_entrance()
 	var patrol_pending := third != null and third.entrance_police_at != -1
-	visitor_panel.get_parent().visible = corridor or intruder or courier
-	visitor_police.visible = corridor or intruder or courier
-	maintenance.get_parent().visible = not (corridor or intruder or courier)
+	var basement_threat := index == 2 and fifth != null and (fifth.basement_sleeper_active() or fifth.stalker_on_stairs())
+	var basement_patrol_pending := fifth != null and fifth.basement_police_at != -1
+	visitor_panel.get_parent().visible = corridor or intruder or courier or basement_threat
+	visitor_police.visible = corridor or intruder or courier or basement_threat
+	maintenance.get_parent().visible = not (corridor or intruder or courier or basement_threat)
 	if courier:
 		visitor_hint.text = L10n.t("Патруль в пути.") if patrol_pending else L10n.t("Не уверен в курьере? Запри дверь и вызови патруль.")
 	if entrance:
@@ -307,7 +328,14 @@ func _refresh_visitor() -> void:
 		visitor_hint.text = L10n.t("Патруль в пути.") if night_two.sleeper_police_at != -1 else L10n.t("Спит у стены.")
 	if intruder:
 		visitor_hint.text = L10n.t("Патруль в пути. Держи дверь запертой.") if patrol_pending else L10n.t("Шаги за дверью. Заприте её, даже если нет изображения.")
-	if corridor:
+	if basement_threat:
+		if fifth.basement_sleeper_active():
+			visitor_hint.text = L10n.t("Патруль в пути.") if basement_patrol_pending else L10n.t("Бездомный возле генератора. Вызови патруль, пока не повредил оборудование.")
+		else:
+			visitor_hint.text = L10n.t("Патруль в пути.") if basement_patrol_pending else L10n.t("Посторонний поднимается по лестнице. Вызови патруль или приготовься держать дверь.")
+	if basement_threat:
+		visitor_police.disabled = not fifth.can_call_basement_patrol()
+	elif corridor:
 		visitor_police.disabled = session.dispatch_suspended or night_two.sleeper_police_at != -1
 	else:
 		visitor_police.disabled = third == null or not third.can_call_entrance_patrol()
@@ -387,11 +415,6 @@ func _refresh_door(index: int, online: bool) -> void:
 	lock_button.icon = _icon("unlock" if is_locked else "lock")
 	TerminalUI.emphasis(door_button, TerminalUI.GREEN if is_open else TerminalUI.AMBER)
 	TerminalUI.emphasis(lock_button, TerminalUI.AMBER if is_locked else TerminalUI.RED)
-	for style in _lock_styles:
-		if is_locked:
-			lock_button.remove_theme_stylebox_override(style)
-		else:
-			lock_button.add_theme_stylebox_override(style, _lock_styles[style])
 	var outage_blocked := night_two != null and night_two.outage and not system.emergency_doors
 	var can_control := system.can_control_door(index) and not outage_blocked
 	door_button.disabled = not can_control or is_locked
@@ -414,7 +437,7 @@ func _refresh_door(index: int, online: bool) -> void:
 		elif system.emergency_doors:
 			door_hint.text = L10n.t("Резервное питание замков.")
 		else:
-			door_hint.text = ""
+			door_hint.text = L10n.t("Закрыта на защёлку — не остановит вторжение. Запри дверь.")
 	door_label.add_theme_color_override("font_color", door_color)
 	door_indicator.color = door_color
 	if night_two != null and not observation_only:

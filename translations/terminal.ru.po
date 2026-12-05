@@ -677,8 +677,8 @@ msgstr "Основной генератор остановлен."
 msgid "Line overload · shutdown in %d min."
 msgstr "Перегрузка линии · отключение через %d мин."
 
-msgid "Generator %d%% · reset needed downstairs."
-msgstr "Генератор %d%% · нужен сброс внизу."
+msgid "Generator %d%% · reset needed in Monitoring."
+msgstr "Генератор %d%% · нужен сброс в «Мониторинге»."
 
 msgid "Generator %d%% · load rising."
 msgstr "Генератор %d%% · нагрузка растёт."
@@ -758,8 +758,8 @@ msgstr "ОПРОС %s"
 msgid "RUNNING · NORMAL"
 msgstr "РАБОТА · НОРМА"
 
-msgid "Old wiring: the generator shares a line with the switchboard, and the call queue loads it. A manual reset at the generator is available from %d%%."
-msgstr "Старая проводка: генератор делит линию с коммутатором, очередь вызовов его грузит. Ручной сброс у генератора доступен от %d%%."
+msgid "Old wiring: the generator shares a line with the switchboard, and the call queue loads it. Load reset is available here from %d%%."
+msgstr "Старая проводка: генератор делит линию с коммутатором, очередь вызовов его грузит. Сброс нагрузки доступен здесь от %d%%."
 
 msgid "lost stability"
 msgstr "потерял стабильность"
@@ -788,8 +788,8 @@ msgstr " Автозапуск через %d мин."
 msgid "LINE OVERLOAD"
 msgstr "ПЕРЕГРУЗКА ЛИНИИ"
 
-msgid "Two cases are waiting for crews. Assign crews or shed the load downstairs. Shutdown in %d min."
-msgstr "Две заявки ждут назначения. Назначь бригады или сбрось нагрузку внизу. Отключение через %d мин."
+msgid "Two cases are waiting for crews. Assign crews or shed the load here. Shutdown in %d min."
+msgstr "Две заявки ждут назначения. Назначь бригады или сбрось нагрузку здесь. Отключение через %d мин."
 
 msgid "RELIEF AFTER RESET"
 msgstr "ПЕРЕДЫШКА ПОСЛЕ СБРОСА"
@@ -800,14 +800,14 @@ msgstr "Нагрузка сброшена. Генератор стабилен �
 msgid "RESET NEEDED"
 msgstr "НУЖЕН СБРОС"
 
-msgid "The generator is losing stability. Go down and shed the load before it shuts down."
-msgstr "Генератор теряет стабильность. Спустись и сбрось нагрузку, пока он не отключился."
+msgid "The generator is losing stability. Shed the load here before it shuts down."
+msgstr "Генератор теряет стабильность. Сбрось нагрузку здесь, пока он не отключился."
 
 msgid "HIGH LOAD"
 msgstr "ВЫСОКАЯ НАГРУЗКА"
 
-msgid "Load is approaching %d%%. A reset will become available at the generator."
-msgstr "Нагрузка приближается к %d%%. Сброс станет доступен у генератора."
+msgid "Load is approaching %d%%. A reset will become available here."
+msgstr "Нагрузка приближается к %d%%. Сброс станет доступен здесь."
 
 msgid "In a blackout everything loses power. The main generator takes longer to start. A backup can be bought in the shop, Equipment section."
 msgstr "При отключении света обесточено всё. Основной генератор запускается дольше. Резерв можно купить в магазине, раздел «Оборудование»."
@@ -1142,6 +1142,9 @@ msgstr "Коснитесь экрана, чтобы продолжить"
 
 msgid "SESSION CLOSED · 06:00 AM · SHIFT 4 OF 4"
 msgstr "СЕАНС ЗАКРЫТ · 06:00 AM · СМЕНА 4 ИЗ 4"
+
+msgid "SESSION CLOSED · %s · SHIFT %d OF %d"
+msgstr "СЕАНС ЗАКРЫТ · %s · СМЕНА %d ИЗ %d"
 
 msgid "End of Demo"
 msgstr "Конец демо"
@@ -1794,3 +1797,6 @@ msgstr "ожидание патруля…"
 
 msgid "Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."
 msgstr "Полиция освободила генераторную на Бёрч-стрит, 24 (Рэй Купер в безопасности). Направьте бригаду «Электрики 01» для проверки оборудования — за выезд положен бонус."
+
+msgid "damaged in basement"
+msgstr "повреждён в подвале"

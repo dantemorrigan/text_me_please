@@ -245,6 +245,7 @@ func _camera_sample(parent: Node) -> void:
 	image.material = filter
 	comparison.add_child(image)
 	var controls := TerminalUI.column(comparison, 3)
+	controls.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	var toggle := TerminalUI.button(controls, L10n.t("Сравнить изображение"), Callable(), "", "", 30)
 	toggle.toggle_mode = true
 	var quality := TerminalUI.label(controls, L10n.t("Базовая камера"), 13, true)

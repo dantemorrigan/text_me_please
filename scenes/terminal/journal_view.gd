@@ -118,7 +118,7 @@ static func meta_line(session: DispatchSession, entry: Dictionary) -> String:
 		parts.append(link("case:" + entry.case_id, escape(entry.case_id), TerminalUI.AMBER))
 	var address := entry_address(session, entry)
 	if not address.is_empty():
-		parts.append(link("address:" + address, escape(session.directory.address(address)), TerminalUI.AMBER))
+		parts.append(paint(escape(session.directory.address(address)), TerminalUI.AMBER))
 	var crew := entry_crew(session, entry)
 	if not crew.is_empty():
 		parts.append(link("crew:" + crew, escape(TranslationServer.translate(crew)), TerminalUI.BLUE))
@@ -134,7 +134,7 @@ static func detail_text(session: DispatchSession, entry: Dictionary) -> String:
 	if not address.is_empty():
 		var at := TerminalUI.address_span(value, session.directory.address(address))
 		if at.y > 0:
-			spans.append({"at": at.x, "size": at.y, "meta": "address:" + address, "color": TerminalUI.AMBER})
+			spans.append({"at": at.x, "size": at.y, "color": TerminalUI.AMBER})
 	for crew in session.crews:
 		var name := TranslationServer.translate(crew.id)
 		var from := value.find(name)

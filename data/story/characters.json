@@ -1,0 +1,212 @@
+[
+  {
+    "id": "char-1",
+    "name": "Лена Уолш",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "maple-14",
+    "street": "Мейпл-стрит, 14",
+    "unit": "Первый этаж",
+    "notes": "Появляется в ночи 1"
+  },
+  {
+    "id": "char-2",
+    "name": "Гарольд Прайс",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "ash-6",
+    "street": "Эш-авеню, 6",
+    "unit": "Квартиры 2–4",
+    "notes": "Появляется в ночи 1"
+  },
+  {
+    "id": "char-3",
+    "name": "Марта Кинг",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "ash-27",
+    "street": "Эш-авеню, 27",
+    "unit": "Квартира 3",
+    "notes": "Появляется в ночи 1"
+  },
+  {
+    "id": "char-4",
+    "name": "Эмили Рид",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "cedar-18",
+    "street": "Сидар-стрит, 18",
+    "unit": "Квартира 2Б",
+    "notes": "Появляется в ночи 2"
+  },
+  {
+    "id": "char-5",
+    "name": "Фрэнк Миллер",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "mill-9",
+    "street": "Милл-стрит, 9",
+    "unit": "Верхний этаж",
+    "notes": "Появляется в ночи 2"
+  },
+  {
+    "id": "char-6",
+    "name": "Рэй Купер",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "birch-24",
+    "street": "Бёрч-стрит, 24",
+    "unit": "Будка за домом",
+    "notes": "Появляется в ночи 2"
+  },
+  {
+    "id": "char-7",
+    "name": "Тед Уокер",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "lake-31",
+    "street": "Лейк-роуд, 31",
+    "unit": "Квартира 1",
+    "notes": "Появляется в ночи 2"
+  },
+  {
+    "id": "char-8",
+    "name": "Нора Белл",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "grove-12",
+    "street": "Гроув-стрит, 12",
+    "unit": "Тамбур у входа",
+    "notes": "Появляется в ночи 2"
+  },
+  {
+    "id": "char-9",
+    "name": "Мартин Хейл",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "west-37",
+    "street": "Уэст-стрит, 37",
+    "unit": "Квартира 8",
+    "notes": "Появляется в ночи 3"
+  },
+  {
+    "id": "char-10",
+    "name": "Дана Брукс",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "west-14",
+    "street": "Уэст-стрит, 14",
+    "unit": "Квартира 5",
+    "notes": "Появляется в ночи 3"
+  },
+  {
+    "id": "char-11",
+    "name": "Лорен Прайс",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "oak-25",
+    "street": "Оук-роуд, 25",
+    "unit": "Квартира 12",
+    "notes": "Появляется в ночи 3"
+  },
+  {
+    "id": "char-12",
+    "name": "Мэй Фишер",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "park-8",
+    "street": "Парк-авеню, 8",
+    "unit": "Квартира 4",
+    "notes": "Появляется в ночи 3"
+  },
+  {
+    "id": "char-13",
+    "name": "Нил Беннет",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "birch-19",
+    "street": "Бёрч-стрит, 19",
+    "unit": "Второй этаж",
+    "notes": "Появляется в ночи 3"
+  },
+  {
+    "id": "char-14",
+    "name": "Джулия Кент",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "cedar-43",
+    "street": "Сидар-стрит, 43",
+    "unit": "Второй подъезд",
+    "notes": "Появляется в ночи 4"
+  },
+  {
+    "id": "char-15",
+    "name": "Айрин Уэллс",
+    "avatar": "feminine",
+    "voice": "female",
+    "address": "park-31",
+    "street": "Парк-авеню, 31",
+    "unit": "Квартира 6",
+    "notes": "Появляется в ночи 4"
+  },
+  {
+    "id": "char-16",
+    "name": "Роберт Грин",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "mill-17",
+    "street": "Милл-стрит, 17",
+    "unit": "Подвал",
+    "notes": "Появляется в ночи 4"
+  },
+  {
+    "id": "char-17",
+    "name": "Луис Морган",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "grove-29",
+    "street": "Гроув-стрит, 29",
+    "unit": "Подъезд",
+    "notes": "Появляется в ночи 4"
+  },
+  {
+    "id": "char-18",
+    "name": "Ночной сторож",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "lake-58",
+    "street": "Лейк-роуд, 58",
+    "unit": "Поворот за остановкой",
+    "notes": "Появляется в ночи 4"
+  },
+  {
+    "id": "char-19",
+    "name": "Майлз Миллер",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "oak-22",
+    "street": "Оук-роуд, 22",
+    "unit": "Частный дом у парка",
+    "notes": "Появляется в ночи 5"
+  },
+  {
+    "id": "char-20",
+    "name": "Гарри",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "elm-9",
+    "street": "Элм-стрит, 9",
+    "unit": "Квартира 4",
+    "notes": "Появляется в ночи 5"
+  },
+  {
+    "id": "char-21",
+    "name": "Фрэнк Алмонт",
+    "avatar": "masculine",
+    "voice": "male",
+    "address": "pine-31",
+    "street": "Пайн-стрит, 31",
+    "unit": "Второй этаж, подъезд",
+    "notes": "Появляется в ночи 5"
+  }
+]

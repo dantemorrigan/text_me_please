@@ -17,7 +17,7 @@ static var VIEWS: Dictionary:
 		return L10n.data(&"developer_lab.VIEWS", _VIEWS_RU)
 const _APPS_RU := {
 	"Dispatch": "Диспетчерская", "Crews": "Бригады", "Police Line": "Полиция",
-	"Directory": "Справочник", "Shift Log": "Журнал", "Shop": "Магазин", "Monitoring": "Мониторинг",
+	"Shift Log": "Журнал", "Shop": "Магазин", "Monitoring": "Мониторинг",
 }
 static var APPS: Dictionary:
 	get:
@@ -32,6 +32,7 @@ static var FATIGUE: Dictionary:
 		return L10n.data(&"developer_lab.FATIGUE", _FATIGUE_RU)
 var desktop: DispatchDesktop
 var queues: Dictionary = {}
+var _selected_shift := UNIVERSAL_SHIFT
 var _tab := 0
 var _automatic := false
 var _query := ""
@@ -62,6 +63,7 @@ func fit(bounds: Vector2) -> void:
 
 func build(body: VBoxContainer, buttons: HBoxContainer) -> void:
 	_body = body
+	_selected_shift = clampi(desktop.shop_account.shift, 1, ShopAccount.campaign_length()) if desktop.shop_account != null else UNIVERSAL_SHIFT
 	_build_catalog()
 	var tabs := OptionButton.new()
 	tabs.name = "DeveloperCategory"
@@ -95,10 +97,19 @@ func _render() -> void:
 
 
 func _build_shift_tab() -> void:
-	TerminalUI.muted(_content, L10n.t("Единая универсальная песочница: доступны все приложения, комнаты, камеры, оборудование и события всех ночей."), 13)
+	TerminalUI.muted(_content, L10n.t("Выберите любую ночь для теста. Включите «События по расписанию», чтобы проверить обычный ход выбранной ночи."), 13)
+	var nights := TerminalUI.row(_content, 4)
+	for shift in range(1, ShopAccount.campaign_length() + 1):
+		var btn := desktop._button(nights, L10n.t("Ночь %d") % shift, func() -> void:
+			_selected_shift = shift
+			_render()
+		, "TabButton", "", 29)
+		btn.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		if shift == _selected_shift:
+			TerminalUI.select(btn, "tab")
 	var row := TerminalUI.row(_content)
-	var label := L10n.t("Перезапустить тестовую смену") if _sandbox() else L10n.t("Запустить тестовую смену")
-	var launch := desktop._button(row, label, _launch, "", "developer")
+	var label := L10n.t("Перезапустить тестовую смену") if _sandbox() and desktop.shop_account.shift == _selected_shift else L10n.t("Запустить тестовую смену")
+	var launch := desktop._button(row, "%s · %s" % [label, L10n.t("Ночь %d") % _selected_shift], _launch, "", "developer")
 	launch.name = "DeveloperLaunch"
 	var scheduled := CheckBox.new()
 	scheduled.text = L10n.t("События по расписанию")
@@ -109,7 +120,7 @@ func _build_shift_tab() -> void:
 
 
 func _launch() -> void:
-	desktop.developer_night_requested.emit(UNIVERSAL_SHIFT, _automatic, queues)
+	desktop.developer_night_requested.emit(_selected_shift, _automatic, queues)
 
 
 func _build_action_list() -> void:

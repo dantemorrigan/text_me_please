@@ -52,7 +52,7 @@ func open(kind: String, context: Dictionary) -> void:
 		return
 	d._notifications.close_center()
 	if kind == "next_night":
-		if d.night != null and d.night.summary_ready and not d.night.failed() and d.shop_account.shift < ShopAccount.LAST_CAMPAIGN_SHIFT:
+		if d.night != null and d.night.summary_ready and not d.night.failed() and d.shop_account.shift < ShopAccount.campaign_length():
 			d.saves.save_automatically()
 			d.next_night_requested.emit()
 		return

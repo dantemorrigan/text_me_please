@@ -24,7 +24,7 @@ const _REQUESTS_RU := [
 		"done": "Сантехники проверили стояк. Горячая вода снова пошла."},
 	{"id": "n4-water-meter", "minute": 163, "name": "Роберт Грин", "avatar": "masculine", "address": "mill-17",
 		"street": "Милл-стрит, 17", "unit": "Подвал", "issue": "Вода поднимается в подвале",
-		"crew": "Plumbing 01", "priority": "urgent", "window": 51,
+		"crew": "Plumbing 01", "priority": "urgent", "window": 62,
 		"text": "У нас на Милл-стрит, 17, течёт перед счётчиком в подвале. Вода уже у ножек стеллажа. Ключ от подвала у меня.",
 		"done": "Протечку перекрыли до того, как вода дошла до лестницы.",
 		"expiry": "Аварийная служба здания перекрыла воду. Подвал успело затопить."},
@@ -85,18 +85,29 @@ var _entry_visit: Dictionary = {}
 
 
 func briefing() -> Array:
+	if StoryData.has_override(4):
+		return StoryData.briefing_for(4)
 	return FOURTH_BRIEF
 
 
 func first_case_minute() -> int:
+	if StoryData.has_override(4):
+		var list := StoryData.incidents_for(4)
+		return int(list[0].get("minute", FIRST_REQUEST)) if not list.is_empty() else FIRST_REQUEST
 	return FIRST_REQUEST
 
 
 func incidents() -> Array:
+	if StoryData.has_override(4):
+		return StoryData.incidents_for(4) + carried_cases
 	return REQUESTS + carried_cases
 
 
 func resident_questions(source_id: String) -> Array:
+	if StoryData.has_override(4):
+		var qs := StoryData.questions_for(4)
+		if qs.has(source_id):
+			return qs[source_id]
 	return REQUEST_QUESTIONS.get(source_id, super.resident_questions(source_id))
 
 

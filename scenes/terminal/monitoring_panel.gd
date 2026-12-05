@@ -9,6 +9,7 @@ extends MarginContainer
 signal room_requested(destination: String)
 signal app_requested(app: String)
 signal camera_requested(index: int)
+signal load_reset
 
 enum Level { OK, WARNING, ALARM }
 
@@ -51,6 +52,8 @@ var _trend: Trend
 var _generator_state: Label
 var _generator_note: Label
 var _generator_lamp: Lamp
+var _reset_button: Button
+var _go_button: Button
 var _reserve_lamp: Lamp
 var _reserve_lamps: Dictionary[String, Lamp] = {}
 var _reserve_state: Label
@@ -135,7 +138,7 @@ static func assess(source: NightOne) -> Dictionary:
 		lines.append(TranslationServer.translate("Line overload · shutdown in %d min.") % power.overload_remaining())
 	elif load >= NightTwo.GENERATOR_RESET_THRESHOLD:
 		level = Level.ALARM
-		lines.append(TranslationServer.translate("Generator %d%% · reset needed downstairs.") % load)
+		lines.append(TranslationServer.translate("Generator %d%% · reset needed in Monitoring.") % load)
 	elif load >= WARN_LOAD:
 		level = Level.WARNING
 		lines.append(TranslationServer.translate("Generator %d%% · load rising.") % load)
@@ -239,9 +242,12 @@ func _build_generator() -> void:
 	_generator_note = TerminalUI.wrapped(bottom, "", 13)
 	_generator_note.add_theme_color_override("font_color", TerminalUI.SOFT)
 	_generator_note.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	var go := TerminalUI.button(bottom, tr("To generator"), room_requested.emit.bind("generator"), "", "", 30)
-	go.tooltip_text = tr("Get up from the desk and go down to the generator")
-	go.size_flags_vertical = Control.SIZE_SHRINK_END
+	_reset_button = TerminalUI.button(bottom, L10n.t("Сбросить нагрузку"), _on_reset_load, "", "", 30)
+	_reset_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	_go_button = TerminalUI.button(bottom, tr("To generator"), room_requested.emit.bind("generator"), "", "", 30)
+	_go_button.tooltip_text = tr("Get up from the desk and go down to the generator")
+	_go_button.size_flags_vertical = Control.SIZE_SHRINK_END
+	TerminalUI.emphasis(_go_button, TerminalUI.RED)
 
 
 func _build_reserve() -> void:
@@ -385,12 +391,12 @@ func _refresh_generator() -> void:
 	_trend.samples = samples.slice(-TREND_MINUTES)
 	_trend.queue_redraw()
 	var state := tr("RUNNING · NORMAL")
-	var note := tr("Old wiring: the generator shares a line with the switchboard, and the call queue loads it. A manual reset at the generator is available from %d%%.") % NightTwo.GENERATOR_RESET_THRESHOLD
+	var note := tr("Old wiring: the generator shares a line with the switchboard, and the call queue loads it. Load reset is available here from %d%%.") % NightTwo.GENERATOR_RESET_THRESHOLD
 	if power == null:
 		pass
 	elif outage:
 		var cause: String = {"generator": tr("lost stability"), "queue": tr("cases overloaded the line"),
-			"lock": tr("electric lock protection tripped")}.get(str(power.scene_events.get("outage_cause", "")), tr("shut down"))
+			"lock": tr("electric lock protection tripped"), "basement_intruder": tr("damaged in basement")}.get(str(power.scene_events.get("outage_cause", "")), tr("shut down"))
 		state = tr("STOPPED · %s") % cause
 		if power.recovery_at != -1:
 			note = tr("Starting up. Power returns in %d min.") % maxi(0, power.recovery_at - session.minute)
@@ -400,24 +406,37 @@ func _refresh_generator() -> void:
 				note += tr(" Auto-start in %d min.") % maxi(0, power.fallback_at - session.minute)
 	elif power.overload_remaining() >= 0:
 		state = tr("LINE OVERLOAD")
-		note = tr("Two cases are waiting for crews. Assign crews or shed the load downstairs. Shutdown in %d min.") \
+		note = tr("Two cases are waiting for crews. Assign crews or shed the load here. Shutdown in %d min.") \
 			% power.overload_remaining()
 	elif power.generator_relief_remaining() > 0:
 		state = tr("RELIEF AFTER RESET")
 		note = tr("Load shed. The generator stays stable for %d more min.") % power.generator_relief_remaining()
 	elif load >= NightTwo.GENERATOR_RESET_THRESHOLD:
 		state = tr("RESET NEEDED")
-		note = tr("The generator is losing stability. Go down and shed the load before it shuts down.")
+		note = tr("The generator is losing stability. Shed the load here before it shuts down.")
 	elif load >= WARN_LOAD:
 		state = tr("HIGH LOAD")
-		note = tr("Load is approaching %d%%. A reset will become available at the generator.") % NightTwo.GENERATOR_RESET_THRESHOLD
+		note = tr("Load is approaching %d%%. A reset will become available here.") % NightTwo.GENERATOR_RESET_THRESHOLD
 	_generator_state.text = state
 	_generator_state.add_theme_color_override("font_color", color if power != null else LED)
+	var can_reset := power != null and power.can_reset_generator_load()
+	_reset_button.visible = not outage
+	_reset_button.disabled = not can_reset
+	_reset_button.tooltip_text = L10n.t("Сброс доступен.") if can_reset else (L10n.t("Ручной сброс от %d%%.") % NightTwo.GENERATOR_RESET_THRESHOLD)
+	TerminalUI.emphasis(_reset_button, TerminalUI.RED if (can_reset and power.overload_remaining() >= 0) else (TerminalUI.AMBER if can_reset else TerminalUI.INK))
+	_go_button.visible = outage
 	var calm := power == null or (not outage and load < WARN_LOAD and power.overload_remaining() < 0 \
 		and power.generator_relief_remaining() <= 0)
 	_load_lamp_row.visible = not calm
 	_trend.visible = not calm
 	_quiet_note(_generator_note, _generator_cell, note, calm)
+
+
+func _on_reset_load() -> void:
+	var power := power_of(night)
+	if power != null and power.reset_generator_load():
+		load_reset.emit()
+		_refresh()
 
 
 func _refresh_reserve() -> void:
