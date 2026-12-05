@@ -3,6 +3,8 @@ name: Validate and build releases
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
   workflow_dispatch:
 
 permissions:
@@ -20,7 +22,7 @@ jobs:
     container:
       image: barichello/godot-ci:4.7.2
     steps:
-      - name: Check out main
+      - name: Check out source
         uses: actions/checkout@v4
 
       - name: Prepare CI container
@@ -47,7 +49,7 @@ jobs:
     container:
       image: barichello/godot-ci:4.7.2
     steps:
-      - name: Check out main
+      - name: Check out source
         uses: actions/checkout@v4
 
       - name: Prepare CI container
@@ -65,9 +67,13 @@ jobs:
           test -d "$HOME/.local/share/godot/export_templates/4.7.2.stable"
 
       - name: Validate version metadata
+        id: version
         run: |
           python3 - <<'PY'
           import configparser
+          import os
+          import re
+          import sys
           from pathlib import Path
 
           def read_godot_config(path):
@@ -88,13 +94,29 @@ jobs:
           mac_short = exports["preset.2.options"]["application/short_version"].strip('"')
           mac_version = exports["preset.2.options"]["application/version"].strip('"')
 
-          assert project_version == "pre-alpha_0.1.0", project_version
-          assert android_version == project_version, (android_version, project_version)
-          assert android_code >= 1, android_code
-          assert windows_file == "0.1.0.0", windows_file
-          assert windows_product == windows_file, (windows_product, windows_file)
-          assert mac_short == "0.1.0", mac_short
-          assert mac_version == mac_short, mac_version
+          match = re.fullmatch(r"(?:[a-z][a-z0-9-]*_)?(\d+\.\d+\.\d+)", project_version)
+          if not match:
+              sys.exit(f"Invalid project version {project_version!r}; expected X.Y.Z or stage_X.Y.Z")
+          numeric_version = match.group(1)
+          windows_version = f"{numeric_version}.0"
+          mismatches = [
+              f"{label}: expected {expected!r}, got {actual!r}"
+              for label, actual, expected in (
+                  ("Android version name", android_version, project_version),
+                  ("Windows file version", windows_file, windows_version),
+                  ("Windows product version", windows_product, windows_version),
+                  ("macOS short version", mac_short, numeric_version),
+                  ("macOS bundle version", mac_version, numeric_version),
+              )
+              if actual != expected
+          ]
+          if android_code < 1:
+              mismatches.append(f"Android version code must be positive, got {android_code}")
+          if mismatches:
+              sys.exit("Version metadata mismatch:\n" + "\n".join(mismatches))
+
+          with Path(os.environ["GITHUB_OUTPUT"]).open("a", encoding="utf-8") as output:
+              print(f"artifact_version={project_version.replace('_', '-')}", file=output)
           print(f"Version metadata OK: {project_version}; Android versionCode={android_code}")
           PY
 
@@ -132,7 +154,7 @@ jobs:
       - name: Upload Windows and Android builds
         uses: actions/upload-artifact@v4
         with:
-          name: TextMePlease-pre-alpha-0.1.0
+          name: TextMePlease-${{ steps.version.outputs.artifact_version }}
           path: |
             build/windows/TextMePlease.exe
             build/android/TextMePlease.apk

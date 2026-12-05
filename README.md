@@ -64,8 +64,8 @@ godot --headless --path . --script res://tests/desktop_regression.gd
 
 ## Версия и сборки
 
-Текущая версия проекта — `pre-alpha_0.1.0` (числовая версия `0.1.0`). Android использует `version/name=pre-alpha_0.1.0` и `version/code=1`; Windows — файловую и продуктовую версии `0.1.0.0`; macOS — `0.1.0`. При каждом следующем Android-релизе `version/code` нужно увеличивать.
+Версия релиза задаётся в `project.godot` (`application/config/version`). При её обновлении синхронизируйте в `export_presets.cfg` имя версии Android, числовую версию macOS и версию Windows с дополнительным `.0` (например, `0.2.1.0`). Перед каждым новым Android-релизом увеличивайте `version/code`.
 
 Экспортные пресеты сохраняют сборки в каталоге `build/`: Windows — `build/windows/TextMePlease.exe`, Android — `build/android/TextMePlease.apk`, macOS — `build/macos/TextMePlease.zip`. Каталог исключён из Git.
 
-GitHub Actions на каждом push в `main` проверяет согласованность версий, запускает тесты и собирает Windows и Android. Готовые файлы публикуются как workflow artifact на 30 дней. Android APK подписывается отладочным ключом CI и предназначен для тестирования, а не для публикации в Google Play.
+GitHub Actions проверяет согласованность версий, запускает тесты и собирает Windows и Android на pull request в `main`, на push в `main` и при ручном запуске. Готовые файлы публикуются как артефакт `TextMePlease-<версия>` на 30 дней. Android APK подписывается отладочным ключом CI и предназначен для тестирования, а не для публикации в Google Play.
