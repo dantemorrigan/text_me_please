@@ -20,6 +20,8 @@ var _door_alarm_title: Label
 var _door_alarm_fill: StyleBoxFlat
 var _restore_call := false
 var _pantry: PantryView
+var first_person := DisplayServer.get_name() != "headless" and not TouchUI.active()
+var patrol_state := {}
 
 
 func _init(desktop: DispatchDesktop) -> void:
@@ -148,6 +150,12 @@ func _show_view(previous: String = "") -> void:
 			elif d.modal_kind == "generator":
 				d._notifications.mark_read("Dispatch", "generator")
 		"room", "desk":
+			if d.modal_kind == "room" and first_person:
+				var host := preload("res://scenes/patrol/host.gd").new()
+				d.modal.add_child(host)
+				host.start(d, patrol_state)
+				update_door_alarm()
+				return
 			var view := DispatchRoomView.new()
 			d._room_view = view
 			view.overhead = d.modal_kind == "desk"
